@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Intentionally insecure LocalStack `/lab` Terraform stack (`>= 1.5.0`) with paired vulnerable and compliant resources for S3 (explicit PAB/ACL/policy), IAM, EC2 Security Groups, and EBS (`lab/`).
 - `Known Limitations` section in `README.md` documenting LocalStack Community `3.8.1` S3 API gaps, Terraform `>= 1.5` floor, and M1 scope boundaries.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`) running `ruff`, `mypy --strict`, `pytest`, and Terraform `1.9.8` (`>= 1.5`) validation.
 - Phase 0 repository skeleton (`pyproject.toml`, `Makefile`, `docker-compose.yml`, pre-commit hooks, MIT license, security policy, and ADRs `0001`–`0005`).
