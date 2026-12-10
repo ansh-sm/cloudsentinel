@@ -151,16 +151,38 @@ class S3Collector:
             )
 
             acl_grants, public_acl = self._get_bucket_acl(s3, name, uid, scope, issues)
-            policy_raw = self._get_bucket_policy(s3, name, uid, scope, issues)
-            policy_analysis = analyze_bucket_policy(policy_raw)
-            bucket_pab = self._get_bucket_pab(s3, name, uid, scope, issues)
+            policy_raw, policy_evaluated = self._get_bucket_policy(s3, name, uid, scope, issues)
+            policy_analysis = analyze_bucket_policy(policy_raw) if policy_evaluated else None
+            bucket_pab, pab_evaluated = self._get_bucket_pab(s3, name, uid, scope, issues)
             website_enabled = self._get_bucket_website(s3, name, uid, scope, issues)
             tags = self._get_bucket_tags(s3, name, uid, scope, issues)
 
-            # Determine exposure hint for risk modeling
-            effectively_blocked = _is_pab_blocking_public(bucket_pab, account_pab)
-            is_exposed = (public_acl or policy_analysis.is_public) and not effectively_blocked
-            exposure = ExposureLevel.PUBLIC_INTERNET if is_exposed else ExposureLevel.ISOLATED
+            unevaluated: list[str] = []
+            if public_acl is None:
+                unevaluated.append("acl")
+            if not policy_evaluated:
+                unevaluated.append("policy")
+            if not pab_evaluated:
+                unevaluated.append("public_access_block")
+            if website_enabled is None:
+                unevaluated.append("website")
+
+            # Determine exposure hint for risk modeling without treating denied calls as safe
+            effectively_blocked = (
+                _is_pab_blocking_public(bucket_pab, account_pab) if pab_evaluated else False
+            )
+            policy_public = policy_analysis.is_public if policy_analysis is not None else False
+            is_exposed = (bool(public_acl) or policy_public) and not effectively_blocked
+
+            if is_exposed:
+                exposure = ExposureLevel.PUBLIC_INTERNET
+                internet_reachable: bool | None = True
+            elif unevaluated:
+                exposure = ExposureLevel.UNKNOWN
+                internet_reachable = None
+            else:
+                exposure = ExposureLevel.ISOLATED
+                internet_reachable = False
 
             resources.append(
                 Resource(
@@ -178,15 +200,22 @@ class S3Collector:
                         "acl_grants": acl_grants,
                         "public_acl": public_acl,
                         "policy_raw": policy_raw,
-                        "policy_analysis": policy_analysis.model_dump(mode="json"),
+                        "policy_evaluated": policy_evaluated,
+                        "policy_analysis": (
+                            policy_analysis.model_dump(mode="json")
+                            if policy_analysis is not None
+                            else None
+                        ),
                         "bucket_public_access_block": bucket_pab,
+                        "bucket_pab_evaluated": pab_evaluated,
                         "account_public_access_block": account_pab,
                         "website_enabled": website_enabled,
+                        "unevaluated_fields": unevaluated,
                     },
                     context=ExposureContext(
                         exposure=exposure,
                         data_sensitivity=_infer_sensitivity(tags),
-                        internet_reachable=is_exposed,
+                        internet_reachable=internet_reachable,
                     ),
                 )
             )
@@ -217,7 +246,7 @@ class S3Collector:
 
     def _get_bucket_acl(
         self, s3: Any, bucket: str, uid: str, scope: ScanScope, issues: list[EvaluationIssue]
-    ) -> tuple[list[dict[str, Any]], bool]:
+    ) -> tuple[list[dict[str, Any]] | None, bool | None]:
         try:
             resp = self._sm.call(s3.get_bucket_acl, Bucket=bucket)
             grants = list(resp.get("Grants", []))
@@ -236,19 +265,19 @@ class S3Collector:
                     raw_error_code=str(exc.response.get("Error", {}).get("Code", "")),
                 )
             )
-            return [], False
+            return None, None
 
     def _get_bucket_policy(
         self, s3: Any, bucket: str, uid: str, scope: ScanScope, issues: list[EvaluationIssue]
-    ) -> str | None:
+    ) -> tuple[str | None, bool]:
         try:
             resp = self._sm.call(s3.get_bucket_policy, Bucket=bucket)
             policy = resp.get("Policy")
-            return str(policy) if policy is not None else None
+            return (str(policy) if policy is not None else None), True
         except ClientError as exc:
             code = str(exc.response.get("Error", {}).get("Code", ""))
             if code == "NoSuchBucketPolicy":
-                return None
+                return None, True
             reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
             issues.append(
                 EvaluationIssue(
@@ -259,19 +288,19 @@ class S3Collector:
                     raw_error_code=code,
                 )
             )
-            return None
+            return None, False
 
     def _get_bucket_pab(
         self, s3: Any, bucket: str, uid: str, scope: ScanScope, issues: list[EvaluationIssue]
-    ) -> dict[str, bool] | None:
+    ) -> tuple[dict[str, bool] | None, bool]:
         try:
             resp = self._sm.call(s3.get_public_access_block, Bucket=bucket)
             cfg = resp.get("PublicAccessBlockConfiguration", {})
-            return {k: bool(v) for k, v in cfg.items()}
+            return {k: bool(v) for k, v in cfg.items()}, True
         except ClientError as exc:
             code = str(exc.response.get("Error", {}).get("Code", ""))
             if code == "NoSuchPublicAccessBlockConfiguration":
-                return None
+                return None, True
             reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
             issues.append(
                 EvaluationIssue(
@@ -282,11 +311,11 @@ class S3Collector:
                     raw_error_code=code,
                 )
             )
-            return None
+            return None, False
 
     def _get_bucket_website(
         self, s3: Any, bucket: str, uid: str, scope: ScanScope, issues: list[EvaluationIssue]
-    ) -> bool:
+    ) -> bool | None:
         try:
             self._sm.call(s3.get_bucket_website, Bucket=bucket)
             return True
@@ -304,7 +333,7 @@ class S3Collector:
                     raw_error_code=code,
                 )
             )
-            return False
+            return None
 
     def _get_bucket_tags(
         self, s3: Any, bucket: str, uid: str, scope: ScanScope, issues: list[EvaluationIssue]

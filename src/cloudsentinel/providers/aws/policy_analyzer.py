@@ -276,6 +276,12 @@ def analyze_bucket_policy(policy_raw: str | dict[str, Any] | None) -> PolicyAnal
         condition = stmt.get("Condition")
         cond_dict = condition if isinstance(condition, dict) else {}
         stmt_public, stmt_conf, stmt_reason, stmt_uncertain = _evaluate_condition_block(cond_dict)
+
+        if "NotAction" in stmt and "Action" not in stmt:
+            not_action_reason = f"Allow uses NotAction with wildcard Principal ({stmt_reason})"
+            stmt_uncertain = (*stmt_uncertain, "NotAction")
+            stmt_reason = not_action_reason
+
         assessments.append(
             StatementAssessment(
                 sid=sid,

@@ -239,6 +239,89 @@ from cloudsentinel.providers.aws.policy_analyzer import analyze_bucket_policy
             True,
             Confidence.MEDIUM,
         ),
+        (
+            "public_source_ip_ipv6_all_zero",
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": "*",
+                        "Action": "s3:GetObject",
+                        "Resource": "arn:aws:s3:::demo/*",
+                        "Condition": {"IpAddress": {"aws:SourceIp": "::/0"}},
+                    }
+                ],
+            },
+            True,
+            Confidence.HIGH,
+        ),
+        (
+            "not_principal_reduces_confidence",
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "NotPrincipal": {"AWS": "arn:aws:iam::123456789012:role/admin"},
+                        "Action": "s3:GetObject",
+                        "Resource": "arn:aws:s3:::demo/*",
+                    }
+                ],
+            },
+            True,
+            Confidence.MEDIUM,
+        ),
+        (
+            "not_action_with_wildcard_principal_is_public",
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": "*",
+                        "NotAction": "s3:DeleteObject",
+                        "Resource": "arn:aws:s3:::demo/*",
+                    }
+                ],
+            },
+            True,
+            Confidence.HIGH,
+        ),
+        (
+            "not_action_with_vpc_condition_is_restricted",
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": "*",
+                        "NotAction": "s3:DeleteBucket",
+                        "Resource": "arn:aws:s3:::demo/*",
+                        "Condition": {"StringEquals": {"aws:SourceVpc": "vpc-0abc1234"}},
+                    }
+                ],
+            },
+            False,
+            None,
+        ),
+        (
+            "account_restricted_source_account",
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": "*",
+                        "Action": "s3:GetObject",
+                        "Resource": "arn:aws:s3:::demo/*",
+                        "Condition": {"StringEquals": {"aws:SourceAccount": "123456789012"}},
+                    }
+                ],
+            },
+            False,
+            None,
+        ),
     ],
 )
 def test_s3_policy_analyzer_table(

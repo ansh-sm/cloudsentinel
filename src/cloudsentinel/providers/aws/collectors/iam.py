@@ -75,7 +75,15 @@ class IAMCollector:
             tags = self._list_user_tags(iam, username, uid, scope, issues)
 
             mfa_enabled = len(mfa_devices) > 0 if mfa_devices is not None else None
-            exposure = ExposureLevel.PUBLIC_INTERNET if has_console else ExposureLevel.ISOLATED
+            if has_console is True:
+                exposure = ExposureLevel.PUBLIC_INTERNET
+                internet_reachable: bool | None = True
+            elif has_console is False:
+                exposure = ExposureLevel.ISOLATED
+                internet_reachable = False
+            else:
+                exposure = ExposureLevel.UNKNOWN
+                internet_reachable = None
 
             resources.append(
                 Resource(
@@ -93,7 +101,7 @@ class IAMCollector:
                         "arn": str(user.get("Arn", "")),
                         "user_id": str(user.get("UserId", "")),
                         "has_console_access": has_console,
-                        "mfa_devices": mfa_devices or [],
+                        "mfa_devices": mfa_devices,
                         "mfa_enabled": mfa_enabled,
                         "password_last_used": (
                             user["PasswordLastUsed"].isoformat()
@@ -104,7 +112,7 @@ class IAMCollector:
                     context=ExposureContext(
                         exposure=exposure,
                         privilege=PrivilegeLevel.WRITE if has_console else PrivilegeLevel.READ,
-                        internet_reachable=bool(has_console),
+                        internet_reachable=internet_reachable,
                     ),
                 )
             )

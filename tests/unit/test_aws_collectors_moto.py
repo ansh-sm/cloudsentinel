@@ -189,3 +189,109 @@ def test_access_denied_and_localstack_s3control_record_evaluation_issues() -> No
     assert EvaluationReason.NOT_SUPPORTED in reasons
     assert EvaluationReason.ACCESS_DENIED in reasons
     assert "could not evaluate (emulator limitation)" in messages
+
+
+def test_per_resource_access_denied_never_yields_silent_compliant() -> None:
+    """AccessDenied on one resource yields a targeted EvaluationIssue and UNKNOWN state."""
+    scope = _moto_scope()
+    mock_session = MagicMock()
+
+    sts_client = MagicMock()
+    sts_client.get_caller_identity.return_value = {"Account": "123456789012"}
+
+    s3control_client = MagicMock()
+    s3control_client.get_public_access_block.side_effect = ClientError(
+        {"Error": {"Code": "NoSuchPublicAccessBlockConfiguration", "Message": "None"}},
+        "GetPublicAccessBlock",
+    )
+
+    s3_client = MagicMock()
+    s3_client.list_buckets.return_value = {
+        "Buckets": [{"Name": "denied-bucket"}, {"Name": "ok-bucket"}]
+    }
+    s3_client.get_bucket_location.return_value = {"LocationConstraint": None}
+
+    def _get_bucket_acl(Bucket: str) -> dict[str, Any]:  # noqa: N803
+        if Bucket == "denied-bucket":
+            raise ClientError({"Error": {"Code": "AccessDenied", "Message": "Denied"}}, "GetAcl")
+        return {"Grants": []}
+
+    def _get_bucket_policy(Bucket: str) -> dict[str, Any]:  # noqa: N803
+        if Bucket == "denied-bucket":
+            raise ClientError({"Error": {"Code": "AccessDenied", "Message": "Denied"}}, "GetPolicy")
+        raise ClientError(
+            {"Error": {"Code": "NoSuchBucketPolicy", "Message": "No policy"}},
+            "GetBucketPolicy",
+        )
+
+    s3_client.get_bucket_acl.side_effect = _get_bucket_acl
+    s3_client.get_bucket_policy.side_effect = _get_bucket_policy
+    s3_client.get_public_access_block.return_value = {
+        "PublicAccessBlockConfiguration": {
+            "BlockPublicAcls": True,
+            "IgnorePublicAcls": True,
+            "BlockPublicPolicy": True,
+            "RestrictPublicBuckets": True,
+        }
+    }
+    s3_client.get_bucket_website.side_effect = ClientError(
+        {"Error": {"Code": "NoSuchWebsiteConfiguration", "Message": "None"}},
+        "GetBucketWebsite",
+    )
+    s3_client.get_bucket_tagging.side_effect = ClientError(
+        {"Error": {"Code": "NoSuchTagSet", "Message": "None"}},
+        "GetBucketTagging",
+    )
+
+    iam_client = MagicMock()
+    iam_paginator = MagicMock()
+    iam_paginator.paginate.return_value = [
+        {"Users": [{"UserName": "denied-user", "Arn": "a1"}, {"UserName": "ok-user", "Arn": "a2"}]}
+    ]
+    iam_client.get_paginator.return_value = iam_paginator
+
+    def _get_login_profile(UserName: str) -> dict[str, Any]:  # noqa: N803
+        if UserName == "denied-user":
+            raise ClientError({"Error": {"Code": "AccessDenied", "Message": "Denied"}}, "GetLP")
+        raise ClientError({"Error": {"Code": "NoSuchEntity", "Message": "None"}}, "GetLP")
+
+    iam_client.get_login_profile.side_effect = _get_login_profile
+    iam_client.list_mfa_devices.return_value = {"MFADevices": []}
+    iam_client.list_user_tags.return_value = {"Tags": []}
+
+    def _client_factory(service_name: str, **_: Any) -> Any:
+        return {
+            "sts": sts_client,
+            "s3control": s3control_client,
+            "s3": s3_client,
+            "iam": iam_client,
+        }[service_name]
+
+    mock_session.client.side_effect = _client_factory
+    sm = AWSSessionManager(scope, session=mock_session)
+
+    s3_res = S3Collector(sm).collect(scope)
+    s3_by_name = {r.name: r for r in s3_res.resources}
+    denied_bucket = s3_by_name["denied-bucket"]
+    assert denied_bucket.attributes["public_acl"] is None
+    assert denied_bucket.attributes["policy_evaluated"] is False
+    assert set(denied_bucket.attributes["unevaluated_fields"]) == {"acl", "policy"}
+    assert denied_bucket.context.exposure == ExposureLevel.UNKNOWN
+    assert denied_bucket.context.internet_reachable is None
+    assert any(
+        i.resource_uid == denied_bucket.uid and i.reason == EvaluationReason.ACCESS_DENIED
+        for i in s3_res.evaluation_issues
+    )
+    assert s3_by_name["ok-bucket"].context.exposure == ExposureLevel.ISOLATED
+
+    iam_res = IAMCollector(sm).collect(scope)
+    iam_by_name = {r.name: r for r in iam_res.resources}
+    denied_user = iam_by_name["denied-user"]
+    assert denied_user.attributes["has_console_access"] is None
+    assert denied_user.context.exposure == ExposureLevel.UNKNOWN
+    assert denied_user.context.internet_reachable is None
+    assert any(
+        i.resource_uid == denied_user.uid and i.reason == EvaluationReason.ACCESS_DENIED
+        for i in iam_res.evaluation_issues
+    )
+    assert iam_by_name["ok-user"].attributes["has_console_access"] is False
