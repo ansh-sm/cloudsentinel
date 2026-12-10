@@ -18,13 +18,16 @@ setup:
 	uv sync --extra dev
 
 lab-up:
-	docker compose up -d localstack
+	docker compose up -d --wait localstack
+	docker compose --profile tools run --rm terraform -chdir=lab init
+	docker compose --profile tools run --rm terraform -chdir=lab apply -auto-approve -var="localstack_endpoint=http://localstack:4566"
+	$(PYTHON) python lab/enable_lab_mfa.py
 
 lab-down:
 	docker compose down -v
 
 spike:
-	$(PYTHON) python scripts/localstack_spike.py
+	AWS_ENDPOINT_URL=http://localhost.localstack.cloud:4566 $(PYTHON) python scripts/localstack_spike.py
 
 scan:
 	$(PYTHON) sentinel scan --localstack
