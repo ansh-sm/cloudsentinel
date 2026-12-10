@@ -89,9 +89,9 @@ def test_collectors_never_invoke_mutating_aws_apis() -> None:
         assert recorded_ops, "Expected collectors to record AWS API operations"
 
         for service_name, op in recorded_ops:
-            assert not op.startswith(
-                _MUTATING_PREFIXES
-            ), f"Mutating API called by collector: {service_name}:{op}"
-            assert op.startswith(
-                _ALLOWED_READONLY_PREFIXES
-            ), f"Non-read-only API called by collector: {service_name}:{op}"
+            assert not op.startswith(_MUTATING_PREFIXES), (
+                f"Mutating API called by collector: {service_name}:{op}"
+            )
+            assert op.startswith(_ALLOWED_READONLY_PREFIXES), (
+                f"Non-read-only API called by collector: {service_name}:{op}"
+            )
