@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Read-only AWS `AWSSessionManager` with dependency injection, adaptive retries, rate limiting, and concurrent collection (`src/cloudsentinel/providers/aws/session.py`).
+- Standalone S3 bucket policy analyzer (`src/cloudsentinel/providers/aws/policy_analyzer.py`) evaluating `Principal`, `Effect`, and `Condition` blocks (VPC, Org, CloudFront OAC, SourceIp, uncertain conditions) without `GetBucketPolicyStatus`.
+- Read-only AWS `S3Collector`, `IAMCollector`, `EC2Collector`, and `EBSCollector` with `AccessDenied` and LocalStack `s3control` emulator-limitation handling (`src/cloudsentinel/providers/aws/collectors/`).
+- Unit (`moto` + policy analyzer table) and live LocalStack `/lab` integration tests (`87%` coverage).
 - Intentionally insecure LocalStack `/lab` Terraform stack (`>= 1.5.0`) with paired vulnerable and compliant resources for S3 (explicit PAB/ACL/policy), IAM, EC2 Security Groups, and EBS (`lab/`).
 - `Known Limitations` section in `README.md` documenting LocalStack Community `3.8.1` S3 API gaps, Terraform `>= 1.5` floor, and M1 scope boundaries.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`) running `ruff`, `mypy --strict`, `pytest`, and Terraform `1.9.8` (`>= 1.5`) validation.
