@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, Typecheck, and Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev --frozen
+
+      - name: Ruff lint
+        run: uv run ruff check src tests scripts
+
+      - name: Ruff format check
+        run: uv run ruff format --check src tests scripts
+
+      - name: Mypy strict typecheck
+        run: uv run mypy src
+
+      - name: Pytest unit suite
+        run: uv run pytest -m "not integration" --cov=cloudsentinel --cov-report=term-missing
+
+  terraform-check:
+    name: Terraform Validate (>= 1.5)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform 1.9.8
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Check Terraform files if present
+        shell: bash
+        run: |
+          if [ -d lab ] && compgen -G "lab/*.tf" > /dev/null; then
+            terraform fmt -check -recursive lab
+            terraform -chdir=lab init -backend=false
+            terraform -chdir=lab validate
+          else
+            echo "No Terraform files in lab/ yet; skipping."
+          fi
+          terraform version
