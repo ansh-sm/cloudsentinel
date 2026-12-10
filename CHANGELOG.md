@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `Known Limitations` section in `README.md` documenting LocalStack Community `3.8.1` S3 API gaps, Terraform `>= 1.5` floor, and M1 scope boundaries.
 - GitHub Actions CI workflow (`.github/workflows/ci.yml`) running `ruff`, `mypy --strict`, `pytest`, and Terraform `1.9.8` (`>= 1.5`) validation.
 - Phase 0 repository skeleton (`pyproject.toml`, `Makefile`, `docker-compose.yml`, pre-commit hooks, MIT license, security policy, and ADRs `0001`–`0005`).
 - Provider-agnostic Pydantic v2 core domain models and structural protocols (`src/cloudsentinel/core/`).
