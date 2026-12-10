@@ -1,0 +1,28 @@
+services:
+  localstack:
+    image: localstack/localstack:3.8.1
+    container_name: cloudsentinel-localstack
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      - SERVICES=s3,iam,ec2,sts,kms,cloudtrail
+      - DEFAULT_REGION=us-east-1
+      - EAGER_SERVICE_LOADING=1
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Pinned >= 1.5 for native Terraform `import {}` block support
+  terraform:
+    image: hashicorp/terraform:1.9.8
+    container_name: cloudsentinel-terraform
+    profiles: ["tools"]
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+    environment:
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
