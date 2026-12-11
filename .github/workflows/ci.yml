@@ -31,10 +31,10 @@ jobs:
         run: uv sync --extra dev --frozen
 
       - name: Ruff lint
-        run: uv run ruff check src tests scripts
+        run: uv run ruff check src tests scripts lab
 
       - name: Ruff format check
-        run: uv run ruff format --check src tests scripts
+        run: uv run ruff format --check src tests scripts lab
 
       - name: Mypy strict typecheck
         run: uv run mypy src
@@ -63,7 +63,7 @@ jobs:
         with:
           terraform_version: "1.9.8"
 
-      - name: Check lab and generated remediation Terraform (>= 1.5)
+      - name: Check lab and generated remediation Terraform + Checkov
         shell: bash
         run: |
           if [ -d lab ] && compgen -G "lab/*.tf" > /dev/null; then
@@ -75,4 +75,51 @@ jobs:
           terraform fmt -check -diff -recursive /tmp/tf-remediations
           terraform -chdir=/tmp/tf-remediations init -backend=false
           terraform -chdir=/tmp/tf-remediations validate
+          uvx --python 3.12 checkov -d /tmp/tf-remediations --framework terraform --compact
           terraform version
+
+  integration:
+    name: LocalStack Integration (/lab)
+    runs-on: ubuntu-latest
+    services:
+      localstack:
+        image: localstack/localstack:3.8.1
+        ports:
+          - 4566:4566
+        env:
+          SERVICES: s3,iam,ec2,sts,kms,cloudtrail
+          DEFAULT_REGION: us-east-1
+          EAGER_SERVICE_LOADING: 1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev --frozen
+
+      - name: Set up Terraform 1.9.8
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Wait for LocalStack and apply /lab
+        shell: bash
+        env:
+          AWS_ENDPOINT_URL: http://127.0.0.1:4566
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4566/_localstack/health | grep -q '"s3"'; then
+              break
+            fi
+            sleep 2
+          done
+          terraform -chdir=lab init
+          terraform -chdir=lab apply -auto-approve -var="localstack_endpoint=http://127.0.0.1:4566"
+          uv run python lab/enable_lab_mfa.py
+          uv run pytest -m integration -v

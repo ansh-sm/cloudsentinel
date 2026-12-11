@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Checkov static security scan (`25/25` checks passing, `0` skips) on generated Terraform remediations and live LocalStack `3.8.1` `/lab` integration job in `.github/workflows/ci.yml`.
+
+### Changed
+- Upgraded `iam_user_mfa.tf.j2` to enforce MFA via non-destructive group membership and user/MFA ARN scoping (`CKV_AWS_40`, `CKV_AWS_289`, `CKV_AWS_355`), and `ebs_encryption.tf.j2` to require a customer-managed KMS key variable (`CKV_AWS_183`, `CKV_AWS_189`).
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

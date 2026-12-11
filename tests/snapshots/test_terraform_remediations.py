@@ -106,7 +106,12 @@ def test_all_four_checks_generate_valid_hcl_with_safety_metadata() -> None:
     assert f_iam is not None
     p_iam = gen.generate(f_iam, iam_res)
     parsed_iam = hcl2.loads(p_iam.code)
-    assert "aws_iam_user_policy" in parsed_iam["resource"][0]
+    iam_types = [next(iter(r.keys())) for r in parsed_iam["resource"]]
+    assert iam_types == [
+        "aws_iam_group",
+        "aws_iam_user_group_membership",
+        "aws_iam_group_policy",
+    ]
 
     # 3. EC2 SG open ports (22, 5432) -> uses restricted vpc rule, never recreates SG
     sg_res = _res(

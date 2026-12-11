@@ -2,7 +2,12 @@
 # Target EBS resource: {{ native_id | hcl_str }} ({{ resource_type | hcl_str }})
 # Safety: AWS does NOT support encrypting existing EBS volumes in place; modifying `encrypted` on an
 # imported volume would destroy data. Instead, enable region default encryption and create an
-# encrypted copy alongside the original for controlled cutover.
+# encrypted CMK-backed copy alongside the original for controlled cutover.
+
+variable "{{ tf_label }}_kms_key_id" {
+  description = "Customer-managed KMS key ARN used to encrypt the replacement EBS resource."
+  type        = string
+}
 
 resource "aws_ebs_encryption_by_default" "{{ tf_label }}_region_default" {
   enabled = true
@@ -18,12 +23,14 @@ resource "aws_ebs_volume" "{{ tf_label }}_encrypted_copy" {
   size              = {{ size_gib }}
   snapshot_id       = aws_ebs_snapshot.{{ tf_label }}_migration_snap.id
   encrypted         = true
+  kms_key_id        = var.{{ tf_label }}_kms_key_id
 }
 {% else %}
 resource "aws_ebs_snapshot_copy" "{{ tf_label }}_encrypted_copy" {
   source_snapshot_id = "{{ native_id | hcl_str }}"
   source_region      = "{{ region | hcl_str }}"
   encrypted          = true
+  kms_key_id         = var.{{ tf_label }}_kms_key_id
   description        = "CloudSentinel encrypted copy of {{ native_id | hcl_str }}"
 }
 {% endif %}
