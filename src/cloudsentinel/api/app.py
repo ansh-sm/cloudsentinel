@@ -1,0 +1,228 @@
+"""Versioned FastAPI application (`/health`, `/v1/*`)."""
+
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, status
+
+from cloudsentinel import __version__
+from cloudsentinel.api.auth import build_auth_dependency
+from cloudsentinel.api.schemas import (
+    FindingDetailResponse,
+    FindingListResponse,
+    HealthResponse,
+    HistoryResponse,
+    ScanJobResponse,
+    ScoreResponse,
+    TriggerScanRequest,
+)
+from cloudsentinel.core.config import ScanScope
+from cloudsentinel.core.models import (
+    FindingStatus,
+    RemediationFormat,
+    Resource,
+    ScanResult,
+    Severity,
+)
+from cloudsentinel.remediation import TerraformRemediationGenerator
+from cloudsentinel.scan_runner import run_aws_scan
+from cloudsentinel.storage import SQLiteScanRepository
+
+ScanRunnerFn = Callable[[ScanScope], tuple[ScanResult, dict[str, Resource]]]
+
+
+def create_app(
+    *,
+    db_path: Path = Path("cloudsentinel.db"),
+    api_key: str | None = None,
+    allow_insecure_no_auth: bool = False,
+    scan_runner: ScanRunnerFn | None = None,
+) -> FastAPI:
+    """Create the versioned CloudSentinel FastAPI application."""
+    repo = SQLiteScanRepository(db_path)
+    runner: ScanRunnerFn = scan_runner or run_aws_scan
+    auth_dep = build_auth_dependency(
+        configured_api_key=api_key,
+        allow_insecure_no_auth=allow_insecure_no_auth,
+    )
+    jobs: dict[str, ScanJobResponse] = {}
+    generator = TerraformRemediationGenerator()
+
+    app = FastAPI(
+        title="CloudSentinel API",
+        version=__version__,
+        description="Read-only AWS Cloud Security Posture Scanner & Remediation Engine API (/v1).",
+    )
+
+    def _run_background_scan(job_id: str, scope: ScanScope) -> None:
+        jobs[job_id] = ScanJobResponse(job_id=job_id, status="running")
+        try:
+            result, _ = runner(scope)
+            repo.save_scan(result)
+            jobs[job_id] = ScanJobResponse(
+                job_id=job_id,
+                status="completed",
+                scan_id=result.scan_id,
+            )
+        except Exception as exc:
+            jobs[job_id] = ScanJobResponse(
+                job_id=job_id,
+                status="failed",
+                error=type(exc).__name__,
+            )
+
+    def _require_latest_scan() -> ScanResult:
+        latest = repo.get_latest()
+        if latest is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No scans recorded yet. Run `sentinel scan --db ...` or POST /v1/scan.",
+            )
+        return latest
+
+    @app.get("/health", response_model=HealthResponse, tags=["system"])
+    def health() -> HealthResponse:
+        return HealthResponse(
+            status="ok",
+            version=__version__,
+            database_exists=db_path.exists(),
+        )
+
+    @app.get(
+        "/v1/score",
+        response_model=ScoreResponse,
+        tags=["posture"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def get_score() -> ScoreResponse:
+        latest = _require_latest_scan()
+        return ScoreResponse(
+            scan_id=latest.scan_id,
+            provider=latest.provider,
+            target_label=latest.target_label,
+            completed_at=latest.completed_at,
+            resources_scanned=latest.resources_scanned,
+            score=latest.score,
+            integrity_hash=latest.integrity_hash,
+        )
+
+    @app.get(
+        "/v1/findings",
+        response_model=FindingListResponse,
+        tags=["findings"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def list_findings(
+        severity: Severity | None = None,
+        service: str | None = None,
+        finding_status: Annotated[FindingStatus | None, Query(alias="status")] = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> FindingListResponse:
+        latest = _require_latest_scan()
+        filtered = [
+            f
+            for f in latest.findings
+            if (severity is None or f.severity == severity)
+            and (service is None or f.resource.service.lower() == service.strip().lower())
+            and (finding_status is None or f.status == finding_status)
+        ]
+        page = tuple(filtered[offset : offset + limit])
+        return FindingListResponse(
+            scan_id=latest.scan_id,
+            total=len(filtered),
+            limit=limit,
+            offset=offset,
+            items=page,
+        )
+
+    @app.get(
+        "/v1/findings/{finding_id}",
+        response_model=FindingDetailResponse,
+        tags=["findings"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def get_finding(finding_id: str) -> FindingDetailResponse:
+        latest = _require_latest_scan()
+        finding = next((f for f in latest.findings if f.finding_id == finding_id), None)
+        if finding is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Finding '{finding_id}' not found in latest scan.",
+            )
+
+        remediation = None
+        if generator.supports(finding.check_id, RemediationFormat.TERRAFORM):
+            synthetic = Resource(
+                uid=finding.resource.uid,
+                provider=finding.resource.provider,
+                account_id=finding.resource.account_id,
+                region=finding.resource.region,
+                service=finding.resource.service,
+                resource_type=finding.resource.resource_type,
+                native_id=finding.resource.native_id,
+                name=finding.resource.name,
+            )
+            remediation = generator.generate(finding, synthetic)
+
+        return FindingDetailResponse(
+            scan_id=latest.scan_id,
+            finding=finding,
+            remediation=remediation,
+        )
+
+    @app.get(
+        "/v1/history",
+        response_model=HistoryResponse,
+        tags=["history"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def get_history(
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    ) -> HistoryResponse:
+        return HistoryResponse(
+            scans=repo.list_scans(limit=limit),
+            mttr_hours_by_severity=repo.compute_mttr_hours_by_severity(),
+        )
+
+    @app.post(
+        "/v1/scan",
+        response_model=ScanJobResponse,
+        status_code=status.HTTP_202_ACCEPTED,
+        tags=["scans"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def trigger_scan(
+        req: TriggerScanRequest,
+        background_tasks: BackgroundTasks,
+    ) -> ScanJobResponse:
+        scope = ScanScope(
+            regions=req.regions,
+            services=req.services or ScanScope().services,
+            use_localstack=not req.use_aws,
+            endpoint_url=None if req.use_aws else req.endpoint_url,
+        )
+        job_id = f"job-{uuid.uuid4().hex[:12]}"
+        job = ScanJobResponse(job_id=job_id, status="queued")
+        jobs[job_id] = job
+        background_tasks.add_task(_run_background_scan, job_id, scope)
+        return job
+
+    @app.get(
+        "/v1/scans/{job_id}",
+        response_model=ScanJobResponse,
+        tags=["scans"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def get_scan_job(job_id: str) -> ScanJobResponse:
+        job = jobs.get(job_id)
+        if job is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Scan job '{job_id}' not found.",
+            )
+        return job
+
+    return app

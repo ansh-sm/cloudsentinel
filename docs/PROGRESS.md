@@ -15,11 +15,11 @@
   - `#17` (Done): Checkov (`25/25`) + live LocalStack `/lab` CI job merged & enforced on `main`.
   - `#18` (Done): SQLite scan history, cross-scan diff (`NEW`/`FIXED`/`REGRESSED`), MTTR per severity, and YAML baseline suppressions.
   - `#19` (Done): Self-contained HTML (XSS-safe), SARIF 2.1.0, and Markdown reports (`sentinel report`).
-  - `#20` (In Review): Declarative YAML rule engine + expanded AWS checks (`CS-AWS-S3-002..004`, `IAM-002..005`, `EC2-002..003`, `KMS-001`, `CLOUDTRAIL-001`).
+  - `#20` (Done): Declarative YAML rule engine + expanded AWS checks (`CS-AWS-S3-002..004`, `IAM-002..005`, `EC2-002..003`, `KMS-001`, `CLOUDTRAIL-001`).
+  - `#21` (In Review): FastAPI `/v1` API with API-key auth, pagination, and async scan tasks (`sentinel serve`).
 
 ## Next (M2 — `v0.2.0`)
-1. `#21` FastAPI `/v1` API with API-key auth, pagination, and async scan tasks (`sentinel serve`)
-2. `#22` Terraform fixes for expanded M2 checks + M2 red-team pass + `v0.2.0` release
+1. `#22` Terraform fixes for expanded M2 checks + M2 red-team pass + `v0.2.0` release
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.
