@@ -17,3 +17,9 @@ This document tracks verified emulator gaps, model assumptions, and scope bounda
 - **Scoring v1**: Single-resource and direct-attachment exposure context only; multi-hop attack-path reachability arrives in M4.
 - **Terraform remediation floor**: Requires Terraform `>= 1.5.0` for native `import {}` blocks.
 - **Compliance mappings**: Marked `(partial)` where a single technical check covers only part of an organizational control (e.g., SOC 2 `CC6.1`, ISO 27001 `A.8.20`).
+
+## M2 (`v0.2.0`) Notes
+
+- **Root account MFA / root access keys (`CS-AWS-IAM-002`, `CS-AWS-IAM-003`)**: LocalStack Community returns default zero root MFA metrics because root console authentication is out of scope locally; `CS-AWS-IAM-002` lowers confidence to `LOW` when `use_localstack=True`. Terraform cannot delete root access keys or enroll root MFA directly, so generated HCL emits an opt-in AWS Organizations SCP guardrail alongside manual Console/CLI steps.
+- **KMS automatic rotation (`CS-AWS-KMS-001`)**: Skips AWS-managed keys (`KeyManager == "AWS"`), disabled/pending-deletion keys, and asymmetric/HMAC key specs (`SYMMETRIC_DEFAULT` only), matching AWS KMS support boundaries.
+- **IaC AST patching & multi-account Org assume-role**: Standalone `.tf` + `import {}` remediation ships in M2; HCL repo line-level patching (`M5`) and AWS Organizations multi-account assume-role (`M3`) ship in upcoming milestones.

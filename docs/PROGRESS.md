@@ -9,17 +9,21 @@
   - `#5`: Confidence-weighted `v1` risk scoring engine, greedy top-3 fix ranking, and Hypothesis property-based invariant tests.
   - `#6`: Jinja2 Terraform (`>= 1.5` `import {}`) fix templates, preflight safety checks, blast-radius/rollback notes, and HCL injection/validation tests.
   - `#7`: `sentinel` CLI (`scan`, `score`, `fix`, `version`), redacted JSON/Rich reporters, before/after `/lab` demo (`25.57 -> 100.00`), and M1 red-team suite (`49` unit/property/snapshot tests, `93%` coverage).
+- **M2 (`v0.2.0`) — Shipped**:
+  - `#17`: Checkov + live LocalStack `3.8.1` `/lab` CI job enforced on `main`.
+  - `#18`: SQLite scan history, cross-scan diff (`NEW`/`FIXED`/`REGRESSED`), MTTR per severity, and YAML baseline suppressions.
+  - `#19`: Self-contained zero-CDN HTML (XSS-safe), SARIF 2.1.0, and Markdown reports (`sentinel report`).
+  - `#20`: Declarative YAML rule engine + 11 expanded AWS checks (`CS-AWS-S3-002..004`, `IAM-002..005`, `EC2-002..003`, `KMS-001`, `CLOUDTRAIL-001`), `KMSCollector`, `CloudTrailCollector`, and `--rules-dir`.
+  - `#21`: Versioned FastAPI `/v1` service (`sentinel serve`) with constant-time API-key auth, pagination, and background scan tasks.
+  - `#22`: Terraform `>= 1.5` remediation templates for all 11 M2 checks (Checkov `172/172` passing, `0` skips), M2 red-team suite, and `v0.2.0` release.
 
 ## In Progress
-- **M2 (`v0.2.0`)**:
-  - `#17` (Done): Checkov (`25/25`) + live LocalStack `/lab` CI job merged & enforced on `main`.
-  - `#18` (Done): SQLite scan history, cross-scan diff (`NEW`/`FIXED`/`REGRESSED`), MTTR per severity, and YAML baseline suppressions.
-  - `#19` (Done): Self-contained HTML (XSS-safe), SARIF 2.1.0, and Markdown reports (`sentinel report`).
-  - `#20` (Done): Declarative YAML rule engine + expanded AWS checks (`CS-AWS-S3-002..004`, `IAM-002..005`, `EC2-002..003`, `KMS-001`, `CLOUDTRAIL-001`).
-  - `#21` (In Review): FastAPI `/v1` API with API-key auth, pagination, and async scan tasks (`sentinel serve`).
+- Planning **M3 (`v0.3.0`)**: Multi-account scanning (AWS Organizations + STS `AssumeRole`), compliance framework scoring, and auditor-ready evidence reports.
 
-## Next (M2 — `v0.2.0`)
-1. `#22` Terraform fixes for expanded M2 checks + M2 red-team pass + `v0.2.0` release
+## Next (M3 — `v0.3.0`)
+1. AWS Organizations account discovery + `STS AssumeRole` session pooling (`external_id`, per-account fault isolation)
+2. Per-framework compliance scoring (CIS AWS, NIST 800-53, SOC 2, PCI DSS, ISO 27001, AWS FSBP)
+3. Auditor-ready compliance evidence report export (HTML/JSON/Markdown with integrity SHA-256)
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

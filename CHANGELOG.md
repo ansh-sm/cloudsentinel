@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Added
+- Terraform `>= 1.5` remediation templates (`import {}`, blast-radius, rollback hints, preflight checks) for all 11 M2 checks (`CS-AWS-S3-002..004`, `IAM-002..005`, `EC2-002..003`, `KMS-001`, `CLOUDTRAIL-001`) validated with `hcl2`, `terraform fmt`/`validate`, and Checkov (`172/172` checks passing, `0` skips), plus M2 red-team suite (`#22`).
 - Versioned FastAPI `/v1` REST API (`src/cloudsentinel/api/`) with `/health`, `/v1/score`, `/v1/findings` (filtering & pagination), `/v1/findings/{id}` (with Terraform fix), `/v1/history`, async `POST /v1/scan` + `/v1/scans/{job_id}`, fail-closed constant-time API-key auth (`X-API-Key` / Bearer), and `sentinel serve` (`#21`).
 - Declarative YAML rule engine (`src/cloudsentinel/checks/yaml_engine.py`) with safe `yaml.safe_load` AST evaluation, `skip_if`, `false_positive_if` confidence downgrades, and `--rules-dir` org policy-as-code loading (`#20`).
 - Expanded AWS checks (11 new checks across S3, IAM, EC2/VPC, KMS, and CloudTrail) plus `KMSCollector` and `CloudTrailCollector` (`#20`).

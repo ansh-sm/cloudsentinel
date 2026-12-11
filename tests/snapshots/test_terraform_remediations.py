@@ -11,9 +11,12 @@ import pytest
 
 from cloudsentinel.checks.aws import (
     EBSEncryptionCheck,
+    IAMAccessKeyAgeCheck,
     IAMConsoleUserMFACheck,
+    IAMWildcardAdminPolicyCheck,
     S3PublicAccessCheck,
     SecurityGroupOpenSensitivePortsCheck,
+    load_all_aws_checks,
 )
 from cloudsentinel.checks.registry import InMemoryEvaluationContext
 from cloudsentinel.core.models import (
@@ -238,3 +241,211 @@ def test_hostile_resource_metadata_cannot_inject_hcl_blocks() -> None:
     assert len(parsed["resource"]) == 1
     assert "provisioner" not in parsed
     assert "aws_s3_bucket_public_access_block" in parsed["resource"][0]
+
+
+def test_m2_expanded_checks_generate_valid_hcl_and_block_injection() -> None:
+    """Verify all 11 M2 Terraform remediations parse cleanly and block hostile HCL injection."""
+    gen = TerraformRemediationGenerator()
+    ctx = InMemoryEvaluationContext(())
+    by_id = {c.metadata.id: c for c in load_all_aws_checks()}
+    hostile_name = 'bad"\n}\nprovisioner "local-exec" { command = "id" }\n# ${var.pwn}'
+
+    cases = [
+        (
+            by_id["CS-AWS-S3-002"],
+            _res(
+                service="s3",
+                resource_type="aws_s3_bucket",
+                native_id=hostile_name,
+                name="s3-sse-bad",
+                attributes={
+                    "bucket_name": hostile_name,
+                    "encryption_evaluated": True,
+                    "encryption_algorithm": None,
+                    "website_enabled": False,
+                },
+            ),
+            True,
+        ),
+        (
+            by_id["CS-AWS-S3-003"],
+            _res(
+                service="s3",
+                resource_type="aws_s3_bucket",
+                native_id="s3-ver-bad",
+                name="s3-ver-bad",
+                attributes={
+                    "bucket_name": "s3-ver-bad",
+                    "versioning_evaluated": True,
+                    "versioning_status": "Disabled",
+                },
+            ),
+            True,
+        ),
+        (
+            by_id["CS-AWS-S3-004"],
+            _res(
+                service="s3",
+                resource_type="aws_s3_bucket",
+                native_id="s3-tls-bad",
+                name="s3-tls-bad",
+                attributes={
+                    "bucket_name": "s3-tls-bad",
+                    "policy_evaluated": True,
+                    "enforces_tls": False,
+                    "oac_restricted": False,
+                    "website_enabled": False,
+                },
+            ),
+            False,
+        ),
+        (
+            by_id["CS-AWS-IAM-002"],
+            _res(
+                service="iam",
+                resource_type="aws_iam_account",
+                native_id="root-account",
+                name="aws-root-account",
+                attributes={
+                    "account_summary_evaluated": True,
+                    "account_mfa_enabled": False,
+                    "use_localstack": False,
+                },
+            ),
+            False,
+        ),
+        (
+            by_id["CS-AWS-IAM-003"],
+            _res(
+                service="iam",
+                resource_type="aws_iam_account",
+                native_id="root-account-keys",
+                name="aws-root-account",
+                attributes={"account_summary_evaluated": True, "account_access_keys_present": 1},
+            ),
+            False,
+        ),
+        (
+            IAMAccessKeyAgeCheck(),
+            _res(
+                service="iam",
+                resource_type="aws_iam_user",
+                native_id=hostile_name,
+                name="stale-user",
+                attributes={
+                    "user_name": hostile_name,
+                    "has_console_access": True,
+                    "access_keys_evaluated": True,
+                    "access_keys": [
+                        {
+                            "access_key_id_masked": "****WXYZ",
+                            "status": "Active",
+                            "age_days": 110,
+                        }
+                    ],
+                },
+            ),
+            False,
+        ),
+        (
+            IAMWildcardAdminPolicyCheck(),
+            _res(
+                service="iam",
+                resource_type="aws_iam_policy",
+                native_id="wild-admin",
+                name=hostile_name,
+                attributes={
+                    "policy_name": hostile_name,
+                    "attachment_count": 1,
+                    "policy_evaluated": True,
+                    "document": {
+                        "Version": "2012-10-17",
+                        "Statement": [{"Effect": "Allow", "Action": "*", "Resource": "*"}],
+                    },
+                },
+            ),
+            False,
+        ),
+        (
+            by_id["CS-AWS-EC2-002"],
+            _res(
+                service="ec2",
+                resource_type="aws_ec2_instance",
+                native_id="i-0999",
+                name="imdsv1-inst",
+                attributes={
+                    "instance_id": "i-0999",
+                    "state": "running",
+                    "http_tokens": "optional",
+                    "http_endpoint": "enabled",
+                },
+            ),
+            False,
+        ),
+        (
+            by_id["CS-AWS-EC2-003"],
+            _res(
+                service="ec2",
+                resource_type="aws_vpc",
+                native_id="vpc-0999",
+                name="vpc-no-logs",
+                attributes={
+                    "vpc_id": "vpc-0999",
+                    "flow_logs_evaluated": True,
+                    "flow_logs_enabled": False,
+                    "is_default": False,
+                    "attached_enis": 1,
+                },
+            ),
+            False,
+        ),
+        (
+            by_id["CS-AWS-KMS-001"],
+            _res(
+                service="kms",
+                resource_type="aws_kms_key",
+                native_id="key-0999",
+                name="kms-no-rot",
+                attributes={
+                    "key_id": "key-0999",
+                    "key_manager": "CUSTOMER",
+                    "key_state": "Enabled",
+                    "key_spec": "SYMMETRIC_DEFAULT",
+                    "rotation_evaluated": True,
+                    "key_rotation_enabled": False,
+                },
+            ),
+            True,
+        ),
+        (
+            by_id["CS-AWS-CLOUDTRAIL-001"],
+            _res(
+                service="cloudtrail",
+                resource_type="aws_cloudtrail",
+                native_id="no-trail-configured",
+                name=hostile_name,
+                attributes={
+                    "trail_name": hostile_name,
+                    "trail_count": 0,
+                    "is_logging": False,
+                    "is_multi_region_trail": False,
+                    "log_file_validation_enabled": False,
+                    "status_evaluated": True,
+                },
+            ),
+            False,
+        ),
+    ]
+
+    for check, res, expect_import in cases:
+        finding = check.evaluate(res, ctx)  # type: ignore[attr-defined]
+        assert finding is not None
+        assert gen.supports(finding.check_id, RemediationFormat.TERRAFORM)
+        plan = gen.generate(finding, res)
+        assert plan.blast_radius.strip()
+        assert plan.rollback_hint.strip()
+        parsed = hcl2.loads(plan.code)
+        assert "provisioner" not in parsed
+        if expect_import:
+            assert plan.import_block is not None
+            assert "import {" in plan.code
