@@ -86,8 +86,8 @@ def _matching_sensitive_ports(
     perm: dict[str, Any], sensitive_ports: frozenset[int]
 ) -> tuple[bool, list[int]]:
     """Return (is_all_ports, matched_sensitive_ports) for an IpPermission dict."""
-    proto = str(perm.get("IpProtocol", ""))
-    if proto == "-1":
+    proto = str(perm.get("IpProtocol", "")).strip().lower()
+    if proto in {"-1", "all"}:
         return True, []
 
     from_port = perm.get("FromPort")
@@ -153,10 +153,17 @@ class SecurityGroupOpenSensitivePortsCheck:
 
         attached = resource.attributes.get("attached_resources", [])
         public_ips = resource.attributes.get("attached_public_ips", [])
+        attachments_evaluated = bool(resource.attributes.get("attachments_evaluated", True))
 
         fp_notes: list[str] = []
         if public_ips:
             confidence = Confidence.HIGH
+        elif not attachments_evaluated:
+            confidence = Confidence.MEDIUM
+            fp_notes.append(
+                "ENI/instance attachment lookup was incomplete (AccessDenied/API error); "
+                "cannot confirm whether security group is attached."
+            )
         elif attached or resource.context.exposure == ExposureLevel.VPC_INTERNAL:
             confidence = Confidence.MEDIUM
             fp_notes.append(

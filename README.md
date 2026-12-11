@@ -23,3 +23,5 @@ Currently in **M1 (v0.1)** foundation — repository skeleton, provider-agnostic
 - **M1 service scope**: M1 covers S3 public access, IAM console users without MFA, EC2 Security Group ingress on sensitive ports (`22`, `3389`, DB ports, all-ports; `80`/`443` excluded by default), and EBS encryption. Multi-region, multi-account Organizations, attack-path graphs, and IaC line-level diffs arrive in M2–M5.
 - **Terraform version floor**: Generated standalone fixes use native `import {}` blocks and require **Terraform `>= 1.5.0`**.
 - **Scoring v1**: Single-resource and direct-attachment exposure context only (`v1`); multi-hop attack-path reachability feeds into scoring starting in M4.
+
+See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for the full emulator and scope log, and [docs/DECISIONS.md](docs/DECISIONS.md) for Architecture Decision Records.

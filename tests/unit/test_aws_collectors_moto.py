@@ -295,3 +295,36 @@ def test_per_resource_access_denied_never_yields_silent_compliant() -> None:
         for i in iam_res.evaluation_issues
     )
     assert iam_by_name["ok-user"].attributes["has_console_access"] is False
+
+
+def test_multi_region_ec2_ebs_and_iam_pagination_with_moto() -> None:
+    """Verify multi-region collection (us-east-1 + us-west-2) and multi-page IAM listing."""
+    with mock_aws():
+        session = boto3.Session(region_name="us-east-1")
+        for region in ("us-east-1", "us-west-2"):
+            ec2 = session.client("ec2", region_name=region)
+            vpc_id = ec2.describe_vpcs()["Vpcs"][0]["VpcId"]
+            ec2.create_security_group(
+                GroupName=f"sg-{region}", Description=f"sg {region}", VpcId=vpc_id
+            )
+            ec2.create_volume(AvailabilityZone=f"{region}a", Size=8, Encrypted=False)
+
+        iam = session.client("iam")
+        for idx in range(105):  # forces IAM ListUsers pagination (>100 default page size)
+            iam.create_user(UserName=f"page-user-{idx:03d}")
+
+        scope = ScanScope(
+            regions=("us-east-1", "us-west-2"), use_localstack=False, endpoint_url=None
+        )
+        sm = AWSSessionManager(scope, session=session)
+        merged = collect_concurrently(
+            [IAMCollector(sm), EC2Collector(sm), EBSCollector(sm)],
+            scope,
+        )
+
+        iam_users = [r for r in merged.resources if r.resource_type == "aws_iam_user"]
+        assert len(iam_users) == 105
+        sg_regions = {r.region for r in merged.resources if r.resource_type == "aws_security_group"}
+        vol_regions = {r.region for r in merged.resources if r.resource_type == "aws_ebs_volume"}
+        assert sg_regions == {"us-east-1", "us-west-2"}
+        assert vol_regions == {"us-east-1", "us-west-2"}

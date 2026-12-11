@@ -306,3 +306,46 @@ def test_ebs_encryption_check() -> None:
     )
     assert check.evaluate(enc_vol, ctx) is None
     assert evaluate_checks((enc_vol,), CORE_AWS_CHECKS) == ()
+
+
+def test_checks_edge_cases_hostile_metadata_and_missing_fields() -> None:
+    """Verify empty/missing attributes, protocol variants, incomplete attachments, hostile tags."""
+    ctx = InMemoryEvaluationContext(())
+
+    # Empty attributes never crash any check
+    for check in CORE_AWS_CHECKS:
+        empty_s3 = _make_resource(
+            service="s3", resource_type="aws_s3_bucket", native_id="empty", attributes={}
+        )
+        empty_iam = _make_resource(
+            service="iam", resource_type="aws_iam_user", native_id="empty", attributes={}
+        )
+        empty_sg = _make_resource(
+            service="ec2", resource_type="aws_security_group", native_id="empty", attributes={}
+        )
+        empty_ebs = _make_resource(
+            service="ebs", resource_type="aws_ebs_volume", native_id="empty", attributes={}
+        )
+        for res in (empty_s3, empty_iam, empty_sg, empty_ebs):
+            check.evaluate(res, ctx)
+
+    # SG with protocol="all", missing attachment lookup -> MEDIUM (not silently LOW), hostile tags
+    sg_check = SecurityGroupOpenSensitivePortsCheck()
+    hostile_sg = _make_resource(
+        service="ec2",
+        resource_type="aws_security_group",
+        native_id="sg-hostile",
+        name='evil"\nprovisioner "local-exec" {}',
+        tags={"Name": "<script>alert(1)</script> ${aws_caller_identity.current.account_id}"},
+        attributes={
+            "ip_permissions": [{"IpProtocol": "all", "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}],
+            "attached_resources": [],
+            "attached_public_ips": [],
+            "attachments_evaluated": False,
+        },
+    )
+    f_sg = sg_check.evaluate(hostile_sg, ctx)
+    assert f_sg is not None
+    assert f_sg.confidence == Confidence.MEDIUM
+    assert f_sg.false_positive_note is not None
+    assert "incomplete" in f_sg.false_positive_note
