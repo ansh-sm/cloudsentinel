@@ -72,7 +72,7 @@ jobs:
             terraform -chdir=lab validate
           fi
           uv run python scripts/validate_remediations.py /tmp/tf-remediations
-          terraform fmt -check -recursive /tmp/tf-remediations
+          terraform fmt -check -diff -recursive /tmp/tf-remediations
           terraform -chdir=/tmp/tf-remediations init -backend=false
           terraform -chdir=/tmp/tf-remediations validate
           terraform version
