@@ -10,6 +10,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, sta
 from cloudsentinel import __version__
 from cloudsentinel.api.auth import build_auth_dependency
 from cloudsentinel.api.schemas import (
+    ComplianceResponse,
     FindingDetailResponse,
     FindingListResponse,
     HealthResponse,
@@ -18,6 +19,7 @@ from cloudsentinel.api.schemas import (
     ScoreResponse,
     TriggerScanRequest,
 )
+from cloudsentinel.compliance import normalize_framework_key
 from cloudsentinel.core.config import ScanScope
 from cloudsentinel.core.models import (
     FindingStatus,
@@ -224,5 +226,35 @@ def create_app(
                 detail=f"Scan job '{job_id}' not found.",
             )
         return job
+
+    @app.get(
+        "/v1/compliance",
+        response_model=ComplianceResponse,
+        tags=["compliance"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def get_compliance(framework: str | None = None) -> ComplianceResponse:
+        latest = _require_latest_scan()
+        if latest.compliance is None:
+            return ComplianceResponse(
+                scan_id=latest.scan_id,
+                generated_at=latest.completed_at,
+                frameworks=(),
+                controls=(),
+            )
+        if framework is None:
+            return ComplianceResponse(
+                scan_id=latest.scan_id,
+                generated_at=latest.compliance.generated_at,
+                frameworks=latest.compliance.frameworks,
+                controls=latest.compliance.controls,
+            )
+        norm = normalize_framework_key(framework)
+        return ComplianceResponse(
+            scan_id=latest.scan_id,
+            generated_at=latest.compliance.generated_at,
+            frameworks=tuple(f for f in latest.compliance.frameworks if f.framework == norm),
+            controls=tuple(c for c in latest.compliance.controls if c.framework == norm),
+        )
 
     return app

@@ -15,12 +15,19 @@ evidence_summary: No active VPC Flow Log targets this VPC ID.
 references:
   - https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html
 compliance:
-  CIS:
+  CIS_AWS_v3:
     - "3.9"
-  NIST-800-53:
+  AWS_FSBP:
+    - "EC2.6"
+  NIST_800_53:
     - "AU-2"
+    - "AU-12"
   SOC2:
-    - "CC7.2"
+    - "CC7.2 (partial)"
+  PCI_DSS_v4:
+    - "10.2.1 (partial)"
+  ISO_27001:
+    - "A.8.15 (partial)"
 mitre_attack:
   - T1562.008
 required_permissions:

@@ -15,10 +15,16 @@ evidence_summary: kms:GetKeyRotationStatus returned KeyRotationEnabled=false for
 references:
   - https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html
 compliance:
-  CIS:
+  CIS_AWS_v3:
     - "3.8"
-  NIST-800-53:
+  AWS_FSBP:
+    - "KMS.4"
+  NIST_800_53:
     - "SC-12"
+  PCI_DSS_v4:
+    - "3.6.4 (partial)"
+  ISO_27001:
+    - "A.8.24 (partial)"
 mitre_attack:
   - T1552
 required_permissions:

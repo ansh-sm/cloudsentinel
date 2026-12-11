@@ -19,11 +19,11 @@
 
 ## In Progress
 - **M3 (`v0.3.0`)**:
-  - `#29` (In Review): Multi-account AWS Organizations (`ListAccounts`), `STS AssumeRole` (`ExternalId` + per-account fault isolation), and SHA-256 resumable checkpoints (`--checkpoint`).
+  - `#29` (Done): Multi-account AWS Organizations (`ListAccounts`), `STS AssumeRole` (`ExternalId` + per-account fault isolation), and SHA-256 resumable checkpoints (`--checkpoint`).
+  - `#30` (In Review): Normalized compliance mappings (`CIS_AWS_v3`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001`), `ComplianceEngine`, `sentinel score` table, and `GET /v1/compliance`.
 
 ## Next (M3 — `v0.3.0`)
-1. `#30` Normalized compliance mappings (CIS AWS, NIST 800-53, SOC 2, PCI DSS, ISO 27001, AWS FSBP) + `ComplianceEngine` + `/v1/compliance`
-2. `#31` Auditor-ready compliance evidence report export (`JSON`/`Markdown`/`HTML` with integrity SHA-256) + M3 red-team + `v0.3.0` release
+1. `#31` Auditor-ready compliance evidence report export (`JSON`/`Markdown`/`HTML` with integrity SHA-256) + M3 red-team + `v0.3.0` release
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

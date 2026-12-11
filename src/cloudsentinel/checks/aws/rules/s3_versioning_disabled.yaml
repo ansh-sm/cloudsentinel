@@ -15,10 +15,16 @@ evidence_summary: Bucket versioning status is Disabled or Suspended instead of E
 references:
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html
 compliance:
-  CIS:
-    - "2.1.3"
-  NIST-800-53:
+  CIS_AWS_v3:
+    - "2.1.3 (partial)"
+  AWS_FSBP:
+    - "S3.14"
+  NIST_800_53:
     - "CP-9"
+  SOC2:
+    - "A1.2 (partial)"
+  ISO_27001:
+    - "A.8.13 (partial)"
 mitre_attack:
   - T1485
 required_permissions:

@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from cloudsentinel.compliance.models import ComplianceControlRecord, FrameworkScore
 from cloudsentinel.core.models import (
     Finding,
     PostureScore,
@@ -91,3 +92,14 @@ class ScanJobResponse(BaseModel):
     status: Literal["queued", "running", "completed", "failed"]
     scan_id: str | None = None
     error: str | None = None
+
+
+class ComplianceResponse(BaseModel):
+    """Per-framework compliance posture scores and control records."""
+
+    model_config = ConfigDict(frozen=True)
+
+    scan_id: str
+    generated_at: datetime
+    frameworks: tuple[FrameworkScore, ...]
+    controls: tuple[ComplianceControlRecord, ...]
