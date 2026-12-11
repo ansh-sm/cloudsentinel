@@ -22,9 +22,20 @@ from cloudsentinel.remediation.preflight import run_preflight_checks
 
 _TEMPLATE_BY_CHECK: dict[str, str] = {
     "CS-AWS-S3-001": "s3_public_access.tf.j2",
+    "CS-AWS-S3-002": "s3_default_encryption.tf.j2",
+    "CS-AWS-S3-003": "s3_versioning_disabled.tf.j2",
+    "CS-AWS-S3-004": "s3_tls_only_policy.tf.j2",
     "CS-AWS-IAM-001": "iam_user_mfa.tf.j2",
+    "CS-AWS-IAM-002": "iam_root_mfa.tf.j2",
+    "CS-AWS-IAM-003": "iam_root_access_keys.tf.j2",
+    "CS-AWS-IAM-004": "iam_access_key_age.tf.j2",
+    "CS-AWS-IAM-005": "iam_wildcard_admin.tf.j2",
     "CS-AWS-EC2-001": "ec2_sg_open_ports.tf.j2",
+    "CS-AWS-EC2-002": "ec2_imdsv1_enabled.tf.j2",
+    "CS-AWS-EC2-003": "ec2_vpc_flow_logs.tf.j2",
     "CS-AWS-EBS-001": "ebs_encryption.tf.j2",
+    "CS-AWS-KMS-001": "kms_key_rotation.tf.j2",
+    "CS-AWS-CLOUDTRAIL-001": "cloudtrail_multi_region.tf.j2",
 }
 
 
@@ -94,6 +105,22 @@ class TerraformRemediationGenerator:
             import_block = (
                 f"import {{\n  to = aws_s3_bucket_public_access_block.{ctx['tf_label']}\n"
                 f'  id = "{sanitize_hcl_string(ctx["bucket_name"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-S3-002":
+            import_block = (
+                "import {\n"
+                f"  to = aws_s3_bucket_server_side_encryption_configuration.{ctx['tf_label']}_sse\n"
+                f'  id = "{sanitize_hcl_string(ctx["bucket_name"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-S3-003":
+            import_block = (
+                f"import {{\n  to = aws_s3_bucket_versioning.{ctx['tf_label']}_versioning\n"
+                f'  id = "{sanitize_hcl_string(ctx["bucket_name"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-KMS-001":
+            import_block = (
+                f"import {{\n  to = aws_kms_key.{ctx['tf_label']}_rotated\n"
+                f'  id = "{sanitize_hcl_string(ctx["key_id"])}"\n}}'
             )
 
         return RemediationPlan(
@@ -200,6 +227,166 @@ class TerraformRemediationGenerator:
                 (
                     f"Keep/reattach original EBS resource '{resource.native_id}' and destroy the "
                     "newly created migration snapshot/encrypted copy if rollback is needed."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-S3-002":
+            bucket_name = str(attrs.get("bucket_name") or resource.native_id)
+            return (
+                {**common, "bucket_name": bucket_name},
+                (
+                    f"Enabling default SSE-KMS encryption on '{bucket_name}' encrypts newly "
+                    "uploaded objects automatically; existing unencrypted objects remain unchanged "
+                    "until rewritten, and readers need kms:Decrypt on the chosen CMK."
+                ),
+                (
+                    f"Run `aws s3api delete-bucket-encryption --bucket {bucket_name}` or switch "
+                    "`sse_algorithm` back to AES256 if callers lack KMS permissions."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-S3-003":
+            bucket_name = str(attrs.get("bucket_name") or resource.native_id)
+            return (
+                {**common, "bucket_name": bucket_name},
+                (
+                    f"Enabling S3 versioning on '{bucket_name}' retains noncurrent object versions "
+                    "on overwrite/delete, increasing storage cost unless lifecycle expiration "
+                    "rules prune old versions."
+                ),
+                (
+                    f'Set `status = "Suspended"` on aws_s3_bucket_versioning.{tf_label}_versioning '
+                    f"or run `aws s3api put-bucket-versioning --bucket {bucket_name} "
+                    "--versioning-configuration Status=Suspended`."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-S3-004":
+            bucket_name = str(attrs.get("bucket_name") or resource.native_id)
+            return (
+                {**common, "bucket_name": bucket_name},
+                (
+                    f"Attaching a Deny-insecure-transport policy to '{bucket_name}' replaces "
+                    "unmanaged inline policies unless merged and blocks plain HTTP S3 calls."
+                ),
+                (
+                    "Merge existing statements into the generated policy document or remove "
+                    "the DenyInsecureTransport statement before re-applying."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-IAM-002":
+            return (
+                common,
+                (
+                    "Root MFA enrollment must be completed interactively in the AWS IAM Console; "
+                    "enabling the optional SCP blocks any non-MFA root API usage account-wide."
+                ),
+                (
+                    f"Set `{tf_label}_deploy_root_mfa_scp = false` to remove the Organizations SCP "
+                    "if break-glass root recovery is needed."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-IAM-003":
+            return (
+                common,
+                (
+                    "Do not delete root access keys until confirming zero workloads rely on "
+                    "them via CloudTrail; enabling the optional SCP blocks root API calls."
+                ),
+                (
+                    f"Set `{tf_label}_deploy_root_keys_scp = false` if emergency root access is "
+                    "temporarily required during migration."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-IAM-004":
+            user_name = str(attrs.get("user_name") or resource.native_id)
+            return (
+                {**common, "user_name": user_name},
+                (
+                    f"Adding self-key-rotation policy for '{user_name}' prepares key rollover "
+                    "without immediately breaking active CI/CD secrets; deactivating the old key "
+                    "out-of-band requires updating downstream secret stores first."
+                ),
+                (
+                    f"Re-enable the previous key with `aws iam update-access-key --user-name "
+                    f"{user_name} --status Active` during cutover if needed."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-IAM-005":
+            policy_name = str(attrs.get("policy_name") or resource.name or resource.native_id)
+            return (
+                {**common, "policy_name": policy_name},
+                (
+                    f"Deploying a scoped replacement for '{policy_name}' creates a side-by-side "
+                    "policy without detaching existing access; audit Access Advisor before "
+                    "switching attachments."
+                ),
+                (
+                    "Re-attach the original IAM policy ARN if missing permissions are observed "
+                    "after cutover."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-EC2-002":
+            inst_id = str(attrs.get("instance_id") or resource.native_id)
+            return (
+                {**common, "instance_id": inst_id},
+                (
+                    f"Requiring IMDSv2 at regional metadata defaults (triggered by '{inst_id}') "
+                    "breaks legacy AWS SDKs or scripts that fetch 169.254.169.254 without a PUT "
+                    "session token header."
+                ),
+                (
+                    "Destroy aws_ec2_instance_metadata_defaults or run `aws ec2 "
+                    f"modify-instance-metadata-options --instance-id {inst_id} "
+                    "--http-tokens optional`."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-EC2-003":
+            vpc_id = str(attrs.get("vpc_id") or resource.native_id)
+            return (
+                {**common, "vpc_id": vpc_id},
+                (
+                    f"Enabling VPC Flow Logs on '{vpc_id}' emits metadata logs to CloudWatch "
+                    "Logs and incurs per-GB ingestion and 365-day storage costs."
+                ),
+                (
+                    f"Destroy aws_flow_log.{tf_label}_flow_log or run `aws ec2 delete-flow-logs` "
+                    "with the created Flow Log ID."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-KMS-001":
+            key_id = str(attrs.get("key_id") or resource.native_id)
+            return (
+                {**common, "key_id": key_id},
+                (
+                    f"Enabling annual rotation on KMS key '{key_id}' creates new backing key "
+                    "material transparently each year without breaking existing ciphertexts."
+                ),
+                (
+                    f"Set `enable_key_rotation = false` or run `aws kms disable-key-rotation "
+                    f"--key-id {key_id}`."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-CLOUDTRAIL-001":
+            trail_name = str(attrs.get("trail_name") or resource.name or resource.native_id)
+            return (
+                {**common, "trail_name": trail_name},
+                (
+                    "Creating a multi-region CloudTrail with log validation, KMS encryption, and "
+                    "CloudWatch delivery incurs CloudTrail/S3/KMS/CloudWatch Logs usage charges "
+                    "without affecting live workloads."
+                ),
+                (
+                    f"Run `aws cloudtrail stop-logging --name CloudSentinelOrgTrail-{tf_label}` "
+                    "or destroy the Terraform stack to revert."
                 ),
             )
 

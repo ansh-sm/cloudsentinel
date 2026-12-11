@@ -116,4 +116,59 @@ def run_preflight_checks(check_id: str, resource: Resource) -> tuple[PreflightCh
                 )
             )
 
+    elif check_id == "CS-AWS-S3-004":
+        existing_policy = bool(attrs.get("policy_raw"))
+        checks.append(
+            PreflightCheck(
+                name="s3_existing_bucket_policy",
+                status=PreflightStatus.WARN if existing_policy else PreflightStatus.PASS,
+                detail=(
+                    "Bucket already has a policy; merge DenyInsecureTransport instead of replacing."
+                    if existing_policy
+                    else "No existing bucket policy detected."
+                ),
+            )
+        )
+
+    elif check_id in {"CS-AWS-IAM-002", "CS-AWS-IAM-003"}:
+        checks.append(
+            PreflightCheck(
+                name="iam_root_out_of_band_action",
+                status=PreflightStatus.WARN,
+                detail=(
+                    "Root credentials require manual console/API cleanup; SCP guardrail defaults "
+                    "to count=0 until opted in."
+                ),
+            )
+        )
+
+    elif check_id == "CS-AWS-IAM-005":
+        att_count = int(attrs.get("attachment_count", 0))
+        checks.append(
+            PreflightCheck(
+                name="iam_policy_attachments",
+                status=PreflightStatus.WARN if att_count > 0 else PreflightStatus.PASS,
+                detail=(
+                    f"Policy is attached to {att_count} principal(s); validate CloudTrail usage "
+                    "before switching."
+                    if att_count > 0
+                    else "Policy has zero active attachments."
+                ),
+            )
+        )
+
+    elif check_id == "CS-AWS-EC2-002":
+        running = str(attrs.get("state", "")).lower() == "running"
+        checks.append(
+            PreflightCheck(
+                name="ec2_instance_running_imdsv1",
+                status=PreflightStatus.WARN if running else PreflightStatus.PASS,
+                detail=(
+                    "Instance is running; confirm workloads use IMDSv2 SDKs before enforcing."
+                    if running
+                    else "Instance is not running."
+                ),
+            )
+        )
+
     return tuple(checks)
