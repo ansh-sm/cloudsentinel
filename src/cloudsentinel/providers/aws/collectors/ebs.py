@@ -154,9 +154,12 @@ class EBSCollector:
     ) -> None:
         try:
             paginator = ec2.get_paginator("describe_snapshots")
-            for page in paginator.paginate(OwnerIds=["self"]):
+            for page in paginator.paginate(OwnerIds=[account_id]):
                 self._sm.rate_limiter.acquire()
                 for snap in page.get("Snapshots", []):
+                    owner_id = snap.get("OwnerId")
+                    if owner_id and str(owner_id) != account_id:
+                        continue
                     snap_id = str(snap["SnapshotId"])
                     tags = _ec2_tags_to_dict(snap.get("Tags"))
                     name = tags.get("Name", snap_id)

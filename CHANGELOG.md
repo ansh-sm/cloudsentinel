@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `sentinel` Typer + Rich CLI (`scan`, `score`, `fix`, `version`), scan orchestrator (`src/cloudsentinel/scan_runner.py`), and redacted JSON/terminal reporters (`src/cloudsentinel/reporting/`).
+- Terminal ANSI/markup escape sanitization (`sanitize_terminal_text`) and `EBSCollector` explicit `OwnerIds=[account_id]` filtering (preventing Moto's 1,365 default AWS public AMI snapshots from polluting scans).
+- Reproducible before/after `/lab` demo (`scripts/demo_before_after.py` and `docs/samples/lab-before-after.md`: `25.57/100` -> `100.00/100`) plus M1 red-team test suite (`tests/unit/test_red_team_m1.py`).
 - Jinja2 Terraform (`>= 1.5`) remediation generator (`src/cloudsentinel/remediation/`), safety preflight checks, blast-radius/rollback hints, HCL2 syntax + hostile-injection tests, and CI `terraform fmt`/`validate` checks for generated fixes.
 - Confidence-weighted `v1` risk and `0–100` posture scoring engine (`src/cloudsentinel/scoring/engine.py`, `weights.yaml`), greedy top-3 marginal fix ranking, and Hypothesis property-based invariant tests (`tests/property/test_scoring_invariants.py`).
 - `docs/DECISIONS.md` ADR index and `docs/KNOWN_LIMITATIONS.md` running limitations log.

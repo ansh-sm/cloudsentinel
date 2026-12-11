@@ -9,6 +9,7 @@ _ACCOUNT_ID_RE = re.compile(r"\b(\d{12})\b")
 _SECRET_KEY_RE = re.compile(r"(AKIA|ASIA)[A-Z0-9]{16}")
 _TF_IDENT_RE = re.compile(r"[^a-zA-Z0-9_-]")
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_ANSI_ESC_RE = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
 
 _SENSITIVE_KEY_NAMES = frozenset(
     {
@@ -61,6 +62,12 @@ def redact_sensitive_text(text: str) -> str:
     """Redact 12-digit cloud account IDs and AWS access key IDs from log strings."""
     masked = _SECRET_KEY_RE.sub(lambda m: f"{m.group(1)}****************", text)
     return _ACCOUNT_ID_RE.sub(lambda m: redact_account_id(m.group(1)), masked)
+
+
+def sanitize_terminal_text(text: str) -> str:
+    """Strip ANSI escape sequences and control characters from untrusted cloud metadata."""
+    no_ansi = _ANSI_ESC_RE.sub("", text)
+    return _CONTROL_CHARS_RE.sub("", no_ansi).replace("\r", " ").replace("\n", " ")
 
 
 def redact_mapping(data: Any) -> Any:
