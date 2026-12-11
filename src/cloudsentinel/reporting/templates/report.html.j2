@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CloudSentinel Posture Report — {{ target_label }}</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --crit: #ef4444;
+      --high: #f97316;
+      --med: #eab308;
+      --low: #38bdf8;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.5rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    .pill {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #0b1220;
+    }
+    .sev-CRITICAL { color: var(--crit); border-color: var(--crit); }
+    .sev-HIGH { color: var(--high); border-color: var(--high); }
+    .sev-MEDIUM { color: var(--med); border-color: var(--med); }
+    .sev-LOW, .sev-INFO { color: var(--low); border-color: var(--low); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+    }
+    .stat-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+    .stat-val { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    h1, h2 { margin-top: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td {
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    pre {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      margin: 0.5rem 0 0;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>CloudSentinel Posture Report</h1>
+        <div class="meta">
+          Target: <code>{{ target_label }}</code> &middot;
+          Scan ID: <code>{{ scan_id }}</code> &middot;
+          Scanner: <code>v{{ scanner_version }}</code> &middot;
+          Completed: <code>{{ completed_at }}</code>
+        </div>
+        <div class="meta">Integrity SHA-256: <code>{{ integrity_hash }}</code></div>
+      </div>
+      <div style="text-align:center;">
+        <svg width="132" height="132" viewBox="0 0 120 120" aria-label="Posture Score Gauge">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#334155" stroke-width="10"/>
+          <circle cx="60" cy="60" r="50" fill="none" stroke="{{ gauge_color }}" stroke-width="10"
+                  stroke-dasharray="{{ gauge_dash }} 314.16"
+                  stroke-linecap="round" transform="rotate(-90 60 60)"/>
+          <text x="60" y="56" text-anchor="middle" fill="#f8fafc" font-size="22" font-weight="700">
+            {{ "%.1f"|format(score.overall) }}
+          </text>
+          <text x="60" y="76" text-anchor="middle" fill="#94a3b8" font-size="13" font-weight="600">
+            Grade {{ score.grade }}
+          </text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="stat">
+        <div class="stat-label">Posture Score</div>
+        <div class="stat-val">{{ "%.2f"|format(score.overall) }}/100 ({{ score.grade }})</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Resources Scanned</div>
+        <div class="stat-val">{{ resources_scanned }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Findings</div>
+        <div class="stat-val">{{ findings|length }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Unevaluated Resources</div>
+        <div class="stat-val">{{ score.unevaluated_resources }}</div>
+      </div>
+    </div>
+
+    {% if score.top_fixes %}
+    <section>
+      <h2>Top Fixes by Marginal Score Gain</h2>
+      <table>
+        <thead>
+          <tr><th>Finding ID</th><th>Check</th><th>Resource</th><th>Risk</th><th>Score Gain</th></tr>
+        </thead>
+        <tbody>
+          {% for fix in score.top_fixes %}
+          <tr>
+            <td><code>{{ fix.finding_id }}</code></td>
+            <td><code>{{ fix.check_id }}</code></td>
+            <td>{{ fix.resource_name }}</td>
+            <td>{{ "%.2f"|format(fix.current_risk) }}</td>
+            <td>+{{ "%.2f"|format(fix.expected_score_gain) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+
+    <section>
+      <h2>Findings</h2>
+      {% if not findings %}
+      <p>No active security findings detected.</p>
+      {% else %}
+      <table>
+        <thead>
+          <tr>
+            <th>Finding</th>
+            <th>Severity / Confidence</th>
+            <th>Risk</th>
+            <th>Resource</th>
+            <th>Evidence &amp; Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in findings %}
+          <tr>
+            <td>
+              <code>{{ f.finding_id }}</code><br>
+              <strong>{{ f.check_id }}</strong> — {{ f.title }}
+              {% if f.remediation_code %}
+              <details>
+                <summary>View Terraform Fix ({{ f.blast_radius }})</summary>
+                <pre><code>{{ f.remediation_code }}</code></pre>
+              </details>
+              {% endif %}
+            </td>
+            <td>
+              <span class="pill sev-{{ f.severity }}">{{ f.severity }}</span><br>
+              <span class="meta">Confidence: {{ f.confidence }} | {{ f.status }}</span>
+            </td>
+            <td>{{ f.risk_display }}</td>
+            <td><code>{{ f.resource_name }}</code><br><span class="meta">{{ f.resource_service }} ({{ f.resource_region }})</span></td>
+            <td>
+              {{ f.evidence_summary }}
+              {% if f.false_positive_note %}
+              <div class="meta">Note: {{ f.false_positive_note }}</div>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </section>
+
+    {% if evaluation_issues %}
+    <section>
+      <h2>Evaluation Issues (Could Not Evaluate)</h2>
+      <table>
+        <thead>
+          <tr><th>Collector</th><th>Reason</th><th>Resource UID</th><th>Message</th></tr>
+        </thead>
+        <tbody>
+          {% for issue in evaluation_issues %}
+          <tr>
+            <td><code>{{ issue.collector }}</code></td>
+            <td>{{ issue.reason }}</td>
+            <td><code>{{ issue.resource_uid or "account" }}</code></td>
+            <td>{{ issue.message }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+  </div>
+</body>
+</html>

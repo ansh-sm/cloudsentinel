@@ -12,10 +12,13 @@ from rich.table import Table
 from cloudsentinel import __version__
 from cloudsentinel.core.config import ScanScope
 from cloudsentinel.core.exceptions import CloudSentinelError
-from cloudsentinel.core.models import Resource, ScanResult
+from cloudsentinel.core.models import RemediationFormat, Resource, ScanResult
 from cloudsentinel.remediation import TerraformRemediationGenerator
 from cloudsentinel.reporting import (
+    HtmlReporter,
     JsonReporter,
+    MarkdownReporter,
+    SarifReporter,
     render_console_report,
     render_remediation_plan,
     render_score_panel,
@@ -270,3 +273,97 @@ def baseline(
     content = generate_baseline_yaml(result, owner=owner, reason=reason, expires_on=expires_on)
     out.write_text(content, encoding="utf-8")
     typer.echo(f"Wrote baseline suppressions to {out}")
+
+
+@app.command()
+def report(
+    format_name: Annotated[
+        str,
+        typer.Option("--format", help="Output format: html, sarif, md, or json."),
+    ] = "html",
+    from_json: Annotated[
+        Path | None,
+        typer.Option("--from-json", help="Render report from an existing scan JSON file."),
+    ] = None,
+    db_path: Annotated[
+        Path | None,
+        typer.Option("--db", help="SQLite history database path to load the latest scan from."),
+    ] = None,
+    aws: Annotated[
+        bool,
+        typer.Option("--aws", help="Scan live AWS credentials if running a fresh scan."),
+    ] = False,
+    endpoint_url: Annotated[
+        str,
+        typer.Option("--endpoint-url", help="Custom AWS endpoint URL (defaults to LocalStack)."),
+    ] = "http://127.0.0.1:4566",
+    region: Annotated[
+        list[str] | None,
+        typer.Option("--region", help="AWS region(s) when running a fresh scan."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Write rendered report to a file instead of stdout."),
+    ] = None,
+) -> None:
+    """Render a scan report in HTML, SARIF 2.1.0, Markdown, or JSON."""
+    fmt = format_name.strip().lower()
+    supported = {"html", "sarif", "md", "markdown", "json"}
+    if fmt not in supported:
+        typer.echo(
+            f"Unsupported report format '{format_name}'. Choose from: html, sarif, md, json.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    resources_by_uid: dict[str, Resource] = {}
+    if from_json is not None:
+        result = ScanResult.model_validate_json(from_json.read_text(encoding="utf-8"))
+    elif db_path is not None:
+        latest = SQLiteScanRepository(db_path).get_latest()
+        if latest is None:
+            typer.echo(f"No scans found in SQLite history database: {db_path}", err=True)
+            raise typer.Exit(code=2)
+        result = latest
+    else:
+        scope = _build_scope(aws=aws, endpoint_url=endpoint_url, regions=region)
+        try:
+            result, resources_by_uid = run_aws_scan(scope)
+        except CloudSentinelError as exc:
+            typer.echo(f"Scan failed: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+
+    generator = TerraformRemediationGenerator()
+    remediations = {}
+    for finding in result.findings:
+        if not generator.supports(finding.check_id, RemediationFormat.TERRAFORM):
+            continue
+        resource = resources_by_uid.get(finding.resource.uid)
+        if resource is None:
+            resource = Resource(
+                uid=finding.resource.uid,
+                provider=finding.resource.provider,
+                account_id=finding.resource.account_id,
+                region=finding.resource.region,
+                service=finding.resource.service,
+                resource_type=finding.resource.resource_type,
+                native_id=finding.resource.native_id,
+                name=finding.resource.name,
+            )
+        remediations[finding.finding_id] = generator.generate(finding, resource)
+
+    if fmt == "html":
+        rendered = HtmlReporter().render(result, remediations=remediations)
+    elif fmt == "sarif":
+        rendered = SarifReporter().render(result, remediations=remediations)
+    elif fmt in {"md", "markdown"}:
+        rendered = MarkdownReporter().render(result, remediations=remediations)
+    else:
+        rendered = JsonReporter().render(result)
+
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(rendered, encoding="utf-8")
+        typer.echo(f"Wrote {fmt} report to {out}")
+    else:
+        typer.echo(rendered)
