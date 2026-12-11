@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Versioned FastAPI `/v1` REST API (`src/cloudsentinel/api/`) with `/health`, `/v1/score`, `/v1/findings` (filtering & pagination), `/v1/findings/{id}` (with Terraform fix), `/v1/history`, async `POST /v1/scan` + `/v1/scans/{job_id}`, fail-closed constant-time API-key auth (`X-API-Key` / Bearer), and `sentinel serve` (`#21`).
 - Declarative YAML rule engine (`src/cloudsentinel/checks/yaml_engine.py`) with safe `yaml.safe_load` AST evaluation, `skip_if`, `false_positive_if` confidence downgrades, and `--rules-dir` org policy-as-code loading (`#20`).
 - Expanded AWS checks (11 new checks across S3, IAM, EC2/VPC, KMS, and CloudTrail) plus `KMSCollector` and `CloudTrailCollector` (`#20`).
 - Self-contained zero-CDN HTML reporter with inline SVG score gauge and strict Jinja2 HTML autoescaping (`HtmlReporter`), SARIF 2.1.0 reporter (`SarifReporter`), injection-safe Markdown reporter (`MarkdownReporter`), and `sentinel report --format html|sarif|md|json` CLI command (`#19`).

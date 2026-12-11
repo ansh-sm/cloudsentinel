@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+import uvicorn
 from rich.console import Console
 from rich.table import Table
 
@@ -382,3 +383,47 @@ def report(
         typer.echo(f"Wrote {fmt} report to {out}")
     else:
         typer.echo(rendered)
+
+
+@app.command()
+def serve(
+    db: Annotated[
+        Path,
+        typer.Option("--db", help="SQLite database path for API queries and scan persistence."),
+    ] = Path("cloudsentinel.db"),
+    host: Annotated[
+        str,
+        typer.Option("--host", help="Bind address (defaults to loopback 127.0.0.1)."),
+    ] = "127.0.0.1",
+    port: Annotated[
+        int,
+        typer.Option("--port", help="TCP port for the FastAPI /v1 server."),
+    ] = 8080,
+    api_key: Annotated[
+        str | None,
+        typer.Option(
+            "--api-key", envvar="CLOUDSENTINEL_API_KEY", help="API key for /v1 endpoints."
+        ),
+    ] = None,
+    allow_no_auth: Annotated[
+        bool,
+        typer.Option("--allow-no-auth", help="Explicitly disable API key check for local dev."),
+    ] = False,
+) -> None:
+    """Start the CloudSentinel versioned FastAPI /v1 server."""
+    if not api_key and not allow_no_auth:
+        typer.echo(
+            "Refusing to start unauthenticated API: set --api-key / CLOUDSENTINEL_API_KEY "
+            "or pass --allow-no-auth explicitly.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    from cloudsentinel.api import create_app
+
+    api_app = create_app(
+        db_path=db,
+        api_key=api_key,
+        allow_insecure_no_auth=allow_no_auth,
+    )
+    uvicorn.run(api_app, host=host, port=port)
