@@ -119,6 +119,7 @@ class TerraformRemediationGenerator:
             "native_id": resource.native_id,
             "resource_type": resource.resource_type,
             "region": resource.region,
+            "account_id": resource.account_id,
         }
 
         if finding.check_id == "CS-AWS-S3-001":
@@ -148,9 +149,9 @@ class TerraformRemediationGenerator:
                     "IAM access keys used without MFA session tokens will also be blocked."
                 ),
                 (
-                    f"Remove aws_iam_user_policy.{tf_label}_enforce_mfa or run "
-                    f"`aws iam delete-user-policy --user-name {user_name} "
-                    "--policy-name CloudSentinelForceMFA`."
+                    f"Remove aws_iam_user_group_membership.{tf_label}_enforce_mfa or run "
+                    f"`aws iam remove-user-from-group --user-name {user_name} "
+                    f"--group-name CloudSentinelForceMFA-{tf_label}`."
                 ),
             )
 
