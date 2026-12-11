@@ -16,6 +16,7 @@ from cloudsentinel.core.exceptions import CloudSentinelError
 from cloudsentinel.core.models import RemediationFormat, Resource, ScanResult
 from cloudsentinel.remediation import TerraformRemediationGenerator
 from cloudsentinel.reporting import (
+    ComplianceEvidenceReporter,
     HtmlReporter,
     JsonReporter,
     MarkdownReporter,
@@ -379,13 +380,30 @@ def report(
         Path | None,
         typer.Option("--out", help="Write rendered report to a file instead of stdout."),
     ] = None,
+    framework: Annotated[
+        str | None,
+        typer.Option(
+            "--framework",
+            help="Optional compliance framework filter for evidence-* formats (e.g. CIS, SOC2).",
+        ),
+    ] = None,
 ) -> None:
-    """Render a scan report in HTML, SARIF 2.1.0, Markdown, or JSON."""
+    """Render a scan report in HTML, SARIF 2.1.0, Markdown, JSON, or evidence-* formats."""
     fmt = format_name.strip().lower()
-    supported = {"html", "sarif", "md", "markdown", "json"}
+    supported = {
+        "html",
+        "sarif",
+        "md",
+        "markdown",
+        "json",
+        "evidence-html",
+        "evidence-md",
+        "evidence-json",
+    }
     if fmt not in supported:
         typer.echo(
-            f"Unsupported report format '{format_name}'. Choose from: html, sarif, md, json.",
+            f"Unsupported report format '{format_name}'. Choose from: "
+            "html, sarif, md, json, evidence-html, evidence-md, evidence-json.",
             err=True,
         )
         raise typer.Exit(code=2)
@@ -407,33 +425,42 @@ def report(
             typer.echo(f"Scan failed: {exc}", err=True)
             raise typer.Exit(code=2) from exc
 
-    generator = TerraformRemediationGenerator()
-    remediations = {}
-    for finding in result.findings:
-        if not generator.supports(finding.check_id, RemediationFormat.TERRAFORM):
-            continue
-        resource = resources_by_uid.get(finding.resource.uid)
-        if resource is None:
-            resource = Resource(
-                uid=finding.resource.uid,
-                provider=finding.resource.provider,
-                account_id=finding.resource.account_id,
-                region=finding.resource.region,
-                service=finding.resource.service,
-                resource_type=finding.resource.resource_type,
-                native_id=finding.resource.native_id,
-                name=finding.resource.name,
-            )
-        remediations[finding.finding_id] = generator.generate(finding, resource)
-
-    if fmt == "html":
-        rendered = HtmlReporter().render(result, remediations=remediations)
-    elif fmt == "sarif":
-        rendered = SarifReporter().render(result, remediations=remediations)
-    elif fmt in {"md", "markdown"}:
-        rendered = MarkdownReporter().render(result, remediations=remediations)
+    if fmt in {"evidence-html", "evidence-md", "evidence-json"}:
+        ev_reporter = ComplianceEvidenceReporter()
+        if fmt == "evidence-html":
+            rendered = ev_reporter.render_html(result, framework=framework)
+        elif fmt == "evidence-md":
+            rendered = ev_reporter.render_markdown(result, framework=framework)
+        else:
+            rendered = ev_reporter.render_json(result, framework=framework)
     else:
-        rendered = JsonReporter().render(result)
+        generator = TerraformRemediationGenerator()
+        remediations = {}
+        for finding in result.findings:
+            if not generator.supports(finding.check_id, RemediationFormat.TERRAFORM):
+                continue
+            resource = resources_by_uid.get(finding.resource.uid)
+            if resource is None:
+                resource = Resource(
+                    uid=finding.resource.uid,
+                    provider=finding.resource.provider,
+                    account_id=finding.resource.account_id,
+                    region=finding.resource.region,
+                    service=finding.resource.service,
+                    resource_type=finding.resource.resource_type,
+                    native_id=finding.resource.native_id,
+                    name=finding.resource.name,
+                )
+            remediations[finding.finding_id] = generator.generate(finding, resource)
+
+        if fmt == "html":
+            rendered = HtmlReporter().render(result, remediations=remediations)
+        elif fmt == "sarif":
+            rendered = SarifReporter().render(result, remediations=remediations)
+        elif fmt in {"md", "markdown"}:
+            rendered = MarkdownReporter().render(result, remediations=remediations)
+        else:
+            rendered = JsonReporter().render(result)
 
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -441,6 +468,47 @@ def report(
         typer.echo(f"Wrote {fmt} report to {out}")
     else:
         typer.echo(rendered)
+
+
+@app.command()
+def compliance(
+    format_name: Annotated[
+        str,
+        typer.Option("--format", help="Output evidence format: md, html, or json."),
+    ] = "md",
+    framework: Annotated[
+        str | None,
+        typer.Option("--framework", help="Optional compliance framework filter (e.g. CIS, SOC2)."),
+    ] = None,
+    from_json: Annotated[
+        Path | None,
+        typer.Option("--from-json", help="Load scan result from an existing JSON file."),
+    ] = None,
+    db_path: Annotated[
+        Path | None,
+        typer.Option("--db", help="Load latest scan from SQLite history database."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Optional file path to write the evidence report."),
+    ] = None,
+) -> None:
+    """Export an auditor-ready compliance evidence report with integrity hashes."""
+    fmt = format_name.strip().lower()
+    if fmt not in {"md", "markdown", "html", "json"}:
+        typer.echo(
+            f"Unsupported evidence format '{format_name}'. Choose from: md, html, json.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    mapped = f"evidence-{'md' if fmt in {'md', 'markdown'} else fmt}"
+    report(
+        format_name=mapped,
+        from_json=from_json,
+        db_path=db_path,
+        out=out,
+        framework=framework,
+    )
 
 
 @app.command()

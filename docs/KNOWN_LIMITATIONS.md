@@ -22,4 +22,10 @@ This document tracks verified emulator gaps, model assumptions, and scope bounda
 
 - **Root account MFA / root access keys (`CS-AWS-IAM-002`, `CS-AWS-IAM-003`)**: LocalStack Community returns default zero root MFA metrics because root console authentication is out of scope locally; `CS-AWS-IAM-002` lowers confidence to `LOW` when `use_localstack=True`. Terraform cannot delete root access keys or enroll root MFA directly, so generated HCL emits an opt-in AWS Organizations SCP guardrail alongside manual Console/CLI steps.
 - **KMS automatic rotation (`CS-AWS-KMS-001`)**: Skips AWS-managed keys (`KeyManager == "AWS"`), disabled/pending-deletion keys, and asymmetric/HMAC key specs (`SYMMETRIC_DEFAULT` only), matching AWS KMS support boundaries.
-- **IaC AST patching & multi-account Org assume-role**: Standalone `.tf` + `import {}` remediation ships in M2; HCL repo line-level patching (`M5`) and AWS Organizations multi-account assume-role (`M3`) ship in upcoming milestones.
+- **IaC AST patching**: Standalone `.tf` + `import {}` remediation ships in M2–M3; HCL repo line-level patching ships in M5 (`v0.5.0`).
+
+## M3 (`v0.3.0`) Notes
+
+- **Multi-account LocalStack / `organizations` emulation**: Organizations APIs are available in Moto / AWS; LocalStack Community defaults to single-account mode unless Organizations is enabled cleanly, and `discover_organization_accounts` safely falls back to the caller account with an `EvaluationIssue` if `organizations:ListAccounts` is unavailable.
+- **Compliance coverage boundary**: CloudSentinel evaluates technical cloud configuration controls only. Controls marked `(partial)` require human/organizational evidence (incident response runbooks, HR onboarding, physical security) outside CSPM scanning.
+- **Upcoming milestones**: Attack-path graph & IAM privilege-escalation engine ships in M4 (`v0.4.0`), and IaC AST patching in M5 (`v0.5.0`).
