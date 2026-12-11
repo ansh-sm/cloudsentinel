@@ -13,13 +13,13 @@
 ## In Progress
 - **M2 (`v0.2.0`)**:
   - `#17` (Done): Checkov (`25/25`) + live LocalStack `/lab` CI job merged & enforced on `main`.
-  - `#18` (In Review): SQLite scan history, cross-scan diff (`NEW`/`FIXED`/`REGRESSED`), MTTR per severity, and YAML baseline suppressions.
+  - `#18` (Done): SQLite scan history, cross-scan diff (`NEW`/`FIXED`/`REGRESSED`), MTTR per severity, and YAML baseline suppressions.
+  - `#19` (In Review): Self-contained HTML (XSS-safe), SARIF 2.1.0, and Markdown reports (`sentinel report`).
 
 ## Next (M2 — `v0.2.0`)
-1. `#19` Self-contained HTML (XSS-safe), SARIF 2.1.0, and Markdown reports (`sentinel report`)
-2. `#20` Declarative YAML rule engine + expanded AWS checks (S3, IAM, EC2/VPC, KMS, CloudTrail)
-3. `#21` FastAPI `/v1` API with API-key auth, pagination, and async scan tasks (`sentinel serve`)
-4. `#22` Terraform fixes for expanded M2 checks + M2 red-team pass + `v0.2.0` release
+1. `#20` Declarative YAML rule engine + expanded AWS checks (S3, IAM, EC2/VPC, KMS, CloudTrail)
+2. `#21` FastAPI `/v1` API with API-key auth, pagination, and async scan tasks (`sentinel serve`)
+3. `#22` Terraform fixes for expanded M2 checks + M2 red-team pass + `v0.2.0` release
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.
