@@ -56,11 +56,12 @@ class AWSSessionManager:
         scope: ScanScope,
         session: boto3.Session | None = None,
         rate_limiter: TokenBucketRateLimiter | None = None,
+        known_account_id: str | None = None,
     ) -> None:
         self.scope = scope
         self.rate_limiter = rate_limiter or TokenBucketRateLimiter()
         self._lock = threading.Lock()
-        self._account_id: str | None = None
+        self._account_id: str | None = known_account_id
 
         if session is not None:
             self.session = session
@@ -115,6 +116,49 @@ class AWSSessionManager:
         """Invoke a boto3 API call guarded by the rate limiter."""
         self.rate_limiter.acquire()
         return fn(*args, **kwargs)
+
+    def assume_account_session(
+        self,
+        account_id: str,
+        *,
+        role_name: str,
+        external_id: str | None = None,
+    ) -> AWSSessionManager:
+        """Assume a read-only IAM role into target AWS account_id with shared rate limiter."""
+        caller_account = self.get_account_id()
+        if account_id == caller_account:
+            return self
+
+        sts = self.client("sts")
+        params: dict[str, Any] = {
+            "RoleArn": f"arn:aws:iam::{account_id}:role/{role_name}",
+            "RoleSessionName": "cloudsentinel-readonly",
+            "DurationSeconds": 900,
+        }
+        if external_id:
+            params["ExternalId"] = external_id
+
+        try:
+            self.rate_limiter.acquire()
+            resp = sts.assume_role(**params)
+        except (ClientError, BotoCoreError) as exc:
+            raise ProviderConnectionError(
+                f"STS AssumeRole failed for role '{role_name}': {exc}"
+            ) from exc
+
+        creds = resp.get("Credentials", {})
+        child_session = boto3.Session(
+            aws_access_key_id=str(creds["AccessKeyId"]),
+            aws_secret_access_key=str(creds["SecretAccessKey"]),
+            aws_session_token=str(creds["SessionToken"]),
+            region_name=self.scope.regions[0],
+        )
+        return AWSSessionManager(
+            self.scope,
+            session=child_session,
+            rate_limiter=self.rate_limiter,
+            known_account_id=account_id,
+        )
 
 
 def classify_client_error(
@@ -171,3 +215,49 @@ def collect_concurrently(
         resources=tuple(all_resources),
         evaluation_issues=tuple(all_issues),
     )
+
+
+def discover_organization_accounts(
+    session_manager: AWSSessionManager,
+    scope: ScanScope,
+) -> tuple[tuple[str, ...], tuple[EvaluationIssue, ...]]:
+    """Discover ACTIVE AWS Organizations accounts using strictly read-only ListAccounts."""
+    orgs = session_manager.client("organizations")
+    accounts: list[str] = []
+    issues: list[EvaluationIssue] = []
+
+    try:
+        paginator = orgs.get_paginator("list_accounts")
+        for page in paginator.paginate():
+            session_manager.rate_limiter.acquire()
+            items = page.get("Accounts", []) if isinstance(page, dict) else []
+            for acct in items if isinstance(items, list) else []:
+                if not isinstance(acct, dict):
+                    continue
+                if str(acct.get("Status", "ACTIVE")).upper() == "ACTIVE" and acct.get("Id"):
+                    accounts.append(str(acct["Id"]))
+    except ClientError as exc:
+        code = str(exc.response.get("Error", {}).get("Code", ""))
+        reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+        issues.append(
+            EvaluationIssue(
+                collector="aws.organizations",
+                reason=reason,
+                message=f"organizations:ListAccounts: {msg}",
+                raw_error_code=code,
+            )
+        )
+        return (session_manager.get_account_id(),), tuple(issues)
+    except BotoCoreError as exc:  # pragma: no cover
+        issues.append(
+            EvaluationIssue(
+                collector="aws.organizations",
+                reason=EvaluationReason.API_ERROR,
+                message=f"organizations:ListAccounts failed: {exc}",
+            )
+        )
+        return (session_manager.get_account_id(),), tuple(issues)
+
+    if not accounts:
+        return (session_manager.get_account_id(),), tuple(issues)
+    return tuple(dict.fromkeys(accounts)), tuple(issues)
