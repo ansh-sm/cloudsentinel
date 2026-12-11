@@ -10,3 +10,4 @@ Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
 | [ADR-0004](adr/0004-remediation-safety-rails.md) | Dry-run code generation by default, Terraform `>= 1.5` (`import {}`), mandatory blast-radius & rollback notes | Accepted |
 | [ADR-0005](adr/0005-provider-agnostic-core.md) | Provider-agnostic `core/` domain package with zero cloud SDK imports | Accepted |
 | [ADR-0006](adr/0006-multi-account-assume-role.md) | Hub-and-spoke STS AssumeRole, per-account EvaluationIssue isolation, and hashed resumable checkpoints | Accepted |
+| [ADR-0007](adr/0007-compliance-honesty-and-evidence.md) | Compliance denominator honesty (`NOT_EVALUATED` penalizes %, `NOT_APPLICABLE` excluded) and explicit `(partial)` labels | Accepted |

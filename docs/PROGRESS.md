@@ -16,14 +16,18 @@
   - `#20`: Declarative YAML rule engine + 11 expanded AWS checks (`CS-AWS-S3-002..004`, `IAM-002..005`, `EC2-002..003`, `KMS-001`, `CLOUDTRAIL-001`), `KMSCollector`, `CloudTrailCollector`, and `--rules-dir`.
   - `#21`: Versioned FastAPI `/v1` service (`sentinel serve`) with constant-time API-key auth, pagination, and background scan tasks.
   - `#22`: Terraform `>= 1.5` remediation templates for all 11 M2 checks (Checkov `172/172` passing, `0` skips), M2 red-team suite, and `v0.2.0` release.
+- **M3 (`v0.3.0`) — Shipped**:
+  - `#29`: Multi-account AWS Organizations (`ListAccounts`), `STS AssumeRole` (`ExternalId` + per-account `EvaluationIssue` isolation), SHA-256 resumable checkpoints (`--checkpoint`), ADR-0006, and updated `docs/iam-policy.json`.
+  - `#30`: Normalized compliance mappings across all 15 built-in checks (`CIS_AWS_v3`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001`), `ComplianceEngine` (`PASS`/`FAIL`/`SUPPRESSED`/`NOT_EVALUATED`/`NOT_APPLICABLE`), `sentinel score` framework table, and `GET /v1/compliance`.
+  - `#31`: Auditor-ready `ComplianceEvidenceReporter` (`evidence-json`, `evidence-md`, zero-CDN `evidence-html` + SHA-256 ledger), `sentinel compliance`, ADR-0007, M3 red-team suite, and `v0.3.0` release.
 
 ## In Progress
-- **M3 (`v0.3.0`)**:
-  - `#29` (Done): Multi-account AWS Organizations (`ListAccounts`), `STS AssumeRole` (`ExternalId` + per-account fault isolation), and SHA-256 resumable checkpoints (`--checkpoint`).
-  - `#30` (In Review): Normalized compliance mappings (`CIS_AWS_v3`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001`), `ComplianceEngine`, `sentinel score` table, and `GET /v1/compliance`.
+- Planning **M4 (`v0.4.0`)**: NetworkX resource/identity/reachability attack-path graph, toxic combinations, IAM privilege-escalation detection (`iam:PassRole`, policy-attachment abuse), and Mermaid/JSON/HTML graph export.
 
-## Next (M3 — `v0.3.0`)
-1. `#31` Auditor-ready compliance evidence report export (`JSON`/`Markdown`/`HTML` with integrity SHA-256) + M3 red-team + `v0.3.0` release
+## Next (M4 — `v0.4.0`)
+1. Graph builder (`networkx`) + internet-to-sensitive-data toxic combination detector (`#next`)
+2. IAM privilege-escalation pattern analyzer & unused permission heuristics
+3. Mermaid / JSON / self-contained interactive HTML attack-path viewer + `GET /v1/attack-paths` + `v0.4.0` release
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

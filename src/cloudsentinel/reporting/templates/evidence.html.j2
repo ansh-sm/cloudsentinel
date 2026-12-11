@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CloudSentinel Compliance Evidence Report — {{ target_label }}</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --border:#334155; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:2rem; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    h1, h2 { margin-top:0; }
+    .container { max-width:1200px; margin:0 auto; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-bottom:1.25rem; }
+    .meta { color:var(--muted); font-size:0.875rem; word-break:break-all; }
+    .caveat { background:#1e1b4b; border-left:4px solid #818cf8; padding:0.75rem 1rem; border-radius:6px; margin-bottom:1rem; font-size:0.9rem; }
+    table { width:100%; border-collapse:collapse; font-size:0.875rem; }
+    th, td { text-align:left; padding:0.6rem 0.7rem; border-bottom:1px solid var(--border); vertical-align:top; }
+    th { color:var(--muted); font-weight:600; text-transform:uppercase; font-size:0.75rem; }
+    .badge { display:inline-block; padding:0.15rem 0.5rem; border-radius:999px; font-size:0.75rem; font-weight:700; }
+    .PASS { background:#14532d; color:#86efac; }
+    .FAIL { background:#7f1d1d; color:#fca5a5; }
+    .NOT_EVALUATED { background:#78350f; color:#fde68a; }
+    .SUPPRESSED { background:#334155; color:#cbd5e1; }
+    .NOT_APPLICABLE { background:#1e293b; color:#94a3b8; border:1px solid #475569; }
+    code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:0.82rem; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>CloudSentinel Compliance Evidence Report</h1>
+    <div class="meta">
+      Target: <strong>{{ target_label }}</strong> &bull;
+      Scan ID: <code>{{ scan_id }}</code> &bull;
+      Scanner: <code>v{{ scanner_version }}</code> &bull;
+      Window: <code>{{ started_at }}</code> &rarr; <code>{{ completed_at }}</code><br>
+      Resources Evaluated: <strong>{{ resources_scanned }}</strong> &bull;
+      Scan SHA-256: <code>{{ scan_integrity_hash }}</code><br>
+      Evidence Ledger SHA-256: <code>{{ evidence_sha256 }}</code>
+    </div>
+  </div>
+
+  <div class="caveat">
+    <strong>Auditor Caveat:</strong> Controls marked <code>(partial)</code> evaluate technical cloud configuration signals only; organizational, physical, and HR/process controls require supplemental human evidence. Controls marked <code>NOT_EVALUATED</code> indicate API/permission gaps recorded as evaluation issues and reduce compliance percentages rather than assuming compliance.
+  </div>
+
+  <div class="card">
+    <h2>Framework Compliance Summary</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Framework</th><th>Pass</th><th>Fail</th><th>Not Eval</th><th>Suppressed</th><th>N/A</th><th>Partial Controls</th><th>Score</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for fw in frameworks %}
+        <tr>
+          <td><strong>{{ fw.framework }}</strong><br><span class="meta">{{ fw.display_name }}</span></td>
+          <td>{{ fw.passed_controls }}</td>
+          <td>{{ fw.failed_controls }}</td>
+          <td>{{ fw.not_evaluated_controls }}</td>
+          <td>{{ fw.suppressed_controls }}</td>
+          <td>{{ fw.not_applicable_controls }}</td>
+          <td>{{ fw.partial_mapping_count }}</td>
+          <td><strong>{{ fw.score_display }}</strong></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Control-by-Control Evidence Ledger</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Framework</th><th>Control</th><th>Check</th><th>Status</th><th>Resources</th><th>Evidence / Audit Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for c in controls %}
+        <tr>
+          <td><code>{{ c.framework }}</code></td>
+          <td><code>{{ c.control_id }}</code>{% if c.is_partial %} <span class="meta">(partial)</span>{% endif %}</td>
+          <td><code>{{ c.check_id }}</code><br><span class="meta">{{ c.check_title }}</span></td>
+          <td><span class="badge {{ c.status }}">{{ c.status }}</span></td>
+          <td>{{ c.evaluated_resource_count }} eval / {{ c.failed_count }} fail</td>
+          <td>
+            {% for note in c.evidence_notes %}
+              <div>{{ note }}</div>
+            {% endfor %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>
