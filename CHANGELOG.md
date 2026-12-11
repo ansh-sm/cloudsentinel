@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Added
 - `sentinel` Typer + Rich CLI (`scan`, `score`, `fix`, `version`), scan orchestrator (`src/cloudsentinel/scan_runner.py`), and redacted JSON/terminal reporters (`src/cloudsentinel/reporting/`).
 - Terminal ANSI/markup escape sanitization (`sanitize_terminal_text`) and `EBSCollector` explicit `OwnerIds=[account_id]` filtering (preventing Moto's 1,365 default AWS public AMI snapshots from polluting scans).
