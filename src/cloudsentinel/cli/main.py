@@ -40,10 +40,20 @@ def _build_scope(
     endpoint_url: str,
     regions: list[str] | None,
     rules_dirs: list[Path] | None = None,
+    account_ids: list[str] | None = None,
+    discover_org_accounts: bool = False,
+    role_name: str = "CloudSentinelReadOnly",
+    external_id: str | None = None,
+    checkpoint: Path | None = None,
 ) -> ScanScope:
     return ScanScope(
         regions=tuple(regions) if regions else ("us-east-1",),
         custom_rules_dirs=tuple(rules_dirs) if rules_dirs else (),
+        account_ids=tuple(account_ids) if account_ids else (),
+        discover_org_accounts=discover_org_accounts,
+        role_name=role_name,
+        external_id=external_id,
+        checkpoint_path=checkpoint,
         use_localstack=not aws,
         endpoint_url=None if aws else endpoint_url,
     )
@@ -95,6 +105,30 @@ def scan(
             "--rules-dir", help="Optional custom YAML policy-as-code directory (repeatable)."
         ),
     ] = None,
+    account_id: Annotated[
+        list[str] | None,
+        typer.Option("--account-id", help="12-digit AWS account ID to assume into (repeatable)."),
+    ] = None,
+    org_accounts: Annotated[
+        bool,
+        typer.Option("--org-accounts", help="Discover active accounts via AWS Organizations."),
+    ] = False,
+    role_name: Annotated[
+        str,
+        typer.Option("--role-name", help="Read-only IAM role name assumed in member accounts."),
+    ] = "CloudSentinelReadOnly",
+    external_id: Annotated[
+        str | None,
+        typer.Option(
+            "--external-id",
+            envvar="CLOUDSENTINEL_EXTERNAL_ID",
+            help="Optional STS ExternalId for cross-account AssumeRole.",
+        ),
+    ] = None,
+    checkpoint: Annotated[
+        Path | None,
+        typer.Option("--checkpoint", help="Optional checkpoint JSON file for resumable scans."),
+    ] = None,
 ) -> None:
     """Run a read-only security posture scan."""
     use_real_aws = aws or not localstack
@@ -103,6 +137,11 @@ def scan(
         endpoint_url=endpoint_url,
         regions=region,
         rules_dirs=rules_dir,
+        account_ids=account_id,
+        discover_org_accounts=org_accounts,
+        role_name=role_name,
+        external_id=external_id,
+        checkpoint=checkpoint,
     )
     console = Console()
     try:

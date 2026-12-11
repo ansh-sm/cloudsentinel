@@ -18,12 +18,12 @@
   - `#22`: Terraform `>= 1.5` remediation templates for all 11 M2 checks (Checkov `172/172` passing, `0` skips), M2 red-team suite, and `v0.2.0` release.
 
 ## In Progress
-- Planning **M3 (`v0.3.0`)**: Multi-account scanning (AWS Organizations + STS `AssumeRole`), compliance framework scoring, and auditor-ready evidence reports.
+- **M3 (`v0.3.0`)**:
+  - `#29` (In Review): Multi-account AWS Organizations (`ListAccounts`), `STS AssumeRole` (`ExternalId` + per-account fault isolation), and SHA-256 resumable checkpoints (`--checkpoint`).
 
 ## Next (M3 — `v0.3.0`)
-1. AWS Organizations account discovery + `STS AssumeRole` session pooling (`external_id`, per-account fault isolation)
-2. Per-framework compliance scoring (CIS AWS, NIST 800-53, SOC 2, PCI DSS, ISO 27001, AWS FSBP)
-3. Auditor-ready compliance evidence report export (HTML/JSON/Markdown with integrity SHA-256)
+1. `#30` Normalized compliance mappings (CIS AWS, NIST 800-53, SOC 2, PCI DSS, ISO 27001, AWS FSBP) + `ComplianceEngine` + `/v1/compliance`
+2. `#31` Auditor-ready compliance evidence report export (`JSON`/`Markdown`/`HTML` with integrity SHA-256) + M3 red-team + `v0.3.0` release
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

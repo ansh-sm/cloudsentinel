@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Multi-account AWS scanning via AWS Organizations (`organizations:ListAccounts`), `sts:AssumeRole` child sessions with `ExternalId` and per-account `EvaluationIssue` fault isolation, SHA-256-keyed resumable scan checkpoints (`--checkpoint`, `--org-accounts`, `--account-id`, `--role-name`, `--external-id`), ADR-0006, and updated least-privilege `docs/iam-policy.json` (`#29`).
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

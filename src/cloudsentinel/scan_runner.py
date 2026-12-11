@@ -1,17 +1,32 @@
-"""End-to-end AWS scan orchestrator connecting collectors, checks, suppressions, and scoring."""
+"""End-to-end AWS scan orchestrator for single-account and multi-account Organizations scans."""
 
 from __future__ import annotations
 
+import hashlib
+import json
+import threading
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict
 
 from cloudsentinel import __version__
 from cloudsentinel.checks.aws import load_all_aws_checks
 from cloudsentinel.checks.registry import evaluate_checks
 from cloudsentinel.core.config import ScanScope
-from cloudsentinel.core.models import ProviderType, Resource, ScanResult
+from cloudsentinel.core.exceptions import ProviderConnectionError
+from cloudsentinel.core.interfaces import CloudCollector
+from cloudsentinel.core.models import (
+    CollectionResult,
+    EvaluationIssue,
+    EvaluationReason,
+    ProviderType,
+    Resource,
+    ScanResult,
+)
 from cloudsentinel.core.sanitizers import redact_account_id
 from cloudsentinel.providers.aws.collectors import (
     CloudTrailCollector,
@@ -21,9 +36,70 @@ from cloudsentinel.providers.aws.collectors import (
     KMSCollector,
     S3Collector,
 )
-from cloudsentinel.providers.aws.session import AWSSessionManager, collect_concurrently
+from cloudsentinel.providers.aws.session import (
+    AWSSessionManager,
+    collect_concurrently,
+    discover_organization_accounts,
+)
 from cloudsentinel.scoring import RiskEngine
 from cloudsentinel.storage.baseline import apply_suppressions, load_suppression_entries
+
+
+class ScanCheckpoint(BaseModel):
+    """Resumable scan state tracking completed accounts keyed by SHA-256 digest."""
+
+    model_config = ConfigDict(frozen=True)
+
+    scope_fingerprint: str
+    completed_account_hashes: tuple[str, ...] = ()
+    resources: tuple[Resource, ...] = ()
+    evaluation_issues: tuple[EvaluationIssue, ...] = ()
+
+
+def _hash_account(account_id: str) -> str:
+    return hashlib.sha256(account_id.encode("utf-8")).hexdigest()[:24]
+
+
+def _scope_fingerprint(scope: ScanScope) -> str:
+    payload = json.dumps(
+        {"regions": sorted(scope.regions), "services": sorted(scope.services)},
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def _collect_for_session(sm: AWSSessionManager, scope: ScanScope) -> CollectionResult:
+    collector_map: dict[str, object] = {
+        "s3": S3Collector(sm),
+        "iam": IAMCollector(sm),
+        "ec2": EC2Collector(sm),
+        "ebs": EBSCollector(sm),
+        "kms": KMSCollector(sm),
+        "cloudtrail": CloudTrailCollector(sm),
+    }
+    active_collectors: list[CloudCollector] = [
+        collector_map[svc]  # type: ignore[misc]
+        for svc in scope.services
+        if svc in collector_map
+    ]
+    return collect_concurrently(active_collectors, scope)
+
+
+def _load_checkpoint(path: Path, fingerprint: str) -> ScanCheckpoint | None:
+    if not path.exists():
+        return None
+    try:
+        loaded = ScanCheckpoint.model_validate_json(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if loaded.scope_fingerprint != fingerprint:
+        return None
+    return loaded
+
+
+def _save_checkpoint(path: Path, checkpoint: ScanCheckpoint) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(checkpoint.model_dump_json(indent=2), encoding="utf-8")
 
 
 def run_aws_scan(
@@ -33,28 +109,97 @@ def run_aws_scan(
     *,
     suppressions_path: Path | None = None,
     checks_override: Sequence[object] | None = None,
+    account_session_factory: Callable[[str], AWSSessionManager] | None = None,
 ) -> tuple[ScanResult, dict[str, Resource]]:
-    """Run read-only collectors, evaluate checks, apply baselines, and score posture."""
+    """Run read-only collectors (single or multi-account), evaluate checks, and score posture."""
     started = datetime.now(UTC)
     sm = session_manager or AWSSessionManager(scope)
     engine = risk_engine or RiskEngine()
 
-    collector_map: dict[str, object] = {
-        "s3": S3Collector(sm),
-        "iam": IAMCollector(sm),
-        "ec2": EC2Collector(sm),
-        "ebs": EBSCollector(sm),
-        "kms": KMSCollector(sm),
-        "cloudtrail": CloudTrailCollector(sm),
-    }
-    from cloudsentinel.core.interfaces import CloudCollector
+    all_resources: list[Resource] = []
+    all_issues: list[EvaluationIssue] = []
 
-    active_collectors: list[CloudCollector] = [
-        collector_map[svc]  # type: ignore[misc]
-        for svc in scope.services
-        if svc in collector_map
-    ]
-    collected = collect_concurrently(active_collectors, scope)
+    is_multi_account = scope.discover_org_accounts or bool(scope.account_ids)
+    if not is_multi_account:
+        collected = _collect_for_session(sm, scope)
+        all_resources.extend(collected.resources)
+        all_issues.extend(collected.evaluation_issues)
+        account_label = (
+            "localstack" if scope.use_localstack else redact_account_id(sm.get_account_id())
+        )
+    else:
+        target_accounts: list[str] = list(scope.account_ids)
+        if scope.discover_org_accounts:
+            org_accounts, org_issues = discover_organization_accounts(sm, scope)
+            all_issues.extend(org_issues)
+            for acct in org_accounts:
+                if acct not in target_accounts:
+                    target_accounts.append(acct)
+        if not target_accounts:
+            target_accounts.append(sm.get_account_id())
+
+        fingerprint = _scope_fingerprint(scope)
+        completed_hashes: set[str] = set()
+        if scope.checkpoint_path is not None:
+            existing_cp = _load_checkpoint(scope.checkpoint_path, fingerprint)
+            if existing_cp is not None:
+                completed_hashes.update(existing_cp.completed_account_hashes)
+                all_resources.extend(existing_cp.resources)
+                all_issues.extend(existing_cp.evaluation_issues)
+
+        pending_accounts = [a for a in target_accounts if _hash_account(a) not in completed_hashes]
+        cp_lock = threading.Lock()
+
+        def _scan_one_account(acct_id: str) -> tuple[str, CollectionResult]:
+            try:
+                child_sm = (
+                    account_session_factory(acct_id)
+                    if account_session_factory is not None
+                    else sm.assume_account_session(
+                        acct_id,
+                        role_name=scope.role_name,
+                        external_id=scope.external_id,
+                    )
+                )
+            except ProviderConnectionError as exc:
+                issue = EvaluationIssue(
+                    collector="aws.sts",
+                    reason=EvaluationReason.ACCESS_DENIED,
+                    resource_uid=f"aws:{redact_account_id(acct_id)}:global:sts:{scope.role_name}",
+                    message=str(exc),
+                )
+                return acct_id, CollectionResult(evaluation_issues=(issue,))
+            return acct_id, _collect_for_session(child_sm, scope)
+
+        if pending_accounts:
+            workers = min(scope.max_account_workers, len(pending_accounts))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futures = [pool.submit(_scan_one_account, acct) for acct in pending_accounts]
+                for fut in as_completed(futures):
+                    acct_id, acct_col = fut.result()
+                    with cp_lock:
+                        all_resources.extend(acct_col.resources)
+                        all_issues.extend(acct_col.evaluation_issues)
+                        completed_hashes.add(_hash_account(acct_id))
+                        if scope.checkpoint_path is not None:
+                            _save_checkpoint(
+                                scope.checkpoint_path,
+                                ScanCheckpoint(
+                                    scope_fingerprint=fingerprint,
+                                    completed_account_hashes=tuple(sorted(completed_hashes)),
+                                    resources=tuple(all_resources),
+                                    evaluation_issues=tuple(all_issues),
+                                ),
+                            )
+
+        account_label = (
+            "localstack"
+            if scope.use_localstack and len(target_accounts) == 1
+            else f"aws-org-{len(target_accounts)}-accounts"
+        )
+
+    merged_resources = tuple(all_resources)
+    merged_issues = tuple(all_issues)
 
     checks = (
         tuple(checks_override)
@@ -65,20 +210,19 @@ def run_aws_scan(
             custom_rules_dirs=scope.custom_rules_dirs,
         )
     )
-    raw_findings = evaluate_checks(collected.resources, checks)
+    raw_findings = evaluate_checks(merged_resources, checks)
     if suppressions_path is not None:
         active_suppressions, _ = load_suppression_entries(suppressions_path)
         raw_findings = apply_suppressions(raw_findings, active_suppressions)
 
-    scored_findings = engine.score_findings(raw_findings, collected.resources)
+    scored_findings = engine.score_findings(raw_findings, merged_resources)
     posture = engine.score_posture(
         scored_findings,
         evaluated_check_ids=[c.metadata.id for c in checks],  # type: ignore[attr-defined]
-        resources=collected.resources,
-        evaluation_issues=collected.evaluation_issues,
+        resources=merged_resources,
+        evaluation_issues=merged_issues,
     )
 
-    account_label = "localstack" if scope.use_localstack else redact_account_id(sm.get_account_id())
     completed = datetime.now(UTC)
     result = ScanResult(
         scan_id=f"scan-{uuid.uuid4().hex[:12]}",
@@ -87,11 +231,11 @@ def run_aws_scan(
         target_label=account_label,
         started_at=started,
         completed_at=completed,
-        resources_scanned=len(collected.resources),
+        resources_scanned=len(merged_resources),
         score=posture,
         findings=scored_findings,
-        evaluation_issues=collected.evaluation_issues,
+        evaluation_issues=merged_issues,
     )
     hashed = result.model_copy(update={"integrity_hash": result.compute_integrity_hash()})
-    resources_by_uid = {r.uid: r for r in collected.resources}
+    resources_by_uid = {r.uid: r for r in merged_resources}
     return hashed, resources_by_uid

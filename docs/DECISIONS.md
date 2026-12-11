@@ -9,3 +9,4 @@ Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
 | [ADR-0003](adr/0003-risk-scoring-model.md) | Confidence-weighted finding risk + bounded exponential posture score (`0–100`) | Accepted |
 | [ADR-0004](adr/0004-remediation-safety-rails.md) | Dry-run code generation by default, Terraform `>= 1.5` (`import {}`), mandatory blast-radius & rollback notes | Accepted |
 | [ADR-0005](adr/0005-provider-agnostic-core.md) | Provider-agnostic `core/` domain package with zero cloud SDK imports | Accepted |
+| [ADR-0006](adr/0006-multi-account-assume-role.md) | Hub-and-spoke STS AssumeRole, per-account EvaluationIssue isolation, and hashed resumable checkpoints | Accepted |

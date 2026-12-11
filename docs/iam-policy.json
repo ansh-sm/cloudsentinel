@@ -2,31 +2,53 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "CloudSentinelM1ReadOnlyCore",
+      "Sid": "CloudSentinelReadOnlyDiscovery",
       "Effect": "Allow",
       "Action": [
         "sts:GetCallerIdentity",
+        "organizations:ListAccounts",
         "s3:ListAllMyBuckets",
         "s3:GetBucketLocation",
         "s3:GetBucketAcl",
         "s3:GetBucketPolicy",
-        "s3:GetBucketPolicyStatus",
         "s3:GetBucketPublicAccessBlock",
         "s3:GetAccountPublicAccessBlock",
         "s3:GetBucketWebsite",
+        "s3:GetBucketEncryption",
+        "s3:GetBucketVersioning",
+        "s3:GetBucketTagging",
+        "iam:GetAccountSummary",
         "iam:ListUsers",
         "iam:GetLoginProfile",
         "iam:ListMFADevices",
-        "iam:GetAccountSummary",
-        "ec2:DescribeRegions",
+        "iam:ListUserTags",
+        "iam:ListAccessKeys",
+        "iam:ListUserPolicies",
+        "iam:GetUserPolicy",
+        "iam:ListPolicies",
+        "iam:GetPolicyVersion",
         "ec2:DescribeSecurityGroups",
         "ec2:DescribeInstances",
         "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeVpcs",
+        "ec2:DescribeFlowLogs",
         "ec2:DescribeVolumes",
         "ec2:DescribeSnapshots",
-        "ec2:GetEbsEncryptionByDefault"
+        "ec2:GetEbsEncryptionByDefault",
+        "kms:ListKeys",
+        "kms:DescribeKey",
+        "kms:GetKeyRotationStatus",
+        "kms:ListResourceTags",
+        "cloudtrail:DescribeTrails",
+        "cloudtrail:GetTrailStatus"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "CloudSentinelCrossAccountReadOnlyAssumeRole",
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::*:role/CloudSentinelReadOnly"
     }
   ]
 }
