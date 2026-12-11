@@ -1,15 +1,15 @@
-"""End-to-end AWS scan orchestrator connecting collectors, checks, and scoring."""
+"""End-to-end AWS scan orchestrator connecting collectors, checks, suppressions, and scoring."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 from cloudsentinel import __version__
 from cloudsentinel.checks.aws import CORE_AWS_CHECKS, SecurityGroupOpenSensitivePortsCheck
 from cloudsentinel.checks.registry import evaluate_checks
 from cloudsentinel.core.config import ScanScope
-from cloudsentinel.core.interfaces import CloudCollector
 from cloudsentinel.core.models import ProviderType, Resource, ScanResult
 from cloudsentinel.core.sanitizers import redact_account_id
 from cloudsentinel.providers.aws.collectors import (
@@ -20,25 +20,34 @@ from cloudsentinel.providers.aws.collectors import (
 )
 from cloudsentinel.providers.aws.session import AWSSessionManager, collect_concurrently
 from cloudsentinel.scoring import RiskEngine
+from cloudsentinel.storage.baseline import apply_suppressions, load_suppression_entries
 
 
 def run_aws_scan(
     scope: ScanScope,
     session_manager: AWSSessionManager | None = None,
     risk_engine: RiskEngine | None = None,
+    *,
+    suppressions_path: Path | None = None,
 ) -> tuple[ScanResult, dict[str, Resource]]:
-    """Run read-only collectors, evaluate core checks, and score posture."""
+    """Run read-only collectors, evaluate core checks, apply baselines, and score posture."""
     started = datetime.now(UTC)
     sm = session_manager or AWSSessionManager(scope)
     engine = risk_engine or RiskEngine()
 
-    collector_map: dict[str, CloudCollector] = {
+    collector_map: dict[str, object] = {
         "s3": S3Collector(sm),
         "iam": IAMCollector(sm),
         "ec2": EC2Collector(sm),
         "ebs": EBSCollector(sm),
     }
-    active_collectors = [collector_map[svc] for svc in scope.services if svc in collector_map]
+    from cloudsentinel.core.interfaces import CloudCollector
+
+    active_collectors: list[CloudCollector] = [
+        collector_map[svc]  # type: ignore[misc]
+        for svc in scope.services
+        if svc in collector_map
+    ]
     collected = collect_concurrently(active_collectors, scope)
 
     checks = tuple(
@@ -48,6 +57,10 @@ def run_aws_scan(
         for c in CORE_AWS_CHECKS
     )
     raw_findings = evaluate_checks(collected.resources, checks)
+    if suppressions_path is not None:
+        active_suppressions, _ = load_suppression_entries(suppressions_path)
+        raw_findings = apply_suppressions(raw_findings, active_suppressions)
+
     scored_findings = engine.score_findings(raw_findings, collected.resources)
     posture = engine.score_posture(
         scored_findings,
