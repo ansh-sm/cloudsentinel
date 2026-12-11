@@ -78,6 +78,39 @@ class PolicyAnalysisResult(BaseModel):
     statement_assessments: tuple[StatementAssessment, ...] = ()
     uncertain_conditions: tuple[str, ...] = ()
     parse_error: str | None = None
+    enforces_tls: bool = False
+    oac_restricted: bool = False
+
+
+def _statement_enforces_tls(stmt: dict[str, Any]) -> bool:
+    """Return True if a Deny statement explicitly blocks aws:SecureTransport == false."""
+    if str(stmt.get("Effect", "")).strip() != "Deny":
+        return False
+    if not _is_wildcard_principal(stmt.get("Principal")):
+        return False
+    actions = [str(a).lower() for a in _as_list(stmt.get("Action", []))]
+    if not any(a in {"s3:*", "*"} for a in actions):
+        return False
+    cond = stmt.get("Condition")
+    if not isinstance(cond, dict):
+        return False
+    for op, clauses in cond.items():
+        if str(op).lower() != "bool" or not isinstance(clauses, dict):
+            continue
+        for key, val in clauses.items():
+            if str(key).lower() == "aws:securetransport":
+                vals = [str(v).strip().lower() for v in _as_list(val)]
+                if "false" in vals:
+                    return True
+    return False
+
+
+def _statement_uses_cloudfront_oac(stmt: dict[str, Any]) -> bool:
+    principal = stmt.get("Principal")
+    if not isinstance(principal, dict):
+        return False
+    svc = [str(v).strip().lower() for v in _as_list(principal.get("Service", []))]
+    return "cloudfront.amazonaws.com" in svc
 
 
 def _as_list(val: Any) -> list[Any]:
@@ -231,6 +264,8 @@ def analyze_bucket_policy(policy_raw: str | dict[str, Any] | None) -> PolicyAnal
     assessments: list[StatementAssessment] = []
     highest_confidence: Confidence | None = None
     all_uncertain: list[str] = []
+    enforces_tls = False
+    oac_restricted = False
 
     for stmt in statements:
         if not isinstance(stmt, dict):
@@ -239,6 +274,8 @@ def analyze_bucket_policy(policy_raw: str | dict[str, Any] | None) -> PolicyAnal
         effect = str(stmt.get("Effect", "")).strip()
 
         if effect != "Allow":
+            if _statement_enforces_tls(stmt):
+                enforces_tls = True
             assessments.append(
                 StatementAssessment(
                     sid=sid,
@@ -247,6 +284,9 @@ def analyze_bucket_policy(policy_raw: str | dict[str, Any] | None) -> PolicyAnal
                 )
             )
             continue
+
+        if _statement_uses_cloudfront_oac(stmt):
+            oac_restricted = True
 
         if "NotPrincipal" in stmt:
             assessments.append(
@@ -308,6 +348,8 @@ def analyze_bucket_policy(policy_raw: str | dict[str, Any] | None) -> PolicyAnal
             reason=summary,
             statement_assessments=tuple(assessments),
             uncertain_conditions=tuple(dict.fromkeys(all_uncertain)),
+            enforces_tls=enforces_tls,
+            oac_restricted=oac_restricted,
         )
 
     return PolicyAnalysisResult(
@@ -315,4 +357,6 @@ def analyze_bucket_policy(policy_raw: str | dict[str, Any] | None) -> PolicyAnal
         reason="No public Allow statements detected",
         statement_assessments=tuple(assessments),
         uncertain_conditions=tuple(dict.fromkeys(all_uncertain)),
+        enforces_tls=enforces_tls,
+        oac_restricted=oac_restricted,
     )

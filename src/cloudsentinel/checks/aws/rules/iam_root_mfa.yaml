@@ -1,0 +1,41 @@
+id: CS-AWS-IAM-002
+title: AWS Root Account MFA Not Enabled
+provider: aws
+service: iam
+resource_type: aws_iam_account
+category: identity
+severity: CRITICAL
+confidence: HIGH
+rationale: >
+  The AWS account root user possesses unrestricted privileges across every service and billing control.
+  Operating without hardware or virtual MFA exposes the entire account to single-factor credential compromise.
+finding_title: AWS account root user does not have MFA enabled
+source_api: iam:GetAccountSummary
+evidence_summary: AccountSummary reports AccountMFAEnabled=0 for the root user.
+references:
+  - https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html
+compliance:
+  CIS:
+    - "1.5"
+  NIST-800-53:
+    - "IA-2(1)"
+  SOC2:
+    - "CC6.1"
+mitre_attack:
+  - T1078.004
+required_permissions:
+  - iam:GetAccountSummary
+false_positive_scenarios:
+  - LocalStack Community emulator accounts report AccountMFAEnabled=0 because AWS root MFA enrollment is out of scope locally.
+skip_if:
+  field: account_summary_evaluated
+  equals: false
+when:
+  field: account_mfa_enabled
+  equals: false
+false_positive_if:
+  - when:
+      field: use_localstack
+      equals: true
+    confidence: LOW
+    note: LocalStack Community does not emulate AWS root account MFA state; verify in real AWS before acting.

@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Declarative YAML rule engine (`src/cloudsentinel/checks/yaml_engine.py`) with safe `yaml.safe_load` AST evaluation, `skip_if`, `false_positive_if` confidence downgrades, and `--rules-dir` org policy-as-code loading (`#20`).
+- Expanded AWS checks (11 new checks across S3, IAM, EC2/VPC, KMS, and CloudTrail) plus `KMSCollector` and `CloudTrailCollector` (`#20`).
 - Self-contained zero-CDN HTML reporter with inline SVG score gauge and strict Jinja2 HTML autoescaping (`HtmlReporter`), SARIF 2.1.0 reporter (`SarifReporter`), injection-safe Markdown reporter (`MarkdownReporter`), and `sentinel report --format html|sarif|md|json` CLI command (`#19`).
 - SQLite scan history and lifecycle engine (`src/cloudsentinel/storage/`): persists redacted `ScanResult`s, tracks `OPEN`/`FIXED`/`REGRESSED`/`SUPPRESSED`, computes per-severity MTTR, and adds git-reviewable YAML baselines (`sentinel scan --db --baseline`, `sentinel diff`, `sentinel baseline`).
 - Checkov static security scan (`25/25` checks passing, `0` skips) on generated Terraform remediations and live LocalStack `3.8.1` `/lab` integration job in `.github/workflows/ci.yml`.

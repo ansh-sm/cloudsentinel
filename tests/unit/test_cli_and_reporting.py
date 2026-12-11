@@ -28,7 +28,7 @@ def test_run_aws_scan_and_json_reporter_redacts_account_id() -> None:
 
         scope = ScanScope(regions=("us-east-1",), use_localstack=False, endpoint_url=None)
         result, _ = run_aws_scan(scope, session_manager=AWSSessionManager(scope, session=session))
-        assert len(result.findings) == 1
+        assert "CS-AWS-S3-001" in {f.check_id for f in result.findings}
         assert len(result.integrity_hash) == 64
 
         raw_json = JsonReporter().render(result)
@@ -68,7 +68,8 @@ def test_cli_scan_score_and_fix_commands(tmp_path: Path) -> None:
             scan_res = _RUNNER.invoke(app, ["scan", "--format", "json", "--out", str(out_json)])
             assert scan_res.exit_code == 0
             data = json.loads(out_json.read_text(encoding="utf-8"))
-            fid = data["findings"][0]["finding_id"]
+            s3_pub = next(f for f in data["findings"] if f["check_id"] == "CS-AWS-S3-001")
+            fid = s3_pub["finding_id"]
 
             score_res = _RUNNER.invoke(app, ["score", "--from-json", str(out_json)])
             assert score_res.exit_code == 0

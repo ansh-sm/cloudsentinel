@@ -1,0 +1,45 @@
+id: CS-AWS-S3-002
+title: S3 Bucket Default Server-Side Encryption Disabled
+provider: aws
+service: s3
+resource_type: aws_s3_bucket
+category: encryption
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  S3 buckets without an explicit default server-side encryption configuration
+  risk storing objects unencrypted if clients omit x-amz-server-side-encryption
+  headers (primarily affects legacy buckets and emulated environments).
+finding_title: S3 bucket lacks explicit default server-side encryption configuration
+source_api: s3:GetBucketEncryption
+evidence_summary: No default ServerSideEncryptionConfiguration rule is configured on this bucket.
+references:
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-bucket-encryption.html
+compliance:
+  CIS:
+    - "2.1.1"
+  NIST-800-53:
+    - "SC-28"
+  SOC2:
+    - "CC6.1"
+mitre_attack:
+  - T1530
+required_permissions:
+  - s3:GetBucketEncryption
+false_positive_scenarios:
+  - Bucket stores intentionally public website assets where encryption adds no confidentiality control.
+skip_if:
+  field: encryption_evaluated
+  equals: false
+when:
+  field: encryption_algorithm
+  is_null: true
+false_positive_if:
+  - when:
+      any:
+        - field: tags.DataClassification
+          equals: public
+        - field: website_enabled
+          equals: true
+    confidence: LOW
+    note: Bucket serves public or static website content where encryption at rest may be intentionally omitted.

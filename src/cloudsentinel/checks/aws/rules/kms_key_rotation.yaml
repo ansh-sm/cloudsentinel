@@ -1,0 +1,48 @@
+id: CS-AWS-KMS-001
+title: Customer-Managed KMS Key Rotation Disabled
+provider: aws
+service: kms
+resource_type: aws_kms_key
+category: encryption
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Enabling annual automatic key rotation on symmetric customer-managed KMS keys limits the volume of
+  ciphertext encrypted under a single key version without re-encrypting existing data or breaking apps.
+finding_title: Customer-managed symmetric KMS key has automatic rotation disabled
+source_api: kms:GetKeyRotationStatus
+evidence_summary: kms:GetKeyRotationStatus returned KeyRotationEnabled=false for symmetric CMK.
+references:
+  - https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html
+compliance:
+  CIS:
+    - "3.8"
+  NIST-800-53:
+    - "SC-12"
+mitre_attack:
+  - T1552
+required_permissions:
+  - kms:ListKeys
+  - kms:DescribeKey
+  - kms:GetKeyRotationStatus
+false_positive_scenarios:
+  - Imported key material or asymmetric/HMAC keys do not support AWS automatic key rotation.
+skip_if:
+  any:
+    - field: rotation_evaluated
+      equals: false
+    - field: key_manager
+      not_equals: CUSTOMER
+    - field: key_state
+      not_equals: Enabled
+    - field: key_spec
+      not_equals: SYMMETRIC_DEFAULT
+when:
+  field: key_rotation_enabled
+  equals: false
+false_positive_if:
+  - when:
+      field: tags.RotationExempt
+      equals: "true"
+    confidence: LOW
+    note: Key is tagged RotationExempt=true; confirm manual rotation schedule is documented.

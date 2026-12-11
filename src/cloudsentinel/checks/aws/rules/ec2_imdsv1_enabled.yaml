@@ -1,0 +1,39 @@
+id: CS-AWS-EC2-002
+title: EC2 Instance Metadata Service v1 (IMDSv1) Enabled
+provider: aws
+service: ec2
+resource_type: aws_ec2_instance
+category: compute
+severity: HIGH
+confidence: HIGH
+rationale: >
+  IMDSv1 permits unauthenticated HTTP GET requests to 169.254.169.254 without a PUT session token,
+  allowing SSRF vulnerabilities inside applications to directly steal attached IAM role credentials.
+finding_title: EC2 instance does not require IMDSv2 session tokens (HttpTokens != required)
+source_api: ec2:DescribeInstances
+evidence_summary: Instance MetadataOptions reports HttpTokens != required with HttpEndpoint enabled.
+references:
+  - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html
+compliance:
+  AWS_FSBP:
+    - "EC2.8"
+  NIST-800-53:
+    - "AC-3"
+mitre_attack:
+  - T1552.005
+required_permissions:
+  - ec2:DescribeInstances
+false_positive_scenarios:
+  - Stopped instances cannot serve live SSRF metadata requests until started.
+skip_if:
+  field: http_endpoint
+  equals: disabled
+when:
+  field: http_tokens
+  not_equals: required
+false_positive_if:
+  - when:
+      field: state
+      equals: stopped
+    confidence: LOW
+    note: Instance is currently stopped; update HttpTokens before starting it back up.

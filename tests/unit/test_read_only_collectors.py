@@ -11,9 +11,11 @@ from moto import mock_aws
 
 from cloudsentinel.core.config import ScanScope
 from cloudsentinel.providers.aws.collectors import (
+    CloudTrailCollector,
     EBSCollector,
     EC2Collector,
     IAMCollector,
+    KMSCollector,
     S3Collector,
 )
 from cloudsentinel.providers.aws.session import AWSSessionManager, collect_concurrently
@@ -64,6 +66,10 @@ def test_collectors_never_invoke_mutating_aws_apis() -> None:
         ec2.create_security_group(GroupName="ro-test-sg", Description="ro", VpcId=vpc_id)
         vol = ec2.create_volume(AvailabilityZone="us-east-1a", Size=8, Encrypted=False)
         ec2.create_snapshot(VolumeId=vol["VolumeId"], Description="ro-snap")
+        setup_session.client("kms", region_name="us-east-1").create_key(Description="ro-key")
+        setup_session.client("cloudtrail", region_name="us-east-1").create_trail(
+            Name="ro-trail", S3BucketName="ro-test-bucket"
+        )
 
         recorded_ops: list[tuple[str, str]] = []
         original_make_api_call = BaseClient._make_api_call
@@ -81,7 +87,14 @@ def test_collectors_never_invoke_mutating_aws_apis() -> None:
 
         with patch.object(BaseClient, "_make_api_call", new=spy_make_api_call):
             result = collect_concurrently(
-                [S3Collector(sm), IAMCollector(sm), EC2Collector(sm), EBSCollector(sm)],
+                [
+                    S3Collector(sm),
+                    IAMCollector(sm),
+                    EC2Collector(sm),
+                    EBSCollector(sm),
+                    KMSCollector(sm),
+                    CloudTrailCollector(sm),
+                ],
                 scope,
             )
 

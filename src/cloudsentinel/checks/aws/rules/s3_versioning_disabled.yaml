@@ -1,0 +1,42 @@
+id: CS-AWS-S3-003
+title: S3 Bucket Versioning Disabled
+provider: aws
+service: s3
+resource_type: aws_s3_bucket
+category: resilience
+severity: LOW
+confidence: HIGH
+rationale: >
+  Object versioning protects against accidental overwrites, deletions, and ransomware encryption
+  attacks by preserving immutable object versions and enabling point-in-time recovery.
+finding_title: S3 bucket does not have object versioning enabled
+source_api: s3:GetBucketVersioning
+evidence_summary: Bucket versioning status is Disabled or Suspended instead of Enabled.
+references:
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html
+compliance:
+  CIS:
+    - "2.1.3"
+  NIST-800-53:
+    - "CP-9"
+mitre_attack:
+  - T1485
+required_permissions:
+  - s3:GetBucketVersioning
+false_positive_scenarios:
+  - Ephemeral scratch or build-cache buckets tagged for short retention intentionally disable versioning to avoid storage bloat.
+skip_if:
+  field: versioning_evaluated
+  equals: false
+when:
+  field: versioning_status
+  not_equals: Enabled
+false_positive_if:
+  - when:
+      any:
+        - field: tags.Retention
+          equals: ephemeral
+        - field: tags.Purpose
+          equals: temp
+    confidence: LOW
+    note: Bucket is tagged ephemeral/temp; verify whether object recovery is intentionally out of scope.
