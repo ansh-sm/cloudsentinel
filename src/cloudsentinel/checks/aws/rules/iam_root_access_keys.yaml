@@ -1,0 +1,33 @@
+id: CS-AWS-IAM-003
+title: AWS Root Account Access Keys Present
+provider: aws
+service: iam
+resource_type: aws_iam_account
+category: identity
+severity: CRITICAL
+confidence: HIGH
+rationale: >
+  Active programmatic access keys for the AWS root user bypass least-privilege role assumption
+  and cannot be restricted by IAM policies or SCPs in the management account.
+finding_title: Active programmatic access keys exist for the AWS root user
+source_api: iam:GetAccountSummary
+evidence_summary: AccountSummary reports AccountAccessKeysPresent > 0 for the root account.
+references:
+  - https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html#id_root-user_manage_delete-key
+compliance:
+  CIS:
+    - "1.4"
+  NIST-800-53:
+    - "AC-6"
+mitre_attack:
+  - T1078.004
+required_permissions:
+  - iam:GetAccountSummary
+false_positive_scenarios:
+  - None recommended; replace root access keys with short-lived IAM Identity Center or assumed role credentials.
+skip_if:
+  field: account_summary_evaluated
+  equals: false
+when:
+  field: account_access_keys_present
+  gt: 0

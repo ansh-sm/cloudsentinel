@@ -1,0 +1,44 @@
+id: CS-AWS-S3-004
+title: S3 Bucket Policy Does Not Enforce TLS
+provider: aws
+service: s3
+resource_type: aws_s3_bucket
+category: data-protection
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Without an explicit Deny policy matching aws:SecureTransport == false, misconfigured
+  clients may send plaintext HTTP requests or unencrypted pre-signed URLs over untrusted networks.
+finding_title: S3 bucket policy lacks an explicit Deny rule requiring aws:SecureTransport
+source_api: s3:GetBucketPolicy
+evidence_summary: Bucket policy does not explicitly deny requests where aws:SecureTransport is false.
+references:
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html
+compliance:
+  CIS:
+    - "2.1.2"
+  NIST-800-53:
+    - "SC-8"
+  PCI-DSS:
+    - "4.2.1"
+mitre_attack:
+  - T1040
+required_permissions:
+  - s3:GetBucketPolicy
+false_positive_scenarios:
+  - Buckets restricted to CloudFront OAC or static HTTP websites enforce TLS at the CDN/edge layer.
+skip_if:
+  field: policy_evaluated
+  equals: false
+when:
+  field: enforces_tls
+  equals: false
+false_positive_if:
+  - when:
+      any:
+        - field: oac_restricted
+          equals: true
+        - field: website_enabled
+          equals: true
+    confidence: LOW
+    note: Bucket is restricted to CloudFront OAC or static website hosting where TLS is terminated at the edge.

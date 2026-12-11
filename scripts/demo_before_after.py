@@ -14,6 +14,7 @@ import sys
 import boto3
 from moto import mock_aws
 
+from cloudsentinel.checks.aws import CORE_AWS_CHECKS
 from cloudsentinel.core.config import ScanScope
 from cloudsentinel.providers.aws.session import AWSSessionManager
 from cloudsentinel.remediation import TerraformRemediationGenerator
@@ -248,17 +249,21 @@ def run_demo(*, use_moto: bool, endpoint_url: str) -> int:
             ids = _provision_moto_lab(session)
             scope = ScanScope(regions=("us-east-1",), use_localstack=False, endpoint_url=None)
             sm = AWSSessionManager(scope, session=session)
-            before, res_map = run_aws_scan(scope, session_manager=sm)
+            before, res_map = run_aws_scan(
+                scope, session_manager=sm, checks_override=CORE_AWS_CHECKS
+            )
             gen = TerraformRemediationGenerator()
             plans = [gen.generate(f, res_map[f.resource.uid]) for f in before.findings]
 
             _apply_remediations_in_sandbox(session, None, ids)
             after, _ = run_aws_scan(
-                scope, session_manager=AWSSessionManager(scope, session=session)
+                scope,
+                session_manager=AWSSessionManager(scope, session=session),
+                checks_override=CORE_AWS_CHECKS,
             )
     else:
         scope = ScanScope(regions=("us-east-1",), use_localstack=True, endpoint_url=endpoint_url)
-        before, res_map = run_aws_scan(scope)
+        before, res_map = run_aws_scan(scope, checks_override=CORE_AWS_CHECKS)
         gen = TerraformRemediationGenerator()
         plans = [gen.generate(f, res_map[f.resource.uid]) for f in before.findings]
         print("Live LocalStack scan complete (read-only). Generate fixes shown below.")

@@ -39,6 +39,8 @@ class EC2Collector:
             "ec2:DescribeSecurityGroups",
             "ec2:DescribeNetworkInterfaces",
             "ec2:DescribeInstances",
+            "ec2:DescribeVpcs",
+            "ec2:DescribeFlowLogs",
         )
 
     def collect(self, scope: ScanScope) -> CollectionResult:
@@ -48,8 +50,8 @@ class EC2Collector:
 
         for region in scope.regions:
             ec2 = self._sm.client("ec2", region_name=region)
-            attachments, attachments_evaluated = self._collect_sg_attachments(
-                ec2, region, scope, issues
+            attachments, instance_dicts, enis_by_vpc, attachments_evaluated = (
+                self._collect_network_context(ec2, region, scope, issues)
             )
 
             sgs: list[dict[str, Any]] = []
@@ -123,21 +125,186 @@ class EC2Collector:
                     )
                 )
 
+            resources.extend(self._build_instance_resources(account_id, region, instance_dicts))
+            resources.extend(
+                self._collect_vpc_resources(ec2, account_id, region, enis_by_vpc, scope, issues)
+            )
+
         return CollectionResult(
             resources=tuple(resources),
             evaluation_issues=tuple(issues),
         )
 
-    def _collect_sg_attachments(
+    def _build_instance_resources(
+        self,
+        account_id: str,
+        region: str,
+        instances: list[dict[str, Any]],
+    ) -> list[Resource]:
+        built: list[Resource] = []
+        for inst in instances:
+            inst_id = str(inst.get("InstanceId", ""))
+            if not inst_id:
+                continue
+            tags = _ec2_tags_to_dict(inst.get("Tags"))
+            name = tags.get("Name", inst_id)
+            state = str(inst.get("State", {}).get("Name", "unknown"))
+            pub_ip = inst.get("PublicIpAddress")
+            meta_opts = inst.get("MetadataOptions") or {}
+            http_tokens = str(meta_opts.get("HttpTokens", "optional"))
+            http_endpoint = str(meta_opts.get("HttpEndpoint", "enabled"))
+            profile_arn = str((inst.get("IamInstanceProfile") or {}).get("Arn", ""))
+            uid = Resource.make_uid(
+                provider=ProviderType.AWS,
+                account_id=account_id,
+                region=region,
+                service="ec2",
+                native_id=inst_id,
+            )
+            built.append(
+                Resource(
+                    uid=uid,
+                    provider=ProviderType.AWS,
+                    account_id=account_id,
+                    region=region,
+                    service="ec2",
+                    resource_type="aws_ec2_instance",
+                    native_id=inst_id,
+                    name=name,
+                    tags=tags,
+                    attributes={
+                        "instance_id": inst_id,
+                        "state": state,
+                        "public_ip": str(pub_ip) if pub_ip else None,
+                        "vpc_id": str(inst.get("VpcId", "")),
+                        "http_tokens": http_tokens,
+                        "http_endpoint": http_endpoint,
+                        "iam_instance_profile_arn": profile_arn or None,
+                    },
+                    context=ExposureContext(
+                        exposure=(
+                            ExposureLevel.PUBLIC_INTERNET if pub_ip else ExposureLevel.VPC_INTERNAL
+                        ),
+                        internet_reachable=bool(pub_ip),
+                    ),
+                )
+            )
+        return built
+
+    def _collect_vpc_resources(
+        self,
+        ec2: Any,
+        account_id: str,
+        region: str,
+        enis_by_vpc: dict[str, int],
+        scope: ScanScope,
+        issues: list[EvaluationIssue],
+    ) -> list[Resource]:
+        vpcs: list[dict[str, Any]] = []
+        try:
+            paginator = ec2.get_paginator("describe_vpcs")
+            for page in paginator.paginate():
+                self._sm.rate_limiter.acquire()
+                items = page.get("Vpcs", []) if isinstance(page, dict) else []
+                if isinstance(items, list):
+                    vpcs.extend(v for v in items if isinstance(v, dict))
+        except ClientError as exc:
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.ec2",
+                    reason=reason,
+                    message=f"ec2:DescribeVpcs({region}): {msg}",
+                    raw_error_code=str(exc.response.get("Error", {}).get("Code", "")),
+                )
+            )
+            return []
+
+        active_flow_vpc_ids: set[str] = set()
+        flow_logs_evaluated = True
+        try:
+            paginator = ec2.get_paginator("describe_flow_logs")
+            for page in paginator.paginate():
+                self._sm.rate_limiter.acquire()
+                logs = page.get("FlowLogs", []) if isinstance(page, dict) else []
+                for fl in logs if isinstance(logs, list) else []:
+                    if not isinstance(fl, dict):
+                        continue
+                    rid = str(fl.get("ResourceId", ""))
+                    status = str(fl.get("FlowLogStatus", "ACTIVE")).upper()
+                    if rid.startswith("vpc-") and status == "ACTIVE":
+                        active_flow_vpc_ids.add(rid)
+        except ClientError as exc:
+            flow_logs_evaluated = False
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.ec2",
+                    reason=reason,
+                    message=f"ec2:DescribeFlowLogs({region}): {msg}",
+                    raw_error_code=str(exc.response.get("Error", {}).get("Code", "")),
+                )
+            )
+
+        built: list[Resource] = []
+        for vpc in vpcs:
+            vpc_id = str(vpc.get("VpcId", ""))
+            if not vpc_id:
+                continue
+            tags = _ec2_tags_to_dict(vpc.get("Tags"))
+            name = tags.get("Name", vpc_id)
+            uid = Resource.make_uid(
+                provider=ProviderType.AWS,
+                account_id=account_id,
+                region=region,
+                service="ec2",
+                native_id=vpc_id,
+            )
+            flow_enabled = vpc_id in active_flow_vpc_ids if flow_logs_evaluated else None
+            built.append(
+                Resource(
+                    uid=uid,
+                    provider=ProviderType.AWS,
+                    account_id=account_id,
+                    region=region,
+                    service="ec2",
+                    resource_type="aws_vpc",
+                    native_id=vpc_id,
+                    name=name,
+                    tags=tags,
+                    attributes={
+                        "vpc_id": vpc_id,
+                        "is_default": bool(vpc.get("IsDefault", False)),
+                        "cidr_block": str(vpc.get("CidrBlock", "")),
+                        "flow_logs_enabled": flow_enabled,
+                        "flow_logs_evaluated": flow_logs_evaluated,
+                        "attached_enis": enis_by_vpc.get(vpc_id, 0),
+                    },
+                    context=ExposureContext(
+                        exposure=ExposureLevel.VPC_INTERNAL,
+                        internet_reachable=False,
+                    ),
+                )
+            )
+        return built
+
+    def _collect_network_context(
         self,
         ec2: Any,
         region: str,
         scope: ScanScope,
         issues: list[EvaluationIssue],
-    ) -> tuple[dict[str, dict[str, list[str]]], bool]:
+    ) -> tuple[
+        dict[str, dict[str, list[str]]],
+        list[dict[str, Any]],
+        dict[str, int],
+        bool,
+    ]:
         mapping: dict[str, dict[str, list[str]]] = defaultdict(
             lambda: {"targets": [], "public_ips": []}
         )
+        instances: list[dict[str, Any]] = []
+        enis_by_vpc: dict[str, int] = defaultdict(int)
         evaluated = True
 
         try:
@@ -146,6 +313,9 @@ class EC2Collector:
                 self._sm.rate_limiter.acquire()
                 for eni in page.get("NetworkInterfaces", []):
                     eni_id = str(eni.get("NetworkInterfaceId", ""))
+                    vpc_id = str(eni.get("VpcId", ""))
+                    if vpc_id:
+                        enis_by_vpc[vpc_id] += 1
                     pub_ip = eni.get("Association", {}).get("PublicIp")
                     for grp in eni.get("Groups", []):
                         gid = str(grp.get("GroupId", ""))
@@ -174,6 +344,7 @@ class EC2Collector:
                         state = inst.get("State", {}).get("Name", "")
                         if state == "terminated":
                             continue
+                        instances.append(inst)
                         inst_id = str(inst.get("InstanceId", ""))
                         pub_ip = inst.get("PublicIpAddress")
                         for grp in inst.get("SecurityGroups", []):
@@ -194,4 +365,4 @@ class EC2Collector:
                 )
             )
 
-        return mapping, evaluated
+        return mapping, instances, dict(enis_by_vpc), evaluated

@@ -38,9 +38,11 @@ def _build_scope(
     aws: bool,
     endpoint_url: str,
     regions: list[str] | None,
+    rules_dirs: list[Path] | None = None,
 ) -> ScanScope:
     return ScanScope(
         regions=tuple(regions) if regions else ("us-east-1",),
+        custom_rules_dirs=tuple(rules_dirs) if rules_dirs else (),
         use_localstack=not aws,
         endpoint_url=None if aws else endpoint_url,
     )
@@ -86,10 +88,21 @@ def scan(
         Path | None,
         typer.Option("--baseline", help="Optional suppressions YAML file."),
     ] = None,
+    rules_dir: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--rules-dir", help="Optional custom YAML policy-as-code directory (repeatable)."
+        ),
+    ] = None,
 ) -> None:
     """Run a read-only security posture scan."""
     use_real_aws = aws or not localstack
-    scope = _build_scope(aws=use_real_aws, endpoint_url=endpoint_url, regions=region)
+    scope = _build_scope(
+        aws=use_real_aws,
+        endpoint_url=endpoint_url,
+        regions=region,
+        rules_dirs=rules_dir,
+    )
     console = Console()
     try:
         result, _ = run_aws_scan(scope, suppressions_path=baseline)
@@ -200,6 +213,8 @@ def fix(
         out_dir.mkdir(parents=True, exist_ok=True)
 
     for f in targets:
+        if not generator.supports(f.check_id, RemediationFormat.TERRAFORM):
+            continue
         resource: Resource | None = resources_by_uid.get(f.resource.uid)
         if resource is None:
             continue

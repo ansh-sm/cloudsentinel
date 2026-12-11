@@ -1,0 +1,54 @@
+id: CS-AWS-CLOUDTRAIL-001
+title: CloudTrail Multi-Region Logging or Log Validation Disabled
+provider: aws
+service: cloudtrail
+resource_type: aws_cloudtrail
+category: logging
+severity: HIGH
+confidence: HIGH
+rationale: >
+  CloudTrail records AWS API activity across regions. Without an active multi-region trail and
+  log file integrity validation, attackers can operate undetected in unused regions or tamper with audit logs.
+finding_title: CloudTrail is missing, stopped, single-region, or lacks log file validation
+source_api: cloudtrail:DescribeTrails
+evidence_summary: No active multi-region CloudTrail with log file validation enabled covers this region.
+references:
+  - https://docs.aws.amazon.com/awscloudtrail/latest/userguide/best-practices-security.html
+compliance:
+  CIS:
+    - "3.1"
+    - "3.2"
+  NIST-800-53:
+    - "AU-2"
+    - "AU-9"
+  SOC2:
+    - "CC7.2"
+mitre_attack:
+  - T1562.008
+required_permissions:
+  - cloudtrail:DescribeTrails
+  - cloudtrail:GetTrailStatus
+false_positive_scenarios:
+  - A secondary regional trail alongside an existing compliant multi-region organizational trail.
+skip_if:
+  field: status_evaluated
+  equals: false
+when:
+  any:
+    - field: trail_count
+      equals: 0
+    - field: is_logging
+      equals: false
+    - field: is_multi_region_trail
+      equals: false
+    - field: log_file_validation_enabled
+      equals: false
+false_positive_if:
+  - when:
+      all:
+        - field: trail_count
+          gt: 0
+        - field: account_has_compliant_multi_region_trail
+          equals: true
+    confidence: LOW
+    note: Another compliant multi-region trail with log file validation already exists in this account.

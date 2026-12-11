@@ -1,0 +1,45 @@
+id: CS-AWS-EC2-003
+title: VPC Flow Logs Disabled
+provider: aws
+service: ec2
+resource_type: aws_vpc
+category: logging
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  VPC Flow Logs capture accepted and rejected IP traffic across network interfaces, providing
+  essential forensic visibility for lateral movement, port scanning, and exfiltration detection.
+finding_title: VPC does not have an active VPC Flow Log configured
+source_api: ec2:DescribeFlowLogs
+evidence_summary: No active VPC Flow Log targets this VPC ID.
+references:
+  - https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html
+compliance:
+  CIS:
+    - "3.9"
+  NIST-800-53:
+    - "AU-2"
+  SOC2:
+    - "CC7.2"
+mitre_attack:
+  - T1562.008
+required_permissions:
+  - ec2:DescribeVpcs
+  - ec2:DescribeFlowLogs
+false_positive_scenarios:
+  - Unused AWS default VPCs with zero attached ENIs generate no traffic.
+skip_if:
+  field: flow_logs_evaluated
+  equals: false
+when:
+  field: flow_logs_enabled
+  equals: false
+false_positive_if:
+  - when:
+      all:
+        - field: is_default
+          equals: true
+        - field: attached_enis
+          equals: 0
+    confidence: LOW
+    note: Unused default VPC with 0 attached network interfaces.
