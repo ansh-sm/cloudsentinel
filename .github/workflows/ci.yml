@@ -49,19 +49,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev --frozen
+
       - name: Set up Terraform 1.9.8
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
 
-      - name: Check Terraform files if present
+      - name: Check lab and generated remediation Terraform (>= 1.5)
         shell: bash
         run: |
           if [ -d lab ] && compgen -G "lab/*.tf" > /dev/null; then
             terraform fmt -check -recursive lab
             terraform -chdir=lab init -backend=false
             terraform -chdir=lab validate
-          else
-            echo "No Terraform files in lab/ yet; skipping."
           fi
+          uv run python scripts/validate_remediations.py /tmp/tf-remediations
+          terraform fmt -check -diff -recursive /tmp/tf-remediations
+          terraform -chdir=/tmp/tf-remediations init -backend=false
+          terraform -chdir=/tmp/tf-remediations validate
           terraform version
