@@ -12,12 +12,13 @@
   - `#4`: Check registry + 4 core checks (`CS-AWS-S3-001`, `CS-AWS-IAM-001`, `CS-AWS-EC2-001`, `CS-AWS-EBS-001`) verified against `moto` and live `/lab` (vulnerable flagged, compliant quiet).
   - `#5`: Confidence-weighted `v1` risk scoring engine, greedy top-3 fix ranking, and Hypothesis property-based invariant tests.
   - `#6`: Jinja2 Terraform (`>= 1.5` `import {}`) fix templates, preflight safety checks, blast-radius/rollback notes, and HCL injection/validation tests.
+  - `#7`: `sentinel` CLI (`scan`, `score`, `fix`, `version`), redacted JSON/Rich reporters, before/after `/lab` demo (`25.57 -> 100.00`), and M1 red-team suite.
 
 ## In Progress
-- PR for Issue `#6` (`feat/remediation-tf`).
+- PR for Issue `#7` (`feat/cli-demo`) -> `v0.1.0` release.
 
-## Next (M1 Remaining)
-1. `#7` (`feat/cli-demo`): `sentinel` CLI (`scan`, `score`, `fix`) + committed before/after `/lab` demo + `v0.1.0` tag/release.
+## Next (M2 Planning)
+- M2 (`v0.2.0`): FastAPI `/v1`, SQLite scan history & drift, self-contained HTML & SARIF 2.1.0 reports, multi-region polish, and expanded service checks.
 
 ## Blockers
 - None.
