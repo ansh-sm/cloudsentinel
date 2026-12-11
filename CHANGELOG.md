@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Confidence-weighted `v1` risk and `0–100` posture scoring engine (`src/cloudsentinel/scoring/engine.py`, `weights.yaml`), greedy top-3 marginal fix ranking, and Hypothesis property-based invariant tests (`tests/property/test_scoring_invariants.py`).
 - `docs/DECISIONS.md` ADR index and `docs/KNOWN_LIMITATIONS.md` running limitations log.
 - `PostureScore.unevaluated_resources` field and `EC2Collector` `attachments_evaluated` tracking so partial `AccessDenied` never silently lowers risk confidence.
 - Security check registry and 4 core M1 AWS checks (`CS-AWS-S3-001`, `CS-AWS-IAM-001`, `CS-AWS-EC2-001`, `CS-AWS-EBS-001`) with compliance/MITRE metadata, false-positive handling, and confidence weighting (`src/cloudsentinel/checks/`).
