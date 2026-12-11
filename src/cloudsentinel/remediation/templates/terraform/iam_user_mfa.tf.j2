@@ -7,12 +7,12 @@ resource "aws_iam_user_policy" "{{ tf_label }}_enforce_mfa" {
   user = "{{ user_name | hcl_str }}"
 
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [
       {
-        Sid      = "AllowViewAndManageOwnMFA"
-        Effect   = "Allow"
-        Action   = [
+        Sid    = "AllowViewAndManageOwnMFA"
+        Effect = "Allow"
+        Action = [
           "iam:CreateVirtualMFADevice",
           "iam:EnableMFADevice",
           "iam:GetUser",
@@ -24,8 +24,8 @@ resource "aws_iam_user_policy" "{{ tf_label }}_enforce_mfa" {
         Resource = "*"
       },
       {
-        Sid       = "DenyAllExceptListedIfNoMFA"
-        Effect    = "Deny"
+        Sid    = "DenyAllExceptListedIfNoMFA"
+        Effect = "Deny"
         NotAction = [
           "iam:CreateVirtualMFADevice",
           "iam:EnableMFADevice",
@@ -36,7 +36,7 @@ resource "aws_iam_user_policy" "{{ tf_label }}_enforce_mfa" {
           "iam:ChangePassword",
           "sts:GetSessionToken",
         ]
-        Resource  = "*"
+        Resource = "*"
         Condition = {
           BoolIfExists = {
             "aws:MultiFactorAuthPresent" = "false"
