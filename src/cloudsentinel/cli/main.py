@@ -203,6 +203,25 @@ def score(
             f"  {idx}. {fix_item.finding_id} ({fix_item.check_id} on {fix_item.resource_name}) "
             f"-> +{fix_item.expected_score_gain:.2f} pts"
         )
+    if result.compliance is not None and result.compliance.frameworks:
+        comp_table = Table(title="Framework Compliance")
+        comp_table.add_column("Framework")
+        comp_table.add_column("Pass", justify="right")
+        comp_table.add_column("Fail", justify="right")
+        comp_table.add_column("Not Eval", justify="right")
+        comp_table.add_column("Partial", justify="right")
+        comp_table.add_column("Score", justify="right")
+        for fw in result.compliance.frameworks:
+            pct_str = f"{fw.compliance_pct:.1f}%" if fw.compliance_pct is not None else "N/A"
+            comp_table.add_row(
+                fw.framework,
+                str(fw.passed_controls),
+                str(fw.failed_controls),
+                str(fw.not_evaluated_controls),
+                str(fw.partial_mapping_count),
+                pct_str,
+            )
+        console.print(comp_table)
 
 
 @app.command()

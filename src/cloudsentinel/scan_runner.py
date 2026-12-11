@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from cloudsentinel import __version__
 from cloudsentinel.checks.aws import load_all_aws_checks
 from cloudsentinel.checks.registry import evaluate_checks
+from cloudsentinel.compliance import ComplianceEngine
 from cloudsentinel.core.config import ScanScope
 from cloudsentinel.core.exceptions import ProviderConnectionError
 from cloudsentinel.core.interfaces import CloudCollector
@@ -222,6 +223,12 @@ def run_aws_scan(
         resources=merged_resources,
         evaluation_issues=merged_issues,
     )
+    compliance_summary = ComplianceEngine().evaluate(
+        checks=checks,
+        findings=scored_findings,
+        resources=merged_resources,
+        evaluation_issues=merged_issues,
+    )
 
     completed = datetime.now(UTC)
     result = ScanResult(
@@ -235,6 +242,7 @@ def run_aws_scan(
         score=posture,
         findings=scored_findings,
         evaluation_issues=merged_issues,
+        compliance=compliance_summary,
     )
     hashed = result.model_copy(update={"integrity_hash": result.compute_integrity_hash()})
     resources_by_uid = {r.uid: r for r in merged_resources}

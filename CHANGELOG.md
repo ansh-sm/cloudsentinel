@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Normalized compliance mappings across all 15 built-in checks (`CIS_AWS_v3`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001`, marking partial controls explicitly), provider-agnostic `ComplianceEngine` distinguishing `PASS`/`FAIL`/`SUPPRESSED`/`NOT_EVALUATED`/`NOT_APPLICABLE`, `ScanResult.compliance`, `sentinel score` framework table, and `GET /v1/compliance` (`#30`).
 - Multi-account AWS scanning via AWS Organizations (`organizations:ListAccounts`), `sts:AssumeRole` child sessions with `ExternalId` and per-account `EvaluationIssue` fault isolation, SHA-256-keyed resumable scan checkpoints (`--checkpoint`, `--org-accounts`, `--account-id`, `--role-name`, `--external-id`), ADR-0006, and updated least-privilege `docs/iam-policy.json` (`#29`).
 
 ## [0.2.0] - 2026-12-11

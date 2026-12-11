@@ -17,8 +17,13 @@ references:
 compliance:
   AWS_FSBP:
     - "EC2.8"
-  NIST-800-53:
+  NIST_800_53:
     - "AC-3"
+    - "IA-2 (partial)"
+  SOC2:
+    - "CC6.1 (partial)"
+  ISO_27001:
+    - "A.8.5 (partial)"
 mitre_attack:
   - T1552.005
 required_permissions:

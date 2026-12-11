@@ -16,12 +16,18 @@ evidence_summary: No default ServerSideEncryptionConfiguration rule is configure
 references:
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/default-bucket-encryption.html
 compliance:
-  CIS:
-    - "2.1.1"
-  NIST-800-53:
+  CIS_AWS_v3:
+    - "2.1.1 (partial)"
+  AWS_FSBP:
+    - "S3.4"
+  NIST_800_53:
     - "SC-28"
   SOC2:
-    - "CC6.1"
+    - "CC6.1 (partial)"
+  PCI_DSS_v4:
+    - "3.5.1 (partial)"
+  ISO_27001:
+    - "A.8.24 (partial)"
 mitre_attack:
   - T1530
 required_permissions:

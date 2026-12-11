@@ -15,12 +15,18 @@ evidence_summary: Bucket policy does not explicitly deny requests where aws:Secu
 references:
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html
 compliance:
-  CIS:
+  CIS_AWS_v3:
     - "2.1.2"
-  NIST-800-53:
+  AWS_FSBP:
+    - "S3.5"
+  NIST_800_53:
     - "SC-8"
-  PCI-DSS:
-    - "4.2.1"
+  PCI_DSS_v4:
+    - "4.2.1 (partial)"
+  SOC2:
+    - "CC6.7 (partial)"
+  ISO_27001:
+    - "A.8.24 (partial)"
 mitre_attack:
   - T1040
 required_permissions:

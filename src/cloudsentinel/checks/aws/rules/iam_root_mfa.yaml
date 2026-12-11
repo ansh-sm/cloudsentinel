@@ -15,12 +15,18 @@ evidence_summary: AccountSummary reports AccountMFAEnabled=0 for the root user.
 references:
   - https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html
 compliance:
-  CIS:
+  CIS_AWS_v3:
     - "1.5"
-  NIST-800-53:
+  AWS_FSBP:
+    - "IAM.9"
+  NIST_800_53:
     - "IA-2(1)"
   SOC2:
-    - "CC6.1"
+    - "CC6.1 (partial)"
+  PCI_DSS_v4:
+    - "8.4.2 (partial)"
+  ISO_27001:
+    - "A.8.5 (partial)"
 mitre_attack:
   - T1078.004
 required_permissions:

@@ -344,6 +344,61 @@ class CollectionResult(BaseModel):
     evaluation_issues: tuple[EvaluationIssue, ...] = ()
 
 
+class ControlStatus(StrEnum):
+    """Evaluation status of a compliance framework control."""
+
+    PASS = "PASS"  # noqa: S105
+    FAIL = "FAIL"
+    SUPPRESSED = "SUPPRESSED"
+    NOT_EVALUATED = "NOT_EVALUATED"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+
+
+class ComplianceControlRecord(BaseModel):
+    """Auditor-traceable evaluation record for one mapped framework control + check."""
+
+    model_config = ConfigDict(frozen=True)
+
+    framework: str
+    control_id: str
+    is_partial: bool
+    check_id: str
+    check_title: str
+    service: str
+    status: ControlStatus
+    failed_resources: tuple[str, ...] = ()
+    failed_count: int = 0
+    evaluated_resource_count: int = 0
+    evidence_notes: tuple[str, ...] = ()
+
+
+class FrameworkScore(BaseModel):
+    """Aggregated compliance score and control counts for a single framework."""
+
+    model_config = ConfigDict(frozen=True)
+
+    framework: str
+    display_name: str
+    total_mapped_controls: int
+    passed_controls: int
+    failed_controls: int
+    suppressed_controls: int
+    not_evaluated_controls: int
+    not_applicable_controls: int
+    partial_mapping_count: int
+    compliance_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+
+
+class ComplianceSummary(BaseModel):
+    """Full compliance posture snapshot embedded inside ScanResult."""
+
+    model_config = ConfigDict(frozen=True)
+
+    generated_at: datetime
+    frameworks: tuple[FrameworkScore, ...] = ()
+    controls: tuple[ComplianceControlRecord, ...] = ()
+
+
 class ScanResult(BaseModel):
     """Complete output of a CloudSentinel scan with integrity hash."""
 
@@ -359,6 +414,7 @@ class ScanResult(BaseModel):
     score: PostureScore
     findings: tuple[Finding, ...] = ()
     evaluation_issues: tuple[EvaluationIssue, ...] = ()
+    compliance: ComplianceSummary | None = None
     integrity_hash: str = ""
 
     def compute_integrity_hash(self) -> str:
