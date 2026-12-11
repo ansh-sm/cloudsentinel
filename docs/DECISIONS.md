@@ -1,0 +1,11 @@
+# Architecture Decision Records (ADRs)
+
+Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
+
+| ADR | Decision | Status |
+|---|---|---|
+| [ADR-0001](adr/0001-read-only-scanner.md) | Strictly read-only scanner core (`Get*`/`List*`/`Describe*` only; `EvaluationIssue` on `AccessDenied`) | Accepted |
+| [ADR-0002](adr/0002-plugin-check-architecture.md) | Structural `CheckPlugin` protocol supporting both Python and declarative YAML checks | Accepted |
+| [ADR-0003](adr/0003-risk-scoring-model.md) | Confidence-weighted finding risk + bounded exponential posture score (`0–100`) | Accepted |
+| [ADR-0004](adr/0004-remediation-safety-rails.md) | Dry-run code generation by default, Terraform `>= 1.5` (`import {}`), mandatory blast-radius & rollback notes | Accepted |
+| [ADR-0005](adr/0005-provider-agnostic-core.md) | Provider-agnostic `core/` domain package with zero cloud SDK imports | Accepted |

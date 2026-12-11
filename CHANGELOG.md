@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `docs/DECISIONS.md` ADR index and `docs/KNOWN_LIMITATIONS.md` running limitations log.
+- `PostureScore.unevaluated_resources` field and `EC2Collector` `attachments_evaluated` tracking so partial `AccessDenied` never silently lowers risk confidence.
+- Security check registry and 4 core M1 AWS checks (`CS-AWS-S3-001`, `CS-AWS-IAM-001`, `CS-AWS-EC2-001`, `CS-AWS-EBS-001`) with compliance/MITRE metadata, false-positive handling, and confidence weighting (`src/cloudsentinel/checks/`).
 - Read-only AWS `AWSSessionManager` with dependency injection, adaptive retries, rate limiting, and concurrent collection (`src/cloudsentinel/providers/aws/session.py`).
 - Standalone S3 bucket policy analyzer (`src/cloudsentinel/providers/aws/policy_analyzer.py`) evaluating `Principal`, `Effect`, and `Condition` blocks (VPC, Org, CloudFront OAC, SourceIp, uncertain conditions) without `GetBucketPolicyStatus`.
 - Read-only AWS `S3Collector`, `IAMCollector`, `EC2Collector`, and `EBSCollector` with `AccessDenied` and LocalStack `s3control` emulator-limitation handling (`src/cloudsentinel/providers/aws/collectors/`).

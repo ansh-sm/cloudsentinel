@@ -48,7 +48,9 @@ class EC2Collector:
 
         for region in scope.regions:
             ec2 = self._sm.client("ec2", region_name=region)
-            attachments = self._collect_sg_attachments(ec2, region, scope, issues)
+            attachments, attachments_evaluated = self._collect_sg_attachments(
+                ec2, region, scope, issues
+            )
 
             sgs: list[dict[str, Any]] = []
             try:
@@ -111,6 +113,7 @@ class EC2Collector:
                             "ip_permissions": list(sg.get("IpPermissions", [])),
                             "attached_resources": list(attached_targets),
                             "attached_public_ips": list(public_ips),
+                            "attachments_evaluated": attachments_evaluated,
                         },
                         context=ExposureContext(
                             exposure=exposure,
@@ -131,10 +134,11 @@ class EC2Collector:
         region: str,
         scope: ScanScope,
         issues: list[EvaluationIssue],
-    ) -> dict[str, dict[str, list[str]]]:
+    ) -> tuple[dict[str, dict[str, list[str]]], bool]:
         mapping: dict[str, dict[str, list[str]]] = defaultdict(
             lambda: {"targets": [], "public_ips": []}
         )
+        evaluated = True
 
         try:
             paginator = ec2.get_paginator("describe_network_interfaces")
@@ -150,6 +154,7 @@ class EC2Collector:
                             if pub_ip:
                                 mapping[gid]["public_ips"].append(str(pub_ip))
         except ClientError as exc:
+            evaluated = False
             reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
             issues.append(
                 EvaluationIssue(
@@ -178,6 +183,7 @@ class EC2Collector:
                                 if pub_ip and str(pub_ip) not in mapping[gid]["public_ips"]:
                                     mapping[gid]["public_ips"].append(str(pub_ip))
         except ClientError as exc:
+            evaluated = False
             reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
             issues.append(
                 EvaluationIssue(
@@ -188,4 +194,4 @@ class EC2Collector:
                 )
             )
 
-        return mapping
+        return mapping, evaluated

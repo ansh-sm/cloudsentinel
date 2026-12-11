@@ -9,15 +9,15 @@
   - `#1`: GitHub Actions CI (`Lint, Typecheck, and Unit Tests` + `Terraform Validate >= 1.5`) merged and enforced on `main`.
   - `#2`: Intentionally insecure + paired compliant `/lab` stack (`lab/`) applied & verified on live LocalStack `3.8.1`.
   - `#3`: `AWSSessionManager`, standalone S3 bucket policy analyzer (independent of `GetBucketPolicyStatus`), and read-only `S3Collector`, `IAMCollector`, `EC2Collector`, `EBSCollector` verified against `moto` and live `/lab`.
+  - `#4`: Check registry + 4 core checks (`CS-AWS-S3-001`, `CS-AWS-IAM-001`, `CS-AWS-EC2-001`, `CS-AWS-EBS-001`) verified against `moto` and live `/lab` (vulnerable flagged, compliant quiet).
 
 ## In Progress
-- PR for Issue `#3` (`feat/aws-collectors`).
+- PR for Issue `#4` (`feat/core-checks`).
 
 ## Next (M1 Remaining)
-1. `#4` (`feat/core-checks`): 4 core security checks (public S3, IAM console without MFA, SG sensitive ports excluding 80/443, unencrypted EBS) with false-positive and confidence handling.
-2. `#5` (`feat/scoring-v1`): confidence-weighted v1 risk scoring + Hypothesis property tests.
-3. `#6` (`feat/remediation-tf`): Jinja2 Terraform (`>= 1.5` `import {}`) fix templates with blast-radius and rollback hints.
-4. `#7` (`feat/cli-demo`): `sentinel` CLI (`scan`, `score`, `fix`) + committed before/after `/lab` demo + `v0.1.0` tag/release.
+1. `#5` (`feat/scoring-v1`): confidence-weighted v1 risk scoring + Hypothesis property tests.
+2. `#6` (`feat/remediation-tf`): Jinja2 Terraform (`>= 1.5` `import {}`) fix templates with blast-radius and rollback hints.
+3. `#7` (`feat/cli-demo`): `sentinel` CLI (`scan`, `score`, `fix`) + committed before/after `/lab` demo + `v0.1.0` tag/release.
 
 ## Blockers
 - None.
