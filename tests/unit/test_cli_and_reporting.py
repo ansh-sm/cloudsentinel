@@ -45,10 +45,13 @@ def test_cli_scan_score_and_fix_commands(tmp_path: Path) -> None:
         s3.create_bucket(Bucket="cli-test-bucket")
         s3.put_bucket_acl(Bucket="cli-test-bucket", ACL="public-read")
 
-        def _fake_run_scan(scope: ScanScope) -> object:
+        def _fake_run_scan(scope: ScanScope, **kwargs: object) -> object:
             moto_scope = scope.model_copy(update={"use_localstack": False, "endpoint_url": None})
+            supp = kwargs.get("suppressions_path")
             return run_aws_scan(
-                moto_scope, session_manager=AWSSessionManager(moto_scope, session=session)
+                moto_scope,
+                session_manager=AWSSessionManager(moto_scope, session=session),
+                suppressions_path=supp if isinstance(supp, Path) else None,
             )
 
         out_json = tmp_path / "scan.json"

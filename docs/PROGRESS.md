@@ -11,13 +11,15 @@
   - `#7`: `sentinel` CLI (`scan`, `score`, `fix`, `version`), redacted JSON/Rich reporters, before/after `/lab` demo (`25.57 -> 100.00`), and M1 red-team suite (`49` unit/property/snapshot tests, `93%` coverage).
 
 ## In Progress
-- Planning **M2 (`v0.2.0`)**.
+- **M2 (`v0.2.0`)**:
+  - `#17` (Done): Checkov (`25/25`) + live LocalStack `/lab` CI job merged & enforced on `main`.
+  - `#18` (In Review): SQLite scan history, cross-scan diff (`NEW`/`FIXED`/`REGRESSED`), MTTR per severity, and YAML baseline suppressions.
 
 ## Next (M2 — `v0.2.0`)
-1. FastAPI `/v1` API (`GET /health`, `/v1/score`, `/v1/findings`, `/v1/history`, `POST /v1/scan`)
-2. SQLAlchemy + SQLite scan history, drift diffing (`new`/`fixed`/`regressed`), and MTTR tracking
-3. Self-contained HTML & SARIF 2.1.0 reports + Markdown reporter
-4. Expanded AWS checks (S3 encryption/logging/TLS, IAM root/keys/wildcard policies, EC2 IMDSv1/VPC flow logs, RDS, KMS, CloudTrail) + declarative YAML rule engine
+1. `#19` Self-contained HTML (XSS-safe), SARIF 2.1.0, and Markdown reports (`sentinel report`)
+2. `#20` Declarative YAML rule engine + expanded AWS checks (S3, IAM, EC2/VPC, KMS, CloudTrail)
+3. `#21` FastAPI `/v1` API with API-key auth, pagination, and async scan tasks (`sentinel serve`)
+4. `#22` Terraform fixes for expanded M2 checks + M2 red-team pass + `v0.2.0` release
 
 ## Blockers
-- Host Docker Desktop daemon is currently stopped (LocalStack live `/lab` checks ran on `#2`, `#3`, `#4`; post-hardening E2E re-run on live LocalStack pending Docker Desktop start).
+- None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

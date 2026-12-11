@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- SQLite scan history and lifecycle engine (`src/cloudsentinel/storage/`): persists redacted `ScanResult`s, tracks `OPEN`/`FIXED`/`REGRESSED`/`SUPPRESSED`, computes per-severity MTTR, and adds git-reviewable YAML baselines (`sentinel scan --db --baseline`, `sentinel diff`, `sentinel baseline`).
 - Checkov static security scan (`25/25` checks passing, `0` skips) on generated Terraform remediations and live LocalStack `3.8.1` `/lab` integration job in `.github/workflows/ci.yml`.
 
 ### Changed

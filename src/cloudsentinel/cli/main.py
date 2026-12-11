@@ -7,6 +7,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.table import Table
 
 from cloudsentinel import __version__
 from cloudsentinel.core.config import ScanScope
@@ -20,6 +21,7 @@ from cloudsentinel.reporting import (
     render_score_panel,
 )
 from cloudsentinel.scan_runner import run_aws_scan
+from cloudsentinel.storage import SQLiteScanRepository, generate_baseline_yaml
 
 app = typer.Typer(
     name="sentinel",
@@ -73,16 +75,27 @@ def scan(
         Path | None,
         typer.Option("--out", help="Optional path to write rendered output."),
     ] = None,
+    db: Annotated[
+        Path | None,
+        typer.Option("--db", help="Optional SQLite DB path to persist scan history."),
+    ] = None,
+    baseline: Annotated[
+        Path | None,
+        typer.Option("--baseline", help="Optional suppressions YAML file."),
+    ] = None,
 ) -> None:
     """Run a read-only security posture scan."""
     use_real_aws = aws or not localstack
     scope = _build_scope(aws=use_real_aws, endpoint_url=endpoint_url, regions=region)
     console = Console()
     try:
-        result, _ = run_aws_scan(scope)
+        result, _ = run_aws_scan(scope, suppressions_path=baseline)
     except CloudSentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
+
+    if db is not None:
+        SQLiteScanRepository(db).save_scan(result)
 
     if output_format == "json":
         rendered = JsonReporter().render(result)
@@ -193,3 +206,67 @@ def fix(
             target_file = out_dir / f"{f.finding_id}.tf"
             target_file.write_text(plan.code, encoding="utf-8")
             console.print(f"Wrote {target_file}")
+
+
+@app.command()
+def diff(
+    db: Annotated[Path, typer.Option("--db", help="Path to SQLite history DB.")],
+    base: Annotated[str | None, typer.Option("--base", help="Base scan ID.")] = None,
+    head: Annotated[str | None, typer.Option("--head", help="Head scan ID.")] = None,
+) -> None:
+    """Show drift (new, fixed, regressed findings and score delta) between two scans."""
+    repo = SQLiteScanRepository(db)
+    if base is None or head is None:
+        recent = repo.list_scans(limit=2)
+        if len(recent) < 2:
+            typer.echo("Need at least 2 persisted scans to compute diff.", err=True)
+            raise typer.Exit(code=1)
+        head_id = head or recent[0].scan_id
+        base_id = base or recent[1].scan_id
+    else:
+        base_id, head_id = base, head
+
+    scan_diff = repo.diff(base_id, head_id)
+    console = Console()
+    console.print(
+        f"Diff {scan_diff.base_scan_id} -> {scan_diff.head_scan_id} | "
+        f"Score: {scan_diff.base_score:.2f} -> {scan_diff.head_score:.2f} "
+        f"({scan_diff.score_delta:+.2f})"
+    )
+    table = Table(title="Cross-Scan Finding Drift")
+    table.add_column("Change")
+    table.add_column("Finding ID")
+    table.add_column("Check")
+    table.add_column("Resource")
+    for label, group in (
+        ("NEW", scan_diff.new_findings),
+        ("REGRESSED", scan_diff.regressed_findings),
+        ("FIXED", scan_diff.fixed_findings),
+    ):
+        for f in group:
+            table.add_row(label, f.finding_id, f.check_id, f.resource.name)
+    console.print(table)
+
+
+@app.command()
+def baseline(
+    from_json: Annotated[
+        Path,
+        typer.Option("--from-json", help="Scan JSON file to baseline open findings from."),
+    ],
+    owner: Annotated[str, typer.Option("--owner", help="Owner approving the baseline.")],
+    reason: Annotated[str, typer.Option("--reason", help="Justification for baseline entry.")],
+    expires_on: Annotated[
+        str | None,
+        typer.Option("--expires", help="Optional expiry date (YYYY-MM-DD)."),
+    ] = None,
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Output YAML baseline file path."),
+    ] = Path(".cloudsentinel-baseline.yaml"),
+) -> None:
+    """Create a git-reviewable baseline suppressions YAML file from a scan."""
+    result = ScanResult.model_validate_json(from_json.read_text(encoding="utf-8"))
+    content = generate_baseline_yaml(result, owner=owner, reason=reason, expires_on=expires_on)
+    out.write_text(content, encoding="utf-8")
+    typer.echo(f"Wrote baseline suppressions to {out}")
