@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
 ### Added
+- Deployable Checkov-clean (`101/101` passing, `0` skips) Terraform `>= 1.5` ECS Fargate + EventBridge scheduled scanner module (`deploy/terraform/aws-scanner/`), CI `terraform validate` + Checkov validation, `ADR-0010`, and M6 dogfooding suite (`#49`).
 - HTTPS-validated Slack, Teams, HMAC-SHA256 Webhook, Jira Cloud, and GitHub Issues integrations (strictly dry-run by default), `sentinel notify`, and Prometheus `/metrics` endpoint (`render_prometheus_metrics`) (`#48`).
 - OCSF v1.3.0 (`class_uid=2003`) & AWS Security Hub ASFF (`2018-10-08`) exporters (`OcsfReporter`, `AsffReporter`), zero-CDN interactive Web Dashboard (`DashboardReporter`, `GET /`, `sentinel report --format ocsf|asff|dashboard`) with score gauge, history trend, findings explorer, copy-to-clipboard fixes, attack-path viewer, and compliance matrix (`#47`).
 

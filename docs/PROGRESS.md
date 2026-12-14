@@ -28,13 +28,17 @@
   - `#41`: Safe HCL2 Terraform repo scanner, `.tfstate` v3/v4 bindings, `file:line` AST mapper (`HclResourceMapper`), and `ALIGNED`/`CODE_DRIFT`/`UNMANAGED_LIVE`/`ORPHANED_CODE` drift detector.
   - `#42`: `IaCPatchGenerator` unified diffs, `TerraformRemediationGenerator` `iac_index` integration, injection-safe GitHub/GitLab PR/MR drafts, and `sentinel fix --iac-dir` / `sentinel drift`.
   - `#43`: Targeted post-fix verification loop (`sentinel verify`), fail-closed `SafePatchExecutor` allow-list + approval JSONL audit rails, `ADR-0009`, M5 red-team suite, and `v0.5.0` release.
+- **M6 (`v0.6.0`) — Shipped**:
+  - `#47`: OCSF v1.3.0 & AWS Security Hub ASFF exporters, zero-CDN Web Dashboard (`GET /`, `DashboardReporter`), and underscore-adjacent account ID redaction fix.
+  - `#48`: HTTPS-validated Slack, Teams, HMAC-SHA256 Webhook, Jira Cloud, and GitHub Issues integrations (`sentinel notify`), plus authenticated Prometheus `/metrics`.
+  - `#49`: Checkov-clean (`101/101`, `0` skips) Terraform `>= 1.5` Fargate + EventBridge scheduled scanner module (`deploy/terraform/aws-scanner`), CI validation, `ADR-0010`, M6 red-team tests, and `v0.6.0` release.
 
 ## In Progress
-- **M6 (`v0.6.0`) — Planning**:
-  - Web dashboard, Slack/Teams/Jira/GitHub Issues alerting, ASFF/OCSF exporters, Prometheus metrics, and deployable Terraform Fargate/Lambda scanner module.
+- **M7 (`v1.0.0`) — Final Polish & GA**:
+  - Third-party Python Plugin SDK (`entry_points` discovery + template/docs), MkDocs documentation & auto-generated Check Catalog, `docs/ARCHITECTURE.md` & `docs/THREAT_MODEL.md`, supply-chain hardening (non-root Docker, SBOM/Dependabot), performance benchmarks, and `v1.0.0` GA release.
 
-## Next (M6 — `v0.6.0`)
-1. Open M6 Milestone (`v0.6.0`) issues and begin ASFF/OCSF/webhook & dashboard delivery.
+## Next (M7 — `v1.0.0`)
+1. Open M7 (`v1.0.0`) issues and build third-party Plugin SDK + docs/architecture/threat model + supply-chain & benchmark polish.
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

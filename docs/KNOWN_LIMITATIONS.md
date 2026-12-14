@@ -41,3 +41,9 @@ This document tracks verified emulator gaps, model assumptions, and scope bounda
 - **Complex HCL expressions**: `TerraformRepoParser` resolves static `var.<name>` defaults and `local.<name>` literals; dynamic expressions (`for_each`, external remote state outputs, Terraform Registry module tarballs) are not evaluated and emit `MEDIUM` confidence or fall back to `STANDALONE_IMPORT`.
 - **Verification scope**: `sentinel verify` re-evaluates live cloud APIs read-only across affected services/regions to confirm closure, and marks targets `COULD_NOT_VERIFY` if `AccessDenied` or transient errors block re-evaluation.
 - **No direct AWS write automation**: CloudSentinel patches Terraform `.tf` code (under explicit allow-list + approval gates) or opens GitHub/GitLab PR drafts (`dry_run=True` default); it never executes `terraform apply` or mutates live AWS accounts directly.
+
+## M6 (`v0.6.0`) Notes
+
+- **Dashboard & `/metrics` authentication**: Both `GET /` and `GET /metrics` enforce `Depends(auth_dep)` when auth is enabled; Prometheus scrapers and browsers require `X-API-Key` / `Authorization: Bearer` headers or explicit `--allow-no-auth` on local loopback dev servers.
+- **ASFF/OCSF account masking**: Exported OCSF and ASFF JSON payloads mask 12-digit AWS account IDs by default (`********1234`) to prevent accidental secret/account leakage into artifacts.
+- **Fargate deployment prerequisites**: `deploy/terraform/aws-scanner` requires caller-supplied private VPC `subnet_ids` and egress-only `security_group_ids` rather than provisioning duplicate VPC/NAT infrastructure.
