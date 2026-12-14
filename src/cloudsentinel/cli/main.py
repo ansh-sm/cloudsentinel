@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Annotated
 
@@ -19,6 +20,13 @@ from cloudsentinel.iac import (
     IaCPatchGenerator,
     RepoIaCIndex,
     TerraformRepoParser,
+)
+from cloudsentinel.integrations import (
+    GitHubIssueClient,
+    JiraIssueClient,
+    SlackNotifier,
+    TeamsNotifier,
+    WebhookNotifier,
 )
 from cloudsentinel.remediation import (
     RemediationAllowList,
@@ -816,6 +824,87 @@ def attack_paths(
         region=region,
         out=out,
     )
+
+
+@app.command()
+def notify(
+    channel: Annotated[
+        str,
+        typer.Option("--channel", help="Alert target: slack, teams, webhook, jira, or github."),
+    ],
+    target: Annotated[
+        str,
+        typer.Option("--target", help="HTTPS webhook/Jira URL or GitHub owner/repo slug."),
+    ],
+    from_json: Annotated[
+        Path | None,
+        typer.Option("--from-json", help="Load scan result from an existing JSON file."),
+    ] = None,
+    db_path: Annotated[
+        Path | None,
+        typer.Option("--db", help="Load latest scan from SQLite history database."),
+    ] = None,
+    project_key: Annotated[
+        str,
+        typer.Option("--project-key", help="Jira project key (for --channel jira)."),
+    ] = "SEC",
+    apply_send: Annotated[
+        bool,
+        typer.Option("--apply", help="Actually send HTTP requests (defaults to dry-run preview)."),
+    ] = False,
+) -> None:
+    """Send (or dry-run preview) Slack, Teams, Webhook, Jira, or GitHub notifications."""
+    if from_json is not None:
+        result = ScanResult.model_validate_json(from_json.read_text(encoding="utf-8"))
+    elif db_path is not None:
+        latest = SQLiteScanRepository(db_path).get_latest()
+        if latest is None:
+            typer.echo(f"No scans found in SQLite history database: {db_path}", err=True)
+            raise typer.Exit(code=2)
+        result = latest
+    else:
+        typer.echo("Provide --from-json <file> or --db <sqlite> to select a scan.", err=True)
+        raise typer.Exit(code=2)
+
+    ch = channel.strip().lower()
+    try:
+        if ch == "slack":
+            outcome = SlackNotifier(target).notify(result, apply=apply_send)
+        elif ch == "teams":
+            outcome = TeamsNotifier(target).notify(result, apply=apply_send)
+        elif ch == "webhook":
+            secret = os.environ.get("CLOUDSENTINEL_WEBHOOK_SECRET")
+            outcome = WebhookNotifier(target, secret=secret).notify(result, apply=apply_send)
+        elif ch in {"jira", "github"}:
+            if not result.findings:
+                typer.echo("No findings to create tickets for.")
+                return
+            top_f = result.findings[0]
+            if ch == "jira":
+                outcome = JiraIssueClient(
+                    base_url=target,
+                    project_key=project_key,
+                    email=os.environ.get("CLOUDSENTINEL_JIRA_EMAIL"),
+                    api_token=os.environ.get("CLOUDSENTINEL_JIRA_TOKEN"),
+                ).create_issue(top_f, scan_id=result.scan_id, apply=apply_send)
+            else:
+                outcome = GitHubIssueClient(
+                    repo_slug=target,
+                    token=os.environ.get("CLOUDSENTINEL_GITHUB_TOKEN"),
+                ).create_issue(top_f, scan_id=result.scan_id, apply=apply_send)
+        else:
+            typer.echo(
+                f"Unsupported channel '{channel}'. Choose: slack, teams, webhook, jira, github.",
+                err=True,
+            )
+            raise typer.Exit(code=2)
+    except CloudSentinelError as exc:
+        typer.echo(f"Notification blocked/failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    mode_lbl = "SENT" if outcome.delivered else "DRY_RUN"
+    typer.echo(f"[{mode_lbl}] channel={outcome.channel} target={outcome.target}")
+    typer.echo(outcome.model_dump_json(indent=2))
 
 
 @app.command()
