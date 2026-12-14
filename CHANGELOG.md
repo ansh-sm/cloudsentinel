@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- External CheckPlugin SDK (`src/cloudsentinel/sdk/`), `importlib.metadata.entry_points` (`cloudsentinel.checks`) loader with built-in ID collision rejection & `PluginLoadIssue` fault isolation, `examples/plugin-template/`, `docs/PLUGIN_GUIDE.md`, and `sentinel plugins --action list|scaffold` CLI (`#53`).
+
 ## [0.6.0] - 2026-12-14
 
 ### Added

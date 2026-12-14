@@ -41,8 +41,12 @@ def load_all_aws_checks(
     sensitive_ports: frozenset[int] = DEFAULT_SENSITIVE_PORTS,
     max_key_age_days: int = DEFAULT_MAX_KEY_AGE_DAYS,
     custom_rules_dirs: Sequence[Path] = (),
+    include_plugins: bool = True,
 ) -> tuple[object, ...]:
-    """Return all built-in Python + YAML checks plus optional custom org YAML rules."""
+    """Return all built-in Python + YAML checks plus custom YAML rules and entry-point plugins."""
+    from cloudsentinel.core.interfaces import CheckPlugin
+    from cloudsentinel.sdk import discover_entry_point_plugins
+
     python_checks: tuple[object, ...] = (
         S3PublicAccessCheck(),
         IAMConsoleUserMFACheck(),
@@ -55,7 +59,13 @@ def load_all_aws_checks(
     )
     yaml_checks = load_builtin_yaml_rules()
     custom_checks = load_yaml_rules_from_dirs(custom_rules_dirs) if custom_rules_dirs else ()
-    return (*python_checks, *yaml_checks, *custom_checks)
+    base_checks = (*python_checks, *yaml_checks, *custom_checks)
+    if not include_plugins:
+        return base_checks
+
+    reserved = frozenset(c.metadata.id for c in base_checks if isinstance(c, CheckPlugin))
+    plugin_res = discover_entry_point_plugins(reserved_ids=reserved)
+    return (*base_checks, *plugin_res.checks)
 
 
 __all__ = [
