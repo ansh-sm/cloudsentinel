@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CloudSentinel Posture Dashboard — {{ target_label }}</title>
+  <style>
+    :root { --bg:#0b1120; --card:#111827; --border:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:16px 24px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+    nav { display:flex; gap:8px; flex-wrap:wrap; }
+    .tab-btn { background:#1e293b; color:var(--text); border:1px solid #334155; padding:7px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
+    .tab-btn.active { background:#0284c7; border-color:var(--accent); font-weight:600; }
+    main { padding:20px 24px; max-width:1400px; margin:0 auto; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:20px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; }
+    .muted { color:var(--muted); font-size:13px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+    .sev-CRITICAL { background:#7f1d1d; color:#fecaca; }
+    .sev-HIGH { background:#7c2d12; color:#fed7aa; }
+    .sev-MEDIUM { background:#713f12; color:#fef08a; }
+    .sev-LOW, .sev-INFO { background:#1e3a8a; color:#bfdbfe; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+    input, select { background:#0f172a; color:var(--text); border:1px solid #334155; padding:7px 10px; border-radius:6px; font-size:13px; }
+    .filters { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+    pre { background:#020617; border:1px solid #1e293b; padding:12px; border-radius:8px; overflow:auto; font-size:12px; color:#bae6fd; white-space:pre-wrap; }
+    .hidden { display:none; }
+    .warn-banner { background:#451a03; border:1px solid #d97706; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <strong>CloudSentinel</strong>
+    <span class="muted"> | Target: <span id="hdr-target"></span> | Scan: <span id="hdr-scan"></span> | Version: {{ scanner_version }}</span>
+  </div>
+  <nav>
+    <button class="tab-btn active" onclick="showTab('overview', this)">Overview</button>
+    <button class="tab-btn" onclick="showTab('findings', this)">Findings</button>
+    <button class="tab-btn" onclick="showTab('paths', this)">Attack Paths</button>
+    <button class="tab-btn" onclick="showTab('compliance', this)">Compliance</button>
+  </nav>
+</header>
+<main>
+  <div id="eval-banner" class="warn-banner hidden"></div>
+
+  <section id="tab-overview">
+    <div class="grid">
+      <div class="card">
+        <h3>Posture Score</h3>
+        <svg id="gauge-svg" viewBox="0 0 220 130" width="220" height="130"></svg>
+        <div class="muted" id="score-sub"></div>
+      </div>
+      <div class="card">
+        <h3>Top Priority Fixes</h3>
+        <ul id="top-fixes-list" style="padding-left:18px; margin:8px 0;"></ul>
+      </div>
+      <div class="card">
+        <h3>Score Trend (History)</h3>
+        <svg id="trend-svg" viewBox="0 0 320 120" width="100%" height="120"></svg>
+        <div class="muted" id="trend-caption"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-findings" class="hidden">
+    <div class="card">
+      <div class="filters">
+        <input id="f-search" type="search" placeholder="Filter by check, resource, or ID..." oninput="renderFindings()">
+        <select id="f-sev" onchange="renderFindings()">
+          <option value="">All Severities</option>
+          <option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option>
+        </select>
+        <select id="f-svc" onchange="renderFindings()">
+          <option value="">All Services</option>
+        </select>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Check</th><th>Severity</th><th>Confidence</th><th>Resource</th><th>Action</th></tr></thead>
+        <tbody id="findings-tbody"></tbody>
+      </table>
+    </div>
+    <div id="fix-drawer" class="card hidden" style="margin-top:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 id="fix-title">Remediation Fix</h3>
+        <button class="tab-btn" onclick="copyFix()">Copy Fix Code</button>
+      </div>
+      <p class="muted" id="fix-blast"></p>
+      <p class="muted" id="fix-rollback"></p>
+      <pre id="fix-code"></pre>
+    </div>
+  </section>
+
+  <section id="tab-paths" class="hidden">
+    <div class="card">
+      <h3>Toxic Combinations &amp; IAM Privilege Escalation</h3>
+      <ul id="paths-list"></ul>
+      <svg id="path-svg" viewBox="0 0 860 260" width="100%" height="260"></svg>
+    </div>
+  </section>
+
+  <section id="tab-compliance" class="hidden">
+    <div class="card">
+      <h3>Framework Compliance Breakdown</h3>
+      <table>
+        <thead><tr><th>Framework</th><th>Pass</th><th>Fail</th><th>Not Eval</th><th>Partial Mappings</th><th>Score</th></tr></thead>
+        <tbody id="comp-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script id="cs-dashboard-data" type="application/json">{{ dashboard_json_safe | safe }}</script>
+<script>
+const DATA = JSON.parse(document.getElementById("cs-dashboard-data").textContent);
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+document.getElementById("hdr-target").textContent = DATA.target_label;
+document.getElementById("hdr-scan").textContent = DATA.scan_id;
+
+if ((DATA.evaluation_issues || []).length > 0) {
+  const b = document.getElementById("eval-banner");
+  b.classList.remove("hidden");
+  b.textContent = "Blind-spot notice: " + DATA.unevaluated_resources + " unevaluated resource(s); " + DATA.evaluation_issues.length + " evaluation issue(s) recorded.";
+}
+
+function showTab(name, btn) {
+  for (const id of ["overview", "findings", "paths", "compliance"]) {
+    document.getElementById("tab-" + id).classList.toggle("hidden", id !== name);
+  }
+  for (const el of document.querySelectorAll("header nav .tab-btn")) el.classList.remove("active");
+  if (btn) btn.classList.add("active");
+}
+
+function renderGauge() {
+  const svg = document.getElementById("gauge-svg");
+  const score = Number(DATA.score.overall || 0);
+  const bg = document.createElementNS(SVG_NS, "path");
+  bg.setAttribute("d", "M 20 110 A 90 90 0 0 1 200 110");
+  bg.setAttribute("fill", "none");
+  bg.setAttribute("stroke", "#1e293b");
+  bg.setAttribute("stroke-width", "16");
+  svg.appendChild(bg);
+
+  const frac = Math.max(0, Math.min(1, score / 100));
+  const arcLen = Math.PI * 90;
+  const fg = document.createElementNS(SVG_NS, "path");
+  fg.setAttribute("d", "M 20 110 A 90 90 0 0 1 200 110");
+  fg.setAttribute("fill", "none");
+  fg.setAttribute("stroke", score >= 80 ? "#22c55e" : score >= 60 ? "#eab308" : "#ef4444");
+  fg.setAttribute("stroke-width", "16");
+  fg.setAttribute("stroke-dasharray", String(arcLen));
+  fg.setAttribute("stroke-dashoffset", String(arcLen * (1 - frac)));
+  svg.appendChild(fg);
+
+  const txt = document.createElementNS(SVG_NS, "text");
+  txt.setAttribute("x", "110");
+  txt.setAttribute("y", "96");
+  txt.setAttribute("text-anchor", "middle");
+  txt.setAttribute("fill", "#f8fafc");
+  txt.setAttribute("font-size", "24");
+  txt.setAttribute("font-weight", "bold");
+  txt.textContent = score.toFixed(1) + " (" + DATA.score.grade + ")";
+  svg.appendChild(txt);
+
+  document.getElementById("score-sub").textContent = "Resources: " + DATA.resources_scanned + " | Findings: " + DATA.findings.length;
+}
+
+function renderTopFixes() {
+  const ul = document.getElementById("top-fixes-list");
+  for (const fx of (DATA.score.top_fixes || [])) {
+    const li = document.createElement("li");
+    li.textContent = fx.check_id + " (" + fx.resource_name + "): +" + Number(fx.expected_score_gain).toFixed(2) + " pts";
+    ul.appendChild(li);
+  }
+  if (!ul.children.length) {
+    const li = document.createElement("li");
+    li.textContent = "No prioritized fixes.";
+    ul.appendChild(li);
+  }
+}
+
+function renderTrend() {
+  const pts = DATA.history || [];
+  const svg = document.getElementById("trend-svg");
+  const cap = document.getElementById("trend-caption");
+  if (!pts.length) { cap.textContent = "Single scan snapshot."; return; }
+  const xs = pts.map((_, i) => pts.length === 1 ? 160 : 20 + (i * 280) / (pts.length - 1));
+  const ys = pts.map((p) => 100 - (Math.max(0, Math.min(100, p.overall_score)) * 0.8));
+  const poly = document.createElementNS(SVG_NS, "polyline");
+  poly.setAttribute("fill", "none");
+  poly.setAttribute("stroke", "#38bdf8");
+  poly.setAttribute("stroke-width", "3");
+  poly.setAttribute("points", xs.map((x, i) => x + "," + ys[i]).join(" "));
+  svg.appendChild(poly);
+  cap.textContent = pts.length + " recorded scan(s); latest " + Number(pts[pts.length - 1].overall_score).toFixed(1) + "/100";
+}
+
+function initServiceFilter() {
+  const sel = document.getElementById("f-svc");
+  const svcs = Array.from(new Set(DATA.findings.map((f) => f.resource.service))).sort();
+  for (const s of svcs) {
+    const opt = document.createElement("option");
+    opt.value = s; opt.textContent = s;
+    sel.appendChild(opt);
+  }
+}
+
+let activeFixCode = "";
+function openFix(findingId) {
+  const plan = DATA.remediations[findingId];
+  const drawer = document.getElementById("fix-drawer");
+  if (!plan) { drawer.classList.add("hidden"); return; }
+  drawer.classList.remove("hidden");
+  document.getElementById("fix-title").textContent = "Remediation for " + findingId + " (" + plan.check_id + ")";
+  document.getElementById("fix-blast").textContent = "Blast Radius: " + plan.blast_radius;
+  document.getElementById("fix-rollback").textContent = "Rollback Hint: " + plan.rollback_hint;
+  activeFixCode = plan.code || "";
+  document.getElementById("fix-code").textContent = activeFixCode;
+}
+
+function copyFix() {
+  if (navigator.clipboard && activeFixCode) navigator.clipboard.writeText(activeFixCode);
+}
+
+function renderFindings() {
+  const q = (document.getElementById("f-search").value || "").toLowerCase();
+  const sev = document.getElementById("f-sev").value;
+  const svc = document.getElementById("f-svc").value;
+  const tbody = document.getElementById("findings-tbody");
+  tbody.innerHTML = "";
+  for (const f of DATA.findings) {
+    if (sev && f.severity !== sev) continue;
+    if (svc && f.resource.service !== svc) continue;
+    const hay = (f.finding_id + " " + f.check_id + " " + f.resource.name + " " + f.title).toLowerCase();
+    if (q && !hay.includes(q)) continue;
+    const tr = document.createElement("tr");
+    for (const val of [f.finding_id, f.check_id]) {
+      const td = document.createElement("td"); td.textContent = val; tr.appendChild(td);
+    }
+    const tdSev = document.createElement("td");
+    const sp = document.createElement("span");
+    sp.className = "badge sev-" + f.severity;
+    sp.textContent = f.severity;
+    tdSev.appendChild(sp);
+    tr.appendChild(tdSev);
+
+    const tdConf = document.createElement("td"); tdConf.textContent = f.confidence; tr.appendChild(tdConf);
+    const tdRes = document.createElement("td"); tdRes.textContent = f.resource.name; tr.appendChild(tdRes);
+    const tdAct = document.createElement("td");
+    const btn = document.createElement("button");
+    btn.className = "tab-btn";
+    btn.textContent = DATA.remediations[f.finding_id] ? "View Fix" : "No Fix";
+    btn.onclick = () => openFix(f.finding_id);
+    tdAct.appendChild(btn);
+    tr.appendChild(tdAct);
+    tbody.appendChild(tr);
+  }
+}
+
+function renderCompliance() {
+  const tbody = document.getElementById("comp-tbody");
+  const frameworks = (DATA.compliance && DATA.compliance.frameworks) ? DATA.compliance.frameworks : [];
+  for (const fw of frameworks) {
+    const tr = document.createElement("tr");
+    const pct = fw.compliance_pct === null ? "N/A" : Number(fw.compliance_pct).toFixed(1) + "%";
+    for (const cell of [fw.framework, fw.passed_controls, fw.failed_controls, fw.not_evaluated_controls, fw.partial_mapping_count, pct]) {
+      const td = document.createElement("td"); td.textContent = String(cell); tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+}
+
+function renderAttackPaths() {
+  const ul = document.getElementById("paths-list");
+  const svg = document.getElementById("path-svg");
+  const paths = (DATA.attack_graph && DATA.attack_graph.paths) ? DATA.attack_graph.paths : [];
+  if (!paths.length) {
+    const li = document.createElement("li");
+    li.textContent = "No attack paths or privilege-escalation chains detected.";
+    ul.appendChild(li);
+    return;
+  }
+  paths.forEach((p, idx) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.className = "tab-btn";
+    btn.textContent = p.severity + " | " + p.title;
+    btn.onclick = () => drawPath(p);
+    li.appendChild(btn);
+    ul.appendChild(li);
+    if (idx === 0) drawPath(p);
+  });
+}
+
+function drawPath(p) {
+  const svg = document.getElementById("path-svg");
+  svg.innerHTML = "";
+  const nodes = p.nodes || [];
+  const step = nodes.length > 1 ? 740 / (nodes.length - 1) : 0;
+  nodes.forEach((n, i) => {
+    const cx = 60 + i * step;
+    const c = document.createElementNS(SVG_NS, "circle");
+    c.setAttribute("cx", String(cx)); c.setAttribute("cy", "120"); c.setAttribute("r", "22");
+    c.setAttribute("fill", "#1d4ed8"); c.setAttribute("stroke", "#e2e8f0");
+    svg.appendChild(c);
+    const t = document.createElementNS(SVG_NS, "text");
+    t.setAttribute("x", String(cx)); t.setAttribute("y", "162");
+    t.setAttribute("text-anchor", "middle"); t.setAttribute("fill", "#e2e8f0"); t.setAttribute("font-size", "11");
+    t.textContent = n.label;
+    svg.appendChild(t);
+  });
+}
+
+renderGauge(); renderTopFixes(); renderTrend(); initServiceFilter(); renderFindings(); renderCompliance(); renderAttackPaths();
+</script>
+</body>
+</html>

@@ -30,11 +30,14 @@ from cloudsentinel.remediation import (
     verify_findings,
 )
 from cloudsentinel.reporting import (
+    AsffReporter,
     AttackGraphReporter,
     ComplianceEvidenceReporter,
+    DashboardReporter,
     HtmlReporter,
     JsonReporter,
     MarkdownReporter,
+    OcsfReporter,
     SarifReporter,
     render_console_report,
     render_remediation_plan,
@@ -583,8 +586,8 @@ def report(
         typer.Option(
             "--format",
             help=(
-                "Output format: html, sarif, md, json, evidence-html, evidence-md, "
-                "evidence-json, attack-html, mermaid, or attack-json."
+                "Output format: html, sarif, md, json, ocsf, asff, dashboard, "
+                "evidence-html, evidence-md, evidence-json, attack-html, mermaid, or attack-json."
             ),
         ),
     ] = "html",
@@ -628,6 +631,9 @@ def report(
         "md",
         "markdown",
         "json",
+        "ocsf",
+        "asff",
+        "dashboard",
         "evidence-html",
         "evidence-md",
         "evidence-json",
@@ -638,8 +644,8 @@ def report(
     if fmt not in supported:
         typer.echo(
             f"Unsupported report format '{format_name}'. Choose from: "
-            "html, sarif, md, json, evidence-html, evidence-md, evidence-json, "
-            "attack-html, mermaid, attack-json.",
+            "html, sarif, md, json, ocsf, asff, dashboard, evidence-html, evidence-md, "
+            "evidence-json, attack-html, mermaid, attack-json.",
             err=True,
         )
         raise typer.Exit(code=2)
@@ -677,6 +683,10 @@ def report(
             rendered = graph_reporter.render_mermaid(result)
         else:
             rendered = graph_reporter.render_json(result)
+    elif fmt == "ocsf":
+        rendered = OcsfReporter().render(result)
+    elif fmt == "asff":
+        rendered = AsffReporter().render(result)
     else:
         generator = TerraformRemediationGenerator()
         remediations = {}
@@ -699,6 +709,8 @@ def report(
 
         if fmt == "html":
             rendered = HtmlReporter().render(result, remediations=remediations)
+        elif fmt == "dashboard":
+            rendered = DashboardReporter().render(result, remediations=remediations)
         elif fmt == "sarif":
             rendered = SarifReporter().render(result, remediations=remediations)
         elif fmt in {"md", "markdown"}:

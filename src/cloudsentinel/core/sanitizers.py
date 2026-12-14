@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-_ACCOUNT_ID_RE = re.compile(r"\b(\d{12})\b")
+_ACCOUNT_ID_RE = re.compile(r"(?<!\d)(\d{12})(?!\d)")
 _SECRET_KEY_RE = re.compile(r"(AKIA|ASIA)[A-Z0-9]{16}")
 _TF_IDENT_RE = re.compile(r"[^a-zA-Z0-9_-]")
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")

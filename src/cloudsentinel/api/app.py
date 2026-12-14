@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, status
+from fastapi.responses import HTMLResponse
 
 from cloudsentinel import __version__
 from cloudsentinel.api.auth import build_auth_dependency
@@ -30,6 +31,7 @@ from cloudsentinel.core.models import (
     Severity,
 )
 from cloudsentinel.remediation import TerraformRemediationGenerator
+from cloudsentinel.reporting import DashboardReporter
 from cloudsentinel.scan_runner import run_aws_scan
 from cloudsentinel.storage import SQLiteScanRepository
 
@@ -300,5 +302,36 @@ def create_app(
             nodes=summary.nodes,
             edges=summary.edges,
         )
+
+    @app.get(
+        "/",
+        response_class=HTMLResponse,
+        tags=["dashboard"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def web_dashboard() -> HTMLResponse:
+        latest = _require_latest_scan()
+        remediations = {}
+        for f in latest.findings:
+            if not generator.supports(f.check_id, RemediationFormat.TERRAFORM):
+                continue
+            res = Resource(
+                uid=f.resource.uid,
+                provider=f.resource.provider,
+                account_id=f.resource.account_id,
+                region=f.resource.region,
+                service=f.resource.service,
+                resource_type=f.resource.resource_type,
+                native_id=f.resource.native_id,
+                name=f.resource.name,
+            )
+            remediations[f.finding_id] = generator.generate(f, res)
+        history = repo.list_scans(limit=30)
+        html = DashboardReporter().render(
+            latest,
+            remediations=remediations,
+            history=history,
+        )
+        return HTMLResponse(content=html)
 
     return app
