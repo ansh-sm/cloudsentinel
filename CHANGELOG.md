@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Full v1.0 documentation suite: updated `README.md` (Mermaid architecture, feature matrix, honest Prowler/ScoutSuite/Checkov comparison), `docs/ARCHITECTURE.md`, STRIDE `docs/THREAT_MODEL.md`, auto-generated `docs/CHECKS.md` via `scripts/generate_check_catalog.py` (`make docs`), `mkdocs.yml`, and `CODE_OF_CONDUCT.md` (`#54`).
 - External CheckPlugin SDK (`src/cloudsentinel/sdk/`), `importlib.metadata.entry_points` (`cloudsentinel.checks`) loader with built-in ID collision rejection & `PluginLoadIssue` fault isolation, `examples/plugin-template/`, `docs/PLUGIN_GUIDE.md`, and `sentinel plugins --action list|scaffold` CLI (`#53`).
 
 ## [0.6.0] - 2026-12-14

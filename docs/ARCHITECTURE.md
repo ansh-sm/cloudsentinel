@@ -2,27 +2,26 @@
 
 ## Core Design Principles
 
-1. **Provider-Agnostic Core (`src/cloudsentinel/core/`)**: Zero cloud-SDK imports (`boto3` never appears inside `core/`). All providers map API responses into canonical `Resource` and `Evidence` objects.
-2. **Strictly Read-Only Scanning**: Collectors only invoke read/describe/list/get APIs (`docs/iam-policy.json`). Denied calls emit structured `EvaluationIssue` records instead of crashing scans.
-3. **Remediation-First Output**: Every check pairs with parameterized Jinja2 fix templates targeting Terraform `>= 1.5` (required for native `import {}` blocks), with mandatory `blast_radius`, `rollback_hint`, and preflight impact checks.
-4. **Untrusted Metadata Defense**: All strings originating from cloud accounts (resource names, tags, policies) pass through `core/sanitizers.py` before rendering HCL, Markdown, or HTML.
+1. **Provider-Agnostic Core (`src/cloudsentinel/core/`)**: Zero cloud-SDK imports (`boto3` never appears inside `core/`). All providers map API responses into canonical `Resource`, `Finding`, `Evidence`, and `EvaluationIssue` models (`ADR-0005`).
+2. **Strictly Read-Only Scanning (`ADR-0001`)**: Collectors invoke read-only `Get*`/`List*`/`Describe*` APIs (`docs/iam-policy.json`) plus opt-in `sts:AssumeRole` for Organizations (`ADR-0006`). Denied API calls and emulator gaps emit structured `EvaluationIssue` records instead of crashing or reporting false compliance.
+3. **Transparent Risk & Compliance Honesty (`ADR-0003`, `ADR-0007`)**: Confidence-weighted finding risk feeds bounded exponential `0–100` posture scoring and greedy top-3 marginal fix ranking; compliance ledgers surface `(partial)` mappings and penalize `NOT_EVALUATED` controls.
+4. **Graph-Backed Attack Paths (`ADR-0008`)**: Bounded NetworkX graphs (`cutoff=6`/`4`) correlate SGs, EC2 IMDSv1, IAM instance profiles, privilege-escalation combinations (`PassRole`, `AttachPolicy`, version overwrite), and sensitive S3 data.
+5. **Remediation-First With Dry-Run Safety Rails (`ADR-0004`, `ADR-0009`)**: Every check pairs with `hcl2`-validated Terraform `>= 1.5` fixes (`STANDALONE_IMPORT` or `file:line` `IAC_PATCH` diffs), GitHub/GitLab PR drafts, fail-closed `--apply` allow-lists + redacted JSONL audit logs, and targeted post-fix `sentinel verify` loops.
+6. **Untrusted Cloud Input Defense (`ADR-0010`)**: All account-derived metadata passes through `core/sanitizers.py` (account masking, ANSI stripping, HCL/HTML/JSON/Markdown/Mermaid/Prometheus escaping) before export or API/UI rendering.
 
 ## Pipeline
 
-```text
-[CloudProvider Collectors] ---> [Canonical Resource Graph / Context]
-                                        |
-                                        v
-[YAML Rules + Python CheckPlugins] ---> [Findings + EvaluationIssues]
-                                        |
-                    +-------------------+-------------------+
-                    |                                       |
-                    v                                       v
-           [RiskScorer v1]                        [RemediationEngine]
-      (0-100, Grade, Top-3 Fixes)          (Preflight + TF>=1.5 + Import + Hints)
-                    |                                       |
-                    +-------------------+-------------------+
-                                        |
-                                        v
-                            [Reporters (CLI / JSON / ...)]
+```mermaid
+flowchart LR
+    AWS["AWS / LocalStack / Multi-Account STS"] --> Collect["Read-Only Collectors + Policy Analyzer"]
+    Collect --> Eval["Built-in Python + YAML Checks + Entry-Point Plugins"]
+    Eval --> Score["Confidence Risk Engine (0-100, Top-3 Fixes)"]
+    Eval --> Comp["Compliance Engine (6 Frameworks + SHA-256 Ledger)"]
+    Eval --> Graph["NetworkX Attack-Path & IAM PrivEsc Engine"]
+    Eval --> IaC["HCL2 AST Mapper & Drift Detector"]
+    IaC --> Fix["Terraform (>=1.5) & Unified Diff Patcher (Dry-Run)"]
+    Fix --> Verify["Targeted Verification Loop + Audit JSONL"]
+    Score --> Surf["CLI / FastAPI / Dashboard / SARIF / OCSF / ASFF / Prometheus / Notifiers"]
+    Graph --> Surf
+    Comp --> Surf
 ```
