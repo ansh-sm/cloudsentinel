@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cloudsentinel-example-plugin"
+version = "0.1.0"
+description = "Template external CheckPlugin package for CloudSentinel"
+requires-python = ">=3.11"
+dependencies = [
+  "cloudsentinel>=0.6.0",
+]
+
+[project.entry-points."cloudsentinel.checks"]
+example_s3_tagging = "cloudsentinel_example_plugin:S3OwnerTagCheck"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cloudsentinel_example_plugin"]

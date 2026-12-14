@@ -52,6 +52,7 @@ from cloudsentinel.reporting import (
     render_score_panel,
 )
 from cloudsentinel.scan_runner import run_aws_scan
+from cloudsentinel.sdk import PLUGIN_ENTRYPOINT_GROUP, discover_entry_point_plugins
 from cloudsentinel.storage import SQLiteScanRepository, generate_baseline_yaml
 
 app = typer.Typer(
@@ -949,3 +950,71 @@ def serve(
         allow_insecure_no_auth=allow_no_auth,
     )
     uvicorn.run(api_app, host=host, port=port)
+
+
+@app.command()
+def plugins(
+    action: Annotated[
+        str,
+        typer.Option("--action", help="Plugin action: 'list' or 'scaffold'."),
+    ] = "list",
+    out: Annotated[
+        Path,
+        typer.Option("--out", help="Destination directory for --action scaffold."),
+    ] = Path("cloudsentinel-custom-plugin"),
+) -> None:
+    """List installed third-party CheckPlugin entry points or scaffold a plugin template."""
+    act = action.strip().lower()
+    console = Console()
+    if act == "list":
+        res = discover_entry_point_plugins()
+        table = Table(title=f"CloudSentinel External Check Plugins ({PLUGIN_ENTRYPOINT_GROUP})")
+        table.add_column("Check ID")
+        table.add_column("Service")
+        table.add_column("Severity")
+        table.add_column("Title")
+        for chk in res.checks:
+            meta = chk.metadata
+            table.add_row(meta.id, meta.service, meta.default_severity.value, meta.title)
+        console.print(table)
+        if res.issues:
+            for iss in res.issues:
+                console.print(f"[yellow]{iss.plugin_name}: {iss.error}[/yellow]")
+    elif act == "scaffold":
+        pkg_dir = out / "src" / "cloudsentinel_custom_plugin"
+        pkg_dir.mkdir(parents=True, exist_ok=True)
+        (out / "pyproject.toml").write_text(
+            '[build-system]\nrequires = ["hatchling>=1.25.0"]\n'
+            'build-backend = "hatchling.build"\n\n'
+            '[project]\nname = "cloudsentinel-custom-plugin"\nversion = "0.1.0"\n'
+            'requires-python = ">=3.11"\ndependencies = ["cloudsentinel>=0.6.0"]\n\n'
+            f'[project.entry-points."{PLUGIN_ENTRYPOINT_GROUP}"]\n'
+            'custom_check = "cloudsentinel_custom_plugin:CustomExampleCheck"\n',
+            encoding="utf-8",
+        )
+        (pkg_dir / "__init__.py").write_text(
+            '"""Custom CloudSentinel check plugin."""\n\n'
+            "from cloudsentinel.sdk import (\n"
+            "    CheckMetadata,\n    Confidence,\n    EvaluationContext,\n    Finding,\n"
+            "    FindingStatus,\n    ProviderType,\n    Resource,\n    Severity,\n)\n\n"
+            "class CustomExampleCheck:\n"
+            "    metadata = CheckMetadata(\n"
+            '        id="CUSTOM-AWS-S3-900",\n'
+            '        title="Custom check example",\n'
+            "        provider=ProviderType.AWS,\n"
+            '        service="s3",\n'
+            '        category="governance",\n'
+            "        default_severity=Severity.LOW,\n"
+            '        rationale="Replace with organizational rule rationale.",\n'
+            "    )\n\n"
+            "    def evaluate(\n"
+            "        self, resource: Resource, context: EvaluationContext\n"
+            "    ) -> Finding | None:\n"
+            "        del resource, context\n"
+            "        return None\n",
+            encoding="utf-8",
+        )
+        typer.echo(f"Scaffolded CloudSentinel plugin template at {out}")
+    else:
+        typer.echo(f"Unsupported plugins action '{action}'. Use 'list' or 'scaffold'.", err=True)
+        raise typer.Exit(code=2)
