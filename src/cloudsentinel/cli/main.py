@@ -16,6 +16,7 @@ from cloudsentinel.core.exceptions import CloudSentinelError
 from cloudsentinel.core.models import RemediationFormat, Resource, ScanResult
 from cloudsentinel.remediation import TerraformRemediationGenerator
 from cloudsentinel.reporting import (
+    AttackGraphReporter,
     ComplianceEvidenceReporter,
     HtmlReporter,
     JsonReporter,
@@ -354,7 +355,13 @@ def baseline(
 def report(
     format_name: Annotated[
         str,
-        typer.Option("--format", help="Output format: html, sarif, md, or json."),
+        typer.Option(
+            "--format",
+            help=(
+                "Output format: html, sarif, md, json, evidence-html, evidence-md, "
+                "evidence-json, attack-html, mermaid, or attack-json."
+            ),
+        ),
     ] = "html",
     from_json: Annotated[
         Path | None,
@@ -399,11 +406,15 @@ def report(
         "evidence-html",
         "evidence-md",
         "evidence-json",
+        "attack-html",
+        "mermaid",
+        "attack-json",
     }
     if fmt not in supported:
         typer.echo(
             f"Unsupported report format '{format_name}'. Choose from: "
-            "html, sarif, md, json, evidence-html, evidence-md, evidence-json.",
+            "html, sarif, md, json, evidence-html, evidence-md, evidence-json, "
+            "attack-html, mermaid, attack-json.",
             err=True,
         )
         raise typer.Exit(code=2)
@@ -433,6 +444,14 @@ def report(
             rendered = ev_reporter.render_markdown(result, framework=framework)
         else:
             rendered = ev_reporter.render_json(result, framework=framework)
+    elif fmt in {"attack-html", "mermaid", "attack-json"}:
+        graph_reporter = AttackGraphReporter()
+        if fmt == "attack-html":
+            rendered = graph_reporter.render_html(result)
+        elif fmt == "mermaid":
+            rendered = graph_reporter.render_mermaid(result)
+        else:
+            rendered = graph_reporter.render_json(result)
     else:
         generator = TerraformRemediationGenerator()
         remediations = {}
@@ -508,6 +527,57 @@ def compliance(
         db_path=db_path,
         out=out,
         framework=framework,
+    )
+
+
+@app.command(name="attack-paths")
+def attack_paths(
+    format_name: Annotated[
+        str,
+        typer.Option("--format", help="Output format: html, mermaid, or json."),
+    ] = "html",
+    from_json: Annotated[
+        Path | None,
+        typer.Option("--from-json", help="Load scan result from an existing JSON file."),
+    ] = None,
+    db_path: Annotated[
+        Path | None,
+        typer.Option("--db", help="Load latest scan from SQLite history database."),
+    ] = None,
+    aws: Annotated[
+        bool,
+        typer.Option("--aws", help="Scan live AWS credentials if running a fresh scan."),
+    ] = False,
+    endpoint_url: Annotated[
+        str,
+        typer.Option("--endpoint-url", help="Custom AWS endpoint URL (defaults to LocalStack)."),
+    ] = "http://127.0.0.1:4566",
+    region: Annotated[
+        list[str] | None,
+        typer.Option("--region", help="AWS region(s) when running a fresh scan."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Optional file path to write the attack-path report."),
+    ] = None,
+) -> None:
+    """Export an attack-path graph visualization (interactive HTML, Mermaid, or JSON)."""
+    fmt = format_name.strip().lower()
+    mapping = {"html": "attack-html", "mermaid": "mermaid", "json": "attack-json"}
+    if fmt not in mapping:
+        typer.echo(
+            f"Unsupported attack-paths format '{format_name}'. Choose from: html, mermaid, json.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    report(
+        format_name=mapping[fmt],
+        from_json=from_json,
+        db_path=db_path,
+        aws=aws,
+        endpoint_url=endpoint_url,
+        region=region,
+        out=out,
     )
 
 

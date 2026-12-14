@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Added
+- `AttackGraphReporter` (`src/cloudsentinel/reporting/attack_graph_reporter.py`) exporting `ScanResult.attack_graph` as redacted JSON, injection-safe Mermaid flowcharts, and a self-contained zero-CDN interactive SVG HTML viewer (`attack_graph.html.j2`), `GET /v1/attack-paths` endpoint (`AttackPathsResponse` with `category`/`severity`/`limit` filters), `sentinel attack-paths` & `sentinel report --format attack-html|mermaid|attack-json`, ADR-0008, and M4 red-team suite (`#37`).
 - IAM privilege-escalation analyzer (`PASSROLE_COMPUTE`, `ATTACH_POLICY_ABUSE`, `CREATE_POLICY_VERSION`, `UPDATE_ASSUME_ROLE_POLICY`, `CREDENTIAL_TAKEOVER`, `WILDCARD_IAM_ADMIN`) and dormant >90d high-privilege identity heuristics (`src/cloudsentinel/graph/privesc.py`), `CAN_PASS_ROLE` / `CAN_ASSUME_ROLE` graph edges, built-in checks `CS-AWS-IAM-006` and `CS-AWS-IAM-007` (17 built-in checks total), and Checkov-clean Terraform `>= 1.5` Permissions Boundary / quarantine templates (`#36`).
 - NetworkX attack-path graph builder and toxic-combination detector (`src/cloudsentinel/graph/builder.py`), detecting multi-hop exposure chains (`internet -> SG -> EC2 (IMDSv1) -> IAM Role -> sensitive S3 bucket`), plus IAM role/instance-profile collection and EC2 `security_group_ids` correlation (`#35`).
 
