@@ -14,8 +14,21 @@ from cloudsentinel import __version__
 from cloudsentinel.core.config import ScanScope
 from cloudsentinel.core.exceptions import CloudSentinelError
 from cloudsentinel.core.models import RemediationFormat, RemediationPlan, Resource, ScanResult
-from cloudsentinel.iac import HclResourceMapper, RepoIaCIndex, TerraformRepoParser
-from cloudsentinel.remediation import TerraformRemediationGenerator, build_remediation_pr_draft
+from cloudsentinel.iac import (
+    HclResourceMapper,
+    IaCPatchGenerator,
+    RepoIaCIndex,
+    TerraformRepoParser,
+)
+from cloudsentinel.remediation import (
+    RemediationAllowList,
+    RemediationAuditLogger,
+    SafePatchExecutor,
+    TerraformRemediationGenerator,
+    VerificationStatus,
+    build_remediation_pr_draft,
+    verify_findings,
+)
 from cloudsentinel.reporting import (
     AttackGraphReporter,
     ComplianceEvidenceReporter,
@@ -269,6 +282,27 @@ def fix(
             "--pr-preview", help="Write dry-run GitHub/GitLab PR body Markdown to a file."
         ),
     ] = None,
+    apply_local: Annotated[
+        bool,
+        typer.Option(
+            "--apply",
+            help=(
+                "Apply allow-listed patches to --iac-dir (requires --allow-check & --approved-by)."
+            ),
+        ),
+    ] = False,
+    allow_check: Annotated[
+        list[str] | None,
+        typer.Option("--allow-check", help="Explicitly allow check IDs for --apply."),
+    ] = None,
+    approved_by: Annotated[
+        str | None,
+        typer.Option("--approved-by", help="Required ticket or reviewer ref for --apply."),
+    ] = None,
+    audit_log: Annotated[
+        Path | None,
+        typer.Option("--audit-log", help="Optional JSONL path for remediation audit records."),
+    ] = None,
 ) -> None:
     """Generate dry-run Terraform (>=1.5) fixes or IaC unified diffs for detected findings."""
     if not finding_id and not all_findings:
@@ -307,6 +341,17 @@ def fix(
                 )
         iac_index = RepoIaCIndex(parsed_index)
 
+    if apply_local and iac_index is None:
+        typer.echo("--apply requires --iac-dir to specify target Terraform files.", err=True)
+        raise typer.Exit(code=2)
+
+    audit_logger = RemediationAuditLogger(log_path=audit_log)
+    executor = SafePatchExecutor(
+        allow_list=RemediationAllowList(allowed_check_ids=tuple(allow_check or ())),
+        audit_logger=audit_logger,
+    )
+    patcher = IaCPatchGenerator()
+
     generator = TerraformRemediationGenerator()
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -330,6 +375,25 @@ def fix(
         plan = generator.generate(f, resource, iac_index=iac_index)
         generated_plans.append(plan)
         render_remediation_plan(console, plan)
+        if iac_index is not None and iac_dir is not None:
+            patch_obj = patcher.patch_finding(iac_index.index, f, resource)
+            if patch_obj is not None:
+                try:
+                    applied = executor.apply_patch(
+                        iac_dir,
+                        patch_obj,
+                        f.resource.uid,
+                        apply=apply_local,
+                        approval_ref=approved_by,
+                    )
+                    if applied:
+                        console.print(
+                            f"[green]Applied allow-listed patch to "
+                            f"{patch_obj.source_location.file_path}[/green]"
+                        )
+                except CloudSentinelError as exc:
+                    typer.echo(f"Safety rail blocked --apply: {exc}", err=True)
+                    raise typer.Exit(code=2) from exc
         if out_dir is not None:
             suffix = (
                 ".patch" if plan.source_location and plan.source_location.unified_diff else ".tf"
@@ -348,6 +412,62 @@ def fix(
             pr_preview.parent.mkdir(parents=True, exist_ok=True)
             pr_preview.write_text(draft.body_markdown, encoding="utf-8")
             console.print(f"Wrote dry-run PR preview to {pr_preview}")
+
+
+@app.command()
+def verify(
+    from_json: Annotated[
+        Path,
+        typer.Option("--from-json", help="Prior ScanResult JSON containing findings to verify."),
+    ],
+    finding_id: Annotated[
+        str | None,
+        typer.Option("--finding", help="Verify closure of a single finding ID."),
+    ] = None,
+    all_findings: Annotated[
+        bool,
+        typer.Option("--all", help="Verify closure of all findings in the scan JSON."),
+    ] = False,
+    aws: Annotated[
+        bool,
+        typer.Option("--aws", help="Target real AWS instead of LocalStack."),
+    ] = False,
+    endpoint_url: Annotated[str, typer.Option("--endpoint-url")] = "http://127.0.0.1:4566",
+    region: Annotated[list[str] | None, typer.Option("--region")] = None,
+) -> None:
+    """Re-scan only affected services/regions to verify whether remediations closed findings."""
+    if not finding_id and not all_findings:
+        typer.echo("Provide either --finding <id> or --all.", err=True)
+        raise typer.Exit(code=2)
+
+    prior = ScanResult.model_validate_json(from_json.read_text(encoding="utf-8"))
+    targets = (
+        list(prior.findings)
+        if all_findings
+        else [f for f in prior.findings if f.finding_id == finding_id]
+    )
+    if not targets:
+        typer.echo(f"Finding '{finding_id}' not found in scan JSON.", err=True)
+        raise typer.Exit(code=1)
+
+    scope = _build_scope(aws=aws, endpoint_url=endpoint_url, regions=region)
+    report_obj = verify_findings(targets, scope)
+    console = Console()
+    table = Table(title="Targeted Remediation Verification")
+    table.add_column("Finding ID")
+    table.add_column("Check")
+    table.add_column("Status")
+    table.add_column("Reason")
+    for rec in report_obj.records:
+        table.add_row(rec.finding_id, rec.check_id, rec.status.value, rec.reason)
+    console.print(table)
+    console.print(
+        f"Verified {report_obj.findings_checked}: fixed={report_obj.fixed_count}, "
+        f"still_open={report_obj.still_open_count}, "
+        f"could_not_verify={report_obj.could_not_verify_count}"
+    )
+    if any(r.status != VerificationStatus.FIXED for r in report_obj.records):
+        raise typer.Exit(code=1)
 
 
 @app.command()
