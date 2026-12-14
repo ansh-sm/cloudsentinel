@@ -8,7 +8,7 @@ from rich.panel import Panel
 from rich.syntax import Syntax
 from rich.table import Table
 
-from cloudsentinel.core.models import RemediationPlan, ScanResult
+from cloudsentinel.core.models import RemediationMode, RemediationPlan, ScanResult
 from cloudsentinel.core.sanitizers import sanitize_terminal_text
 
 
@@ -100,9 +100,17 @@ def render_console_report(
 
 def render_remediation_plan(console: Console, plan: RemediationPlan) -> None:
     """Render Terraform fix code alongside preflight warnings, blast radius, and rollback."""
+    loc_line = ""
+    if plan.source_location is not None:
+        loc_line = (
+            f"\n[bold]Source Location:[/bold] {_safe(plan.source_location.file_path)}:"
+            f"{plan.source_location.start_line}-{plan.source_location.end_line} "
+            f"(mode={plan.mode.value})"
+        )
     console.print(
         Panel(
-            f"[bold]Finding:[/bold] {_safe(plan.finding_id)} ({_safe(plan.check_id)})\n"
+            f"[bold]Finding:[/bold] {_safe(plan.finding_id)} ({_safe(plan.check_id)})"
+            f"{loc_line}\n"
             f"[bold]Blast Radius:[/bold] {_safe(plan.blast_radius)}\n"
             f"[bold]Rollback Hint:[/bold] {_safe(plan.rollback_hint)}",
             title="Remediation Safety Brief",
@@ -118,4 +126,5 @@ def render_remediation_plan(console: Console, plan: RemediationPlan) -> None:
             pf_table.add_row(_safe(chk.name), chk.status.value, _safe(chk.detail))
         console.print(pf_table)
 
-    console.print(Syntax(plan.code, "hcl", theme="monokai", line_numbers=True))
+    lexer = "diff" if plan.mode == RemediationMode.IAC_PATCH else "hcl"
+    console.print(Syntax(plan.code, lexer, theme="monokai", line_numbers=True))

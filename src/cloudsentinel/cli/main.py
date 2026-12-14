@@ -13,8 +13,9 @@ from rich.table import Table
 from cloudsentinel import __version__
 from cloudsentinel.core.config import ScanScope
 from cloudsentinel.core.exceptions import CloudSentinelError
-from cloudsentinel.core.models import RemediationFormat, Resource, ScanResult
-from cloudsentinel.remediation import TerraformRemediationGenerator
+from cloudsentinel.core.models import RemediationFormat, RemediationPlan, Resource, ScanResult
+from cloudsentinel.iac import HclResourceMapper, RepoIaCIndex, TerraformRepoParser
+from cloudsentinel.remediation import TerraformRemediationGenerator, build_remediation_pr_draft
 from cloudsentinel.reporting import (
     AttackGraphReporter,
     ComplianceEvidenceReporter,
@@ -242,23 +243,49 @@ def fix(
     ] = False,
     endpoint_url: Annotated[str, typer.Option("--endpoint-url")] = "http://127.0.0.1:4566",
     region: Annotated[list[str] | None, typer.Option("--region")] = None,
+    from_json: Annotated[
+        Path | None,
+        typer.Option("--from-json", help="Load findings from an existing scan JSON file."),
+    ] = None,
+    iac_dir: Annotated[
+        Path | None,
+        typer.Option("--iac-dir", help="Terraform directory for file:line AST unified diffs."),
+    ] = None,
+    state_path: Annotated[
+        Path | None,
+        typer.Option("--state", help="Optional terraform.tfstate path for exact resource binding."),
+    ] = None,
     out_dir: Annotated[
         Path | None,
-        typer.Option("--out-dir", help="Optional directory to write generated .tf files."),
+        typer.Option("--out-dir", help="Optional directory to write generated .tf / .patch files."),
+    ] = None,
+    diff_out: Annotated[
+        Path | None,
+        typer.Option("--diff-out", help="Write combined IaC unified diff patch to a file."),
+    ] = None,
+    pr_preview: Annotated[
+        Path | None,
+        typer.Option(
+            "--pr-preview", help="Write dry-run GitHub/GitLab PR body Markdown to a file."
+        ),
     ] = None,
 ) -> None:
-    """Generate dry-run Terraform (>=1.5) remediation code for detected findings."""
+    """Generate dry-run Terraform (>=1.5) fixes or IaC unified diffs for detected findings."""
     if not finding_id and not all_findings:
         typer.echo("Provide either --finding <id> or --all.", err=True)
         raise typer.Exit(code=2)
 
-    scope = _build_scope(aws=aws, endpoint_url=endpoint_url, regions=region)
     console = Console()
-    try:
-        result, resources_by_uid = run_aws_scan(scope)
-    except CloudSentinelError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
+    resources_by_uid: dict[str, Resource] = {}
+    if from_json is not None:
+        result = ScanResult.model_validate_json(from_json.read_text(encoding="utf-8"))
+    else:
+        scope = _build_scope(aws=aws, endpoint_url=endpoint_url, regions=region)
+        try:
+            result, resources_by_uid = run_aws_scan(scope)
+        except CloudSentinelError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
 
     targets = (
         list(result.findings)
@@ -269,22 +296,100 @@ def fix(
         typer.echo(f"Finding '{finding_id}' not found in scan.", err=True)
         raise typer.Exit(code=1)
 
+    iac_index: RepoIaCIndex | None = None
+    if iac_dir is not None:
+        parsed_index = TerraformRepoParser().parse_repo(iac_dir, state_path=state_path)
+        if parsed_index.parse_issues:
+            for issue in parsed_index.parse_issues:
+                console.print(
+                    f"[yellow]IaC warning ({issue.reason}): "
+                    f"{issue.file_path}: {issue.error}[/yellow]"
+                )
+        iac_index = RepoIaCIndex(parsed_index)
+
     generator = TerraformRemediationGenerator()
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
 
+    generated_plans: list[RemediationPlan] = []
     for f in targets:
         if not generator.supports(f.check_id, RemediationFormat.TERRAFORM):
             continue
         resource: Resource | None = resources_by_uid.get(f.resource.uid)
         if resource is None:
-            continue
-        plan = generator.generate(f, resource)
+            resource = Resource(
+                uid=f.resource.uid,
+                provider=f.resource.provider,
+                account_id=f.resource.account_id,
+                region=f.resource.region,
+                service=f.resource.service,
+                resource_type=f.resource.resource_type,
+                native_id=f.resource.native_id,
+                name=f.resource.name,
+            )
+        plan = generator.generate(f, resource, iac_index=iac_index)
+        generated_plans.append(plan)
         render_remediation_plan(console, plan)
         if out_dir is not None:
-            target_file = out_dir / f"{f.finding_id}.tf"
+            suffix = (
+                ".patch" if plan.source_location and plan.source_location.unified_diff else ".tf"
+            )
+            target_file = out_dir / f"{f.finding_id}{suffix}"
             target_file.write_text(plan.code, encoding="utf-8")
             console.print(f"Wrote {target_file}")
+
+    if diff_out is not None or pr_preview is not None:
+        draft = build_remediation_pr_draft(result, generated_plans)
+        if diff_out is not None:
+            diff_out.parent.mkdir(parents=True, exist_ok=True)
+            diff_out.write_text(draft.combined_diff, encoding="utf-8")
+            console.print(f"Wrote unified diff to {diff_out}")
+        if pr_preview is not None:
+            pr_preview.parent.mkdir(parents=True, exist_ok=True)
+            pr_preview.write_text(draft.body_markdown, encoding="utf-8")
+            console.print(f"Wrote dry-run PR preview to {pr_preview}")
+
+
+@app.command()
+def drift(
+    iac_dir: Annotated[
+        Path,
+        typer.Option("--iac-dir", help="Path to Terraform repository root."),
+    ],
+    state_path: Annotated[
+        Path | None,
+        typer.Option("--state", help="Optional terraform.tfstate file path."),
+    ] = None,
+    aws: Annotated[
+        bool,
+        typer.Option("--aws", help="Target real AWS instead of LocalStack."),
+    ] = False,
+    endpoint_url: Annotated[str, typer.Option("--endpoint-url")] = "http://127.0.0.1:4566",
+    region: Annotated[list[str] | None, typer.Option("--region")] = None,
+) -> None:
+    """Compare Terraform code against live cloud reality to detect drift."""
+    console = Console()
+    index = TerraformRepoParser().parse_repo(iac_dir, state_path=state_path)
+    scope = _build_scope(aws=aws, endpoint_url=endpoint_url, regions=region)
+    try:
+        _result, resources_by_uid = run_aws_scan(scope)
+    except CloudSentinelError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    records = HclResourceMapper().detect_drift(index, resources_by_uid.values())
+    table = Table(title="IaC-vs-Cloud Drift Report")
+    table.add_column("Kind")
+    table.add_column("Address")
+    table.add_column("Location")
+    table.add_column("Summary")
+    for rec in records:
+        loc = f"{rec.file_path}:{rec.start_line}-{rec.end_line}" if rec.file_path else "-"
+        detail_suffix = f" ({'; '.join(rec.details)})" if rec.details else ""
+        table.add_row(
+            rec.drift_kind.value, rec.address or "-", loc, f"{rec.summary}{detail_suffix}"
+        )
+    console.print(table)
 
 
 @app.command()

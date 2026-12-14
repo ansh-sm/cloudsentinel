@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from cloudsentinel.core.models import Confidence, Finding, Resource
+from cloudsentinel.core.models import Confidence, Finding, Resource, SourceLocation
 from cloudsentinel.iac.models import (
     DriftKind,
     DriftRecord,
@@ -409,3 +409,35 @@ class HclResourceMapper:
                 )
 
         return records
+
+
+class RepoIaCIndex:
+    """Adapter satisfying `core.interfaces.IaCIndex` backed by `IacIndexResult`."""
+
+    def __init__(self, index: IacIndexResult) -> None:
+        self.index = index
+        self._mapper = HclResourceMapper()
+
+    def locate(self, resource: Resource) -> SourceLocation | None:
+        """Locate the source file and line span defining this resource."""
+        primary, _conf, _reason = _match_primary_block(
+            resource, self.index.blocks, self.index.state_bindings
+        )
+        if primary is None:
+            return None
+        return SourceLocation(
+            file_path=primary.file_path,
+            start_line=primary.start_line,
+            end_line=primary.end_line,
+        )
+
+    def locate_for_finding(
+        self, finding: Finding, resource: Resource
+    ) -> FindingCodeLocation | None:
+        """Locate primary or companion HCL block targeted by a specific finding."""
+        matches = self._mapper.locate_findings(self.index, (finding,), {resource.uid: resource})
+        return matches[0] if matches else None
+
+    def companions_for(self, primary: IacBlockLocation) -> list[IacBlockLocation]:
+        """Return companion Terraform blocks bound to `primary`."""
+        return _companions_for_primary(primary, self.index.blocks)
