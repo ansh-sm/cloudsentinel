@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- NetworkX attack-path graph builder and toxic-combination detector (`src/cloudsentinel/graph/builder.py`), detecting multi-hop exposure chains (`internet -> SG -> EC2 (IMDSv1) -> IAM Role -> sensitive S3 bucket`), plus IAM role/instance-profile collection and EC2 `security_group_ids` correlation (`#35`).
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

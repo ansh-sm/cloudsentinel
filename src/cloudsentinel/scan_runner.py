@@ -29,6 +29,7 @@ from cloudsentinel.core.models import (
     ScanResult,
 )
 from cloudsentinel.core.sanitizers import redact_account_id
+from cloudsentinel.graph import AttackGraphBuilder
 from cloudsentinel.providers.aws.collectors import (
     CloudTrailCollector,
     EBSCollector,
@@ -229,6 +230,12 @@ def run_aws_scan(
         resources=merged_resources,
         evaluation_issues=merged_issues,
     )
+    attack_graph_summary = AttackGraphBuilder(
+        sensitive_ports=frozenset(scope.sensitive_ports),
+    ).build(
+        resources=merged_resources,
+        findings=scored_findings,
+    )
 
     completed = datetime.now(UTC)
     result = ScanResult(
@@ -243,6 +250,7 @@ def run_aws_scan(
         findings=scored_findings,
         evaluation_issues=merged_issues,
         compliance=compliance_summary,
+        attack_graph=attack_graph_summary,
     )
     hashed = result.model_copy(update={"integrity_hash": result.compute_integrity_hash()})
     resources_by_uid = {r.uid: r for r in merged_resources}
