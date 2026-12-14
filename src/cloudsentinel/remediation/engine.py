@@ -16,8 +16,11 @@ from cloudsentinel.core.models import (
     RemediationMode,
     RemediationPlan,
     Resource,
+    SourceLocation,
 )
 from cloudsentinel.core.sanitizers import sanitize_hcl_string, sanitize_tf_identifier
+from cloudsentinel.iac.models import IacIndexResult
+from cloudsentinel.iac.patcher import IaCPatchGenerator
 from cloudsentinel.remediation.preflight import run_preflight_checks
 
 _TEMPLATE_BY_CHECK: dict[str, str] = {
@@ -83,14 +86,33 @@ class TerraformRemediationGenerator:
         fmt: RemediationFormat = RemediationFormat.TERRAFORM,
         iac_index: IaCIndex | None = None,
     ) -> RemediationPlan:
-        """Render a parameterized Terraform fix with blast-radius and rollback hints."""
-        del iac_index  # IaC AST line-patching arrives in M5
+        """Render a parameterized Terraform fix (or IaC line-level patch when indexed)."""
         if not self.supports(finding.check_id, fmt):
             raise RemediationRenderError(
                 f"No remediation template for check={finding.check_id} format={fmt.value}"
             )
 
         ctx, blast_radius, rollback_hint = self._build_context(finding, resource)
+        preflights = run_preflight_checks(finding.check_id, resource)
+
+        raw_index = getattr(iac_index, "index", None)
+        if isinstance(raw_index, IacIndexResult):
+            patch = IaCPatchGenerator().patch_finding(raw_index, finding, resource)
+            if patch is not None:
+                return RemediationPlan(
+                    finding_id=finding.finding_id,
+                    check_id=finding.check_id,
+                    format=fmt,
+                    mode=RemediationMode.IAC_PATCH,
+                    code=patch.source_location.unified_diff or patch.patched_code,
+                    import_block=None,
+                    source_location=patch.source_location,
+                    blast_radius=blast_radius,
+                    rollback_hint=rollback_hint,
+                    preflight_checks=preflights,
+                )
+
+        source_loc: SourceLocation | None = iac_index.locate(resource) if iac_index else None
         template_name = _TEMPLATE_BY_CHECK[finding.check_id]
         rendered = self._env.get_template(template_name).render(**ctx).strip() + "\n"
 
@@ -132,9 +154,10 @@ class TerraformRemediationGenerator:
             mode=RemediationMode.STANDALONE_IMPORT,
             code=rendered,
             import_block=import_block,
+            source_location=source_loc,
             blast_radius=blast_radius,
             rollback_hint=rollback_hint,
-            preflight_checks=run_preflight_checks(finding.check_id, resource),
+            preflight_checks=preflights,
         )
 
     def _build_context(
