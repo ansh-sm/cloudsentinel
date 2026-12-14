@@ -12,3 +12,4 @@ Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
 | [ADR-0006](adr/0006-multi-account-assume-role.md) | Hub-and-spoke STS AssumeRole, per-account EvaluationIssue isolation, and hashed resumable checkpoints | Accepted |
 | [ADR-0007](adr/0007-compliance-honesty-and-evidence.md) | Compliance denominator honesty (`NOT_EVALUATED` penalizes %, `NOT_APPLICABLE` excluded) and explicit `(partial)` labels | Accepted |
 | [ADR-0008](adr/0008-attack-path-graph-modeling.md) | Bounded NetworkX reachability (`cutoff=6`/`4`), Condition/LastUsed confidence scaling, and zero-CDN SVG viewer | Accepted |
+| [ADR-0009](adr/0009-iac-patching-and-verification-rails.md) | Dry-run-by-default IaC patching, fail-closed allow-list + approval audit rails, and targeted fail-loud verification | Accepted |

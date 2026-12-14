@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
 ### Added
+- Targeted post-fix cloud verification loop (`verify_findings`, `sentinel verify`), fail-closed `SafePatchExecutor` + `RemediationAllowList` + structured redacted JSONL `RemediationAuditLogger` (`sentinel fix --apply --allow-check --approved-by --audit-log`), `ADR-0009`, and M5 red-team suite (`#43`).
 - IaC-aware unified diff engine (`IaCPatchGenerator`), `TerraformRemediationGenerator.generate(..., iac_index=RepoIaCIndex)`, injection-safe GitHub/GitLab PR/MR automation (`build_remediation_pr_draft`, `GitHubPrClient`, `GitLabMrClient`), `sentinel fix --iac-dir|--diff-out|--pr-preview`, and `sentinel drift` CLI (`#42`).
 - HCL2 Terraform repository scanner, `tfstate` v3/v4 loader, `file:line` AST resource mapper (`HclResourceMapper`), and `ALIGNED`/`CODE_DRIFT`/`UNMANAGED_LIVE`/`ORPHANED_CODE` drift detector (`src/cloudsentinel/iac/`), hardened against symlink escapes, oversized files, and arbitrary fuzz inputs (`#41`).
 

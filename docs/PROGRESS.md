@@ -24,13 +24,17 @@
   - `#35`: NetworkX attack-path graph builder + multi-hop toxic combination detector + IAM role/profile collection.
   - `#36`: IAM privilege-escalation patterns (`iam:PassRole`, policy attach, version rewrite), `CAN_PASS_ROLE`/`CAN_ASSUME_ROLE` graph edges, dormant high-privilege checks (`CS-AWS-IAM-006`/`007`, 17 total), and Terraform boundary fixes.
   - `#37`: Mermaid / JSON / zero-CDN interactive HTML attack-path viewer (`AttackGraphReporter`), `GET /v1/attack-paths`, `sentinel attack-paths`, ADR-0008, M4 red-team suite, and `v0.4.0` release.
+- **M5 (`v0.5.0`) — Shipped**:
+  - `#41`: Safe HCL2 Terraform repo scanner, `.tfstate` v3/v4 bindings, `file:line` AST mapper (`HclResourceMapper`), and `ALIGNED`/`CODE_DRIFT`/`UNMANAGED_LIVE`/`ORPHANED_CODE` drift detector.
+  - `#42`: `IaCPatchGenerator` unified diffs, `TerraformRemediationGenerator` `iac_index` integration, injection-safe GitHub/GitLab PR/MR drafts, and `sentinel fix --iac-dir` / `sentinel drift`.
+  - `#43`: Targeted post-fix verification loop (`sentinel verify`), fail-closed `SafePatchExecutor` allow-list + approval JSONL audit rails, `ADR-0009`, M5 red-team suite, and `v0.5.0` release.
 
 ## In Progress
-- **M5 (`v0.5.0`) — Planning**:
-  - IaC-aware HCL AST patching (`file:line` unified diffs & drift detection), GitHub/GitLab PR generation, post-fix verification loop, and dry-run/allow-list safety rails.
+- **M6 (`v0.6.0`) — Planning**:
+  - Web dashboard, Slack/Teams/Jira/GitHub Issues alerting, ASFF/OCSF exporters, Prometheus metrics, and deployable Terraform Fargate/Lambda scanner module.
 
-## Next (M5 — `v0.5.0`)
-1. Open M5 Milestone (`v0.5.0`) issues and begin HCL IaC scanner & AST line-level diff engine.
+## Next (M6 — `v0.6.0`)
+1. Open M6 Milestone (`v0.6.0`) issues and begin ASFF/OCSF/webhook & dashboard delivery.
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

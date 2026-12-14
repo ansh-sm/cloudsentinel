@@ -35,3 +35,9 @@ This document tracks verified emulator gaps, model assumptions, and scope bounda
 - **Bounded static graph heuristics**: Attack-path enumeration bounds simple paths (`cutoff=6` for toxic exposure chains, `cutoff=4` for IAM privilege escalation) to guarantee deterministic runtime on dense IAM graphs.
 - **Policy conditions and SCPs**: Complex IAM policy `Condition` blocks (attribute tags, MFA age, session tags, AWS Organizations SCP ceilings) are treated conservatively—never marked impossible blindly—and degrade finding/path confidence to `MEDIUM` when mitigating conditions exist.
 - **No Neo4j runtime dependency**: M4 builds and renders attack graphs directly via `networkx` and self-contained SVG HTML; optional Neo4j export remains deferred.
+
+## M5 (`v0.5.0`) Notes
+
+- **Complex HCL expressions**: `TerraformRepoParser` resolves static `var.<name>` defaults and `local.<name>` literals; dynamic expressions (`for_each`, external remote state outputs, Terraform Registry module tarballs) are not evaluated and emit `MEDIUM` confidence or fall back to `STANDALONE_IMPORT`.
+- **Verification scope**: `sentinel verify` re-evaluates live cloud APIs read-only across affected services/regions to confirm closure, and marks targets `COULD_NOT_VERIFY` if `AccessDenied` or transient errors block re-evaluation.
+- **No direct AWS write automation**: CloudSentinel patches Terraform `.tf` code (under explicit allow-list + approval gates) or opens GitHub/GitLab PR drafts (`dry_run=True` default); it never executes `terraform apply` or mutates live AWS accounts directly.

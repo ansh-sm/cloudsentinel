@@ -1,4 +1,4 @@
-"""Remediation engine, preflight checks, and PR/MR automation."""
+"""Remediation engine, preflight checks, safety rails, PR automation, and verification."""
 
 from cloudsentinel.remediation.engine import TerraformRemediationGenerator
 from cloudsentinel.remediation.pr_builder import (
@@ -9,13 +9,35 @@ from cloudsentinel.remediation.pr_builder import (
     build_remediation_pr_draft,
 )
 from cloudsentinel.remediation.preflight import run_preflight_checks
+from cloudsentinel.remediation.safety import (
+    RemediationAllowList,
+    RemediationAuditEvent,
+    RemediationAuditLogger,
+    SafePatchExecutor,
+    SafetyPolicyError,
+)
+from cloudsentinel.remediation.verifier import (
+    FindingVerificationRecord,
+    VerificationReport,
+    VerificationStatus,
+    verify_findings,
+)
 
 __all__ = [
+    "FindingVerificationRecord",
     "GitHubPrClient",
     "GitLabMrClient",
     "PrCreateResult",
+    "RemediationAllowList",
+    "RemediationAuditEvent",
+    "RemediationAuditLogger",
     "RemediationPrDraft",
+    "SafePatchExecutor",
+    "SafetyPolicyError",
     "TerraformRemediationGenerator",
+    "VerificationReport",
+    "VerificationStatus",
     "build_remediation_pr_draft",
     "run_preflight_checks",
+    "verify_findings",
 ]
