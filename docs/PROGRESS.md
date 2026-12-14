@@ -23,11 +23,11 @@
 
 ## In Progress
 - **M4 (`v0.4.0`)**:
-  - `#35` (In Review): NetworkX attack-path graph builder + multi-hop toxic combination detector + IAM role/profile collection.
+  - `#35` (Done): NetworkX attack-path graph builder + multi-hop toxic combination detector + IAM role/profile collection.
+  - `#36` (In Review): IAM privilege-escalation patterns (`iam:PassRole`, policy attach, version rewrite), `CAN_PASS_ROLE`/`CAN_ASSUME_ROLE` graph edges, dormant high-privilege checks (`CS-AWS-IAM-006`/`007`), and Terraform boundary fixes.
 
 ## Next (M4 — `v0.4.0`)
-1. `#36` IAM privilege-escalation pattern analyzer (`iam:PassRole`, policy-attachment abuse) & unused permissions
-2. `#37` Mermaid / JSON / self-contained interactive HTML attack-path viewer + `GET /v1/attack-paths` + `v0.4.0` release
+1. `#37` Mermaid / JSON / self-contained interactive HTML attack-path viewer + `GET /v1/attack-paths` + `v0.4.0` release
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

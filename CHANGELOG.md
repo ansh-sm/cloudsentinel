@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- IAM privilege-escalation analyzer (`PASSROLE_COMPUTE`, `ATTACH_POLICY_ABUSE`, `CREATE_POLICY_VERSION`, `UPDATE_ASSUME_ROLE_POLICY`, `CREDENTIAL_TAKEOVER`, `WILDCARD_IAM_ADMIN`) and dormant >90d high-privilege identity heuristics (`src/cloudsentinel/graph/privesc.py`), `CAN_PASS_ROLE` / `CAN_ASSUME_ROLE` graph edges, built-in checks `CS-AWS-IAM-006` and `CS-AWS-IAM-007` (17 built-in checks total), and Checkov-clean Terraform `>= 1.5` Permissions Boundary / quarantine templates (`#36`).
 - NetworkX attack-path graph builder and toxic-combination detector (`src/cloudsentinel/graph/builder.py`), detecting multi-hop exposure chains (`internet -> SG -> EC2 (IMDSv1) -> IAM Role -> sensitive S3 bucket`), plus IAM role/instance-profile collection and EC2 `security_group_ids` correlation (`#35`).
 
 ## [0.3.0] - 2026-12-11

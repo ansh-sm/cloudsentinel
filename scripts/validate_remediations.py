@@ -9,6 +9,8 @@ from cloudsentinel.checks.aws import (
     EBSEncryptionCheck,
     IAMAccessKeyAgeCheck,
     IAMConsoleUserMFACheck,
+    IAMPrivilegeEscalationCheck,
+    IAMUnusedPrivilegeCheck,
     IAMWildcardAdminPolicyCheck,
     S3PublicAccessCheck,
     SecurityGroupOpenSensitivePortsCheck,
@@ -281,6 +283,56 @@ def main() -> int:
                     "is_multi_region_trail": False,
                     "log_file_validation_enabled": False,
                     "status_evaluated": True,
+                },
+            ),
+        ),
+        (
+            IAMPrivilegeEscalationCheck(),
+            _res(
+                "iam",
+                "aws_iam_user",
+                "demo-privesc-user",
+                {
+                    "user_name": "demo-privesc-user",
+                    "attached_policies": [
+                        {
+                            "policy_name": "passrole-ec2",
+                            "document": {
+                                "Version": "2012-10-17",
+                                "Statement": [
+                                    {
+                                        "Effect": "Allow",
+                                        "Action": ["iam:PassRole", "ec2:RunInstances"],
+                                        "Resource": "*",
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                },
+            ),
+        ),
+        (
+            IAMUnusedPrivilegeCheck(),
+            _res(
+                "iam",
+                "aws_iam_role",
+                "demo-dormant-role",
+                {
+                    "role_name": "demo-dormant-role",
+                    "create_date": "2020-01-01T00:00:00+00:00",
+                    "role_last_used_date": None,
+                    "inline_policies": [
+                        {
+                            "policy_name": "old-s3-admin",
+                            "document": {
+                                "Version": "2012-10-17",
+                                "Statement": [
+                                    {"Effect": "Allow", "Action": "s3:*", "Resource": "*"}
+                                ],
+                            },
+                        }
+                    ],
                 },
             ),
         ),

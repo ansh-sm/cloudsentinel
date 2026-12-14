@@ -39,6 +39,7 @@ class IAMCollector:
             "iam:ListMFADevices",
             "iam:ListUserTags",
             "iam:ListAccessKeys",
+            "iam:GetAccessKeyLastUsed",
             "iam:ListUserPolicies",
             "iam:GetUserPolicy",
             "iam:ListAttachedUserPolicies",
@@ -136,6 +137,11 @@ class IAMCollector:
                         "has_console_access": has_console,
                         "mfa_devices": mfa_devices,
                         "mfa_enabled": mfa_enabled,
+                        "create_date": (
+                            user["CreateDate"].isoformat()
+                            if isinstance(user.get("CreateDate"), datetime)
+                            else None
+                        ),
                         "password_last_used": (
                             user["PasswordLastUsed"].isoformat()
                             if user.get("PasswordLastUsed")
@@ -320,12 +326,16 @@ class IAMCollector:
                     dt = created if created.tzinfo else created.replace(tzinfo=UTC)
                     age_days = max(0, int((now - dt).total_seconds() // 86400))
                     created_iso = dt.isoformat()
+                last_used_iso = (
+                    self._get_key_last_used(iam, kid, uid, scope, issues) if kid else None
+                )
                 parsed.append(
                     {
                         "access_key_id_masked": masked,
                         "status": str(key_meta.get("Status", "")),
                         "create_date": created_iso,
                         "age_days": age_days,
+                        "last_used_date": last_used_iso,
                     }
                 )
             return parsed, True
@@ -344,6 +354,33 @@ class IAMCollector:
                 )
             )
             return [], False
+
+    def _get_key_last_used(
+        self, iam: Any, key_id: str, uid: str, scope: ScanScope, issues: list[EvaluationIssue]
+    ) -> str | None:
+        try:
+            resp = self._sm.call(iam.get_access_key_last_used, AccessKeyId=key_id)
+            ak_lu = resp.get("AccessKeyLastUsed", {}) if isinstance(resp, dict) else {}
+            last_used = ak_lu.get("LastUsedDate") if isinstance(ak_lu, dict) else None
+            if isinstance(last_used, datetime):
+                dt = last_used if last_used.tzinfo else last_used.replace(tzinfo=UTC)
+                return dt.isoformat()
+            return None
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code", ""))
+            if code in {"NoSuchEntity", "NoSuchEntityException"}:
+                return None
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.iam",
+                    resource_uid=uid,
+                    reason=reason,
+                    message=f"iam:GetAccessKeyLastUsed({key_id[-4:]}): {msg}",
+                    raw_error_code=code,
+                )
+            )
+            return None
 
     def _list_inline_user_policies(
         self, iam: Any, username: str, uid: str, scope: ScanScope, issues: list[EvaluationIssue]
@@ -696,6 +733,13 @@ class IAMCollector:
                 doc_cache=doc_cache,
             )
             inline = self._list_inline_role_policies(iam, role_name, uid, scope, issues)
+            role_created = role.get("CreateDate")
+            role_last_used_obj = role.get("RoleLastUsed") or {}
+            role_last_used = (
+                role_last_used_obj.get("LastUsedDate")
+                if isinstance(role_last_used_obj, dict)
+                else None
+            )
             out.append(
                 Resource(
                     uid=uid,
@@ -710,6 +754,14 @@ class IAMCollector:
                         "role_name": role_name,
                         "arn": role_arn,
                         "path": role_path,
+                        "create_date": (
+                            role_created.isoformat() if isinstance(role_created, datetime) else None
+                        ),
+                        "role_last_used_date": (
+                            role_last_used.isoformat()
+                            if isinstance(role_last_used, datetime)
+                            else None
+                        ),
                         "assume_role_policy_document": trust_doc,
                         "attached_policies": attached,
                         "inline_policies": inline,
