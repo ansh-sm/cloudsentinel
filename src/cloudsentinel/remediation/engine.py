@@ -30,6 +30,8 @@ _TEMPLATE_BY_CHECK: dict[str, str] = {
     "CS-AWS-IAM-003": "iam_root_access_keys.tf.j2",
     "CS-AWS-IAM-004": "iam_access_key_age.tf.j2",
     "CS-AWS-IAM-005": "iam_wildcard_admin.tf.j2",
+    "CS-AWS-IAM-006": "iam_privesc_boundary.tf.j2",
+    "CS-AWS-IAM-007": "iam_unused_privilege.tf.j2",
     "CS-AWS-EC2-001": "ec2_sg_open_ports.tf.j2",
     "CS-AWS-EC2-002": "ec2_imdsv1_enabled.tf.j2",
     "CS-AWS-EC2-003": "ec2_vpc_flow_logs.tf.j2",
@@ -387,6 +389,46 @@ class TerraformRemediationGenerator:
                 (
                     f"Run `aws cloudtrail stop-logging --name CloudSentinelOrgTrail-{tf_label}` "
                     "or destroy the Terraform stack to revert."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-IAM-006":
+            id_name = str(
+                attrs.get("role_name")
+                or attrs.get("user_name")
+                or resource.name
+                or resource.native_id
+            )
+            return (
+                {**common, "identity_name": id_name},
+                (
+                    f"Deploying CloudSentinelPrivescBoundary-{tf_label} creates an explicit Deny "
+                    f"Permissions Boundary without interrupting '{id_name}' until you attach it as "
+                    "a PermissionsBoundary on the IAM user/role."
+                ),
+                (
+                    "Detach the PermissionsBoundary from the IAM user/role or destroy "
+                    f"aws_iam_policy.{tf_label}_privesc_boundary."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-IAM-007":
+            id_name = str(
+                attrs.get("role_name")
+                or attrs.get("user_name")
+                or resource.name
+                or resource.native_id
+            )
+            return (
+                {**common, "identity_name": id_name},
+                (
+                    f"Creating quarantine policy CloudSentinelDormantGuardrail-{tf_label} is "
+                    f"non-destructive until attached to '{id_name}'; verify break-glass/DR "
+                    "runbooks before disabling dormant credentials."
+                ),
+                (
+                    "Detach the quarantine guardrail policy or re-enable access keys if emergency "
+                    "standby access is required."
                 ),
             )
 

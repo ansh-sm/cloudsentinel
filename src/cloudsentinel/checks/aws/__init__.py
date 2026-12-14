@@ -14,6 +14,8 @@ from cloudsentinel.checks.aws.iam_access_key_age import (
     DEFAULT_MAX_KEY_AGE_DAYS,
     IAMAccessKeyAgeCheck,
 )
+from cloudsentinel.checks.aws.iam_privesc import IAMPrivilegeEscalationCheck
+from cloudsentinel.checks.aws.iam_unused_privilege import IAMUnusedPrivilegeCheck
 from cloudsentinel.checks.aws.iam_user_mfa import IAMConsoleUserMFACheck
 from cloudsentinel.checks.aws.iam_wildcard_admin import IAMWildcardAdminPolicyCheck
 from cloudsentinel.checks.aws.s3_public_access import S3PublicAccessCheck
@@ -29,6 +31,8 @@ CORE_AWS_CHECKS = (
 EXPANDED_PYTHON_AWS_CHECKS = (
     IAMAccessKeyAgeCheck(),
     IAMWildcardAdminPolicyCheck(),
+    IAMPrivilegeEscalationCheck(),
+    IAMUnusedPrivilegeCheck(),
 )
 
 
@@ -46,6 +50,8 @@ def load_all_aws_checks(
         EBSEncryptionCheck(),
         IAMAccessKeyAgeCheck(max_age_days=max_key_age_days),
         IAMWildcardAdminPolicyCheck(),
+        IAMPrivilegeEscalationCheck(),
+        IAMUnusedPrivilegeCheck(),
     )
     yaml_checks = load_builtin_yaml_rules()
     custom_checks = load_yaml_rules_from_dirs(custom_rules_dirs) if custom_rules_dirs else ()
@@ -60,6 +66,8 @@ __all__ = [
     "EBSEncryptionCheck",
     "IAMAccessKeyAgeCheck",
     "IAMConsoleUserMFACheck",
+    "IAMPrivilegeEscalationCheck",
+    "IAMUnusedPrivilegeCheck",
     "IAMWildcardAdminPolicyCheck",
     "S3PublicAccessCheck",
     "SecurityGroupOpenSensitivePortsCheck",

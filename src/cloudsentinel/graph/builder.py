@@ -23,8 +23,17 @@ from cloudsentinel.core.models import (
     Severity,
 )
 from cloudsentinel.core.sanitizers import redact_sensitive_text
+from cloudsentinel.graph.privesc import (
+    _action_matches,
+    _collect_effective_allows,
+    analyze_identity_privesc,
+    extract_identity_policy_docs,
+    role_matches_resource_patterns,
+    role_trust_allows_account,
+)
 
 _INTERNET_NODE_ID = "internet"
+_ADMIN_SINK_NODE_ID = "iam_admin_privilege"
 
 
 def _as_list(val: Any) -> list[Any]:
@@ -156,6 +165,7 @@ class AttackGraphBuilder:
         instances: list[Resource] = []
         roles_by_profile_arn: dict[str, list[Resource]] = {}
         roles: list[Resource] = []
+        users: list[Resource] = []
         buckets: list[Resource] = []
 
         for r in resources:
@@ -207,6 +217,7 @@ class AttackGraphBuilder:
                 for prof_arn in _as_list(r.attributes.get("instance_profile_arns")):
                     roles_by_profile_arn.setdefault(str(prof_arn), []).append(r)
             elif r.resource_type == "aws_iam_user":
+                users.append(r)
                 _add_node(
                     AttackNode(
                         node_id=redacted_uid,
@@ -339,6 +350,68 @@ class AttackGraphBuilder:
                         )
                     )
 
+        # 3b. IAM privilege-escalation edges (PassRole, AssumeRole, Policy/Trust abuse)
+        privesc_hits: list[tuple[str, Resource, list[Any]]] = []
+        for identity in (*users, *roles):
+            id_uid = redact_sensitive_text(identity.uid)
+            vectors = list(analyze_identity_privesc(identity))
+            if vectors:
+                if _ADMIN_SINK_NODE_ID not in node_map:
+                    _add_node(
+                        AttackNode(
+                            node_id=_ADMIN_SINK_NODE_ID,
+                            node_type="iam_admin",
+                            label="AWS Account Administrative Control",
+                            severity=Severity.CRITICAL,
+                        )
+                    )
+                vec_names = ", ".join(v.vector_id for v in vectors)
+                _add_edge(
+                    AttackEdge(
+                        source_id=id_uid,
+                        target_id=_ADMIN_SINK_NODE_ID,
+                        relation="PRIVESC_ESCALATION",
+                        evidence=f"Escalation vector(s): {vec_names}",
+                    )
+                )
+                privesc_hits.append((id_uid, identity, vectors))
+                for vec in vectors:
+                    if vec.vector_id == "PASSROLE_COMPUTE":
+                        for target_role in roles:
+                            if target_role.uid == identity.uid:
+                                continue
+                            if role_matches_resource_patterns(target_role, vec.target_resources):
+                                _add_edge(
+                                    AttackEdge(
+                                        source_id=id_uid,
+                                        target_id=redact_sensitive_text(target_role.uid),
+                                        relation="CAN_PASS_ROLE",
+                                        evidence=(
+                                            "iam:PassRole + compute launch permits role assumption"
+                                        ),
+                                    )
+                                )
+
+            allows = _collect_effective_allows(extract_identity_policy_docs(identity))
+            sts_ok, sts_res, _ = _action_matches(allows, "sts:assumerole")
+            if sts_ok:
+                for target_role in roles:
+                    if target_role.uid == identity.uid:
+                        continue
+                    if role_trust_allows_account(
+                        target_role, identity.account_id
+                    ) and role_matches_resource_patterns(target_role, sts_res):
+                        _add_edge(
+                            AttackEdge(
+                                source_id=id_uid,
+                                target_id=redact_sensitive_text(target_role.uid),
+                                relation="CAN_ASSUME_ROLE",
+                                evidence=(
+                                    "Identity allows sts:AssumeRole matching role trust policy"
+                                ),
+                            )
+                        )
+
         # 4. Extract toxic combination paths starting from internet
         edge_lookup = {(e.source_id, e.target_id): e for e in edges_list}
         detected_paths: list[AttackPath] = []
@@ -454,6 +527,90 @@ class AttackGraphBuilder:
                             ),
                         )
                     )
+
+        # 5. Extract IAM privilege-escalation paths (direct + multi-hop role assumption/PassRole)
+        for id_uid, _identity, vectors in privesc_hits:
+            if _ADMIN_SINK_NODE_ID in g and nx.has_path(g, id_uid, _ADMIN_SINK_NODE_ID):
+                top_v = max(
+                    vectors,
+                    key=lambda v: {
+                        "CRITICAL": 4,
+                        "HIGH": 3,
+                        "MEDIUM": 2,
+                        "LOW": 1,
+                        "INFO": 0,
+                    }[v.severity.value],
+                )
+                for raw_path in nx.all_simple_paths(
+                    g, source=id_uid, target=_ADMIN_SINK_NODE_ID, cutoff=4
+                ):
+                    path_nodes = tuple(node_map[nid] for nid in raw_path)
+                    path_edges = tuple(
+                        edge_lookup[(raw_path[i], raw_path[i + 1])]
+                        for i in range(len(raw_path) - 1)
+                    )
+                    pid = _compute_path_id("iam_privesc", raw_path)
+                    if pid not in seen_ids:
+                        seen_ids.add(pid)
+                        sev = top_v.severity
+                        score = 92.0 if sev == Severity.CRITICAL else 82.0
+                        if top_v.confidence == Confidence.MEDIUM:
+                            score -= 10.0
+                        detected_paths.append(
+                            AttackPath(
+                                path_id=pid,
+                                category="iam_privesc",
+                                title=f"IAM PrivEsc: {path_nodes[0].label} -> {top_v.vector_id}",
+                                severity=sev,
+                                confidence=top_v.confidence,
+                                risk_score=score,
+                                nodes=path_nodes,
+                                edges=path_edges,
+                                mitre_attack=top_v.mitre_attack,
+                                remediation_priority=(
+                                    "Attach an IAM Permissions Boundary and remove "
+                                    f"{', '.join(top_v.matched_actions)} from "
+                                    f"{path_nodes[0].label}."
+                                ),
+                            )
+                        )
+
+            for bucket in buckets:
+                b_uid = redact_sensitive_text(bucket.uid)
+                if b_uid in g and nx.has_path(g, id_uid, b_uid):
+                    for raw_path in nx.all_simple_paths(g, source=id_uid, target=b_uid, cutoff=4):
+                        path_edges = tuple(
+                            edge_lookup[(raw_path[i], raw_path[i + 1])]
+                            for i in range(len(raw_path) - 1)
+                        )
+                        if not any(
+                            e.relation in {"CAN_PASS_ROLE", "CAN_ASSUME_ROLE"} for e in path_edges
+                        ):
+                            continue
+                        path_nodes = tuple(node_map[nid] for nid in raw_path)
+                        pid = _compute_path_id("iam_privesc", raw_path)
+                        if pid not in seen_ids:
+                            seen_ids.add(pid)
+                            detected_paths.append(
+                                AttackPath(
+                                    path_id=pid,
+                                    category="iam_privesc",
+                                    title=(
+                                        f"IAM Lateral PrivEsc: {path_nodes[0].label} "
+                                        f"-> {path_nodes[-2].label} -> {path_nodes[-1].label}"
+                                    ),
+                                    severity=Severity.HIGH,
+                                    confidence=Confidence.HIGH,
+                                    risk_score=84.0,
+                                    nodes=path_nodes,
+                                    edges=path_edges,
+                                    mitre_attack=("T1078.004", "T1530"),
+                                    remediation_priority=(
+                                        f"Restrict iam:PassRole/sts:AssumeRole target ARNs on "
+                                        f"{path_nodes[0].label}."
+                                    ),
+                                )
+                            )
 
         detected_paths.sort(key=lambda p: (-p.risk_score, p.path_id))
         return AttackGraphSummary(

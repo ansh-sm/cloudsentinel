@@ -23,6 +23,7 @@
         "iam:ListMFADevices",
         "iam:ListUserTags",
         "iam:ListAccessKeys",
+        "iam:GetAccessKeyLastUsed",
         "iam:ListUserPolicies",
         "iam:GetUserPolicy",
         "iam:ListAttachedUserPolicies",
