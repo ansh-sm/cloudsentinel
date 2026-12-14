@@ -1,0 +1,470 @@
+"""NetworkX attack-path graph builder and toxic combination detector."""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import Any
+
+import networkx as nx
+
+from cloudsentinel.checks.aws.ec2_sg_open_ports import DEFAULT_SENSITIVE_PORTS
+from cloudsentinel.core.models import (
+    AttackEdge,
+    AttackGraphSummary,
+    AttackNode,
+    AttackPath,
+    Confidence,
+    Finding,
+    FindingStatus,
+    Resource,
+    SensitivityLevel,
+    Severity,
+)
+from cloudsentinel.core.sanitizers import redact_sensitive_text
+
+_INTERNET_NODE_ID = "internet"
+
+
+def _as_list(val: Any) -> list[Any]:
+    if isinstance(val, list):
+        return val
+    if val is None:
+        return []
+    return [val]
+
+
+def _extract_policy_docs(resource: Resource) -> list[dict[str, Any]]:
+    docs: list[dict[str, Any]] = []
+    for item in _as_list(resource.attributes.get("attached_policies")):
+        if isinstance(item, dict) and isinstance(item.get("document"), dict):
+            docs.append(item["document"])
+    for item in _as_list(resource.attributes.get("inline_policies")):
+        if isinstance(item, dict) and isinstance(item.get("document"), dict):
+            docs.append(item["document"])
+    return docs
+
+
+def _policy_grants_s3_access(docs: Sequence[dict[str, Any]], bucket_name: str) -> str | None:
+    """Return granted S3 privilege description if docs allow access to bucket_name."""
+    bucket_arn = f"arn:aws:s3:::{bucket_name}"
+    for doc in docs:
+        stmts = _as_list(doc.get("Statement"))
+        for stmt in stmts:
+            if not isinstance(stmt, dict) or str(stmt.get("Effect", "")).strip() != "Allow":
+                continue
+            actions = [str(a).lower() for a in _as_list(stmt.get("Action"))]
+            resources = [str(r) for r in _as_list(stmt.get("Resource"))]
+            s3_broad = any(a in {"*", "*:*", "s3:*"} for a in actions)
+            s3_data = any(
+                a.startswith("s3:get") or a.startswith("s3:put") or a.startswith("s3:list")
+                for a in actions
+            )
+            if not (s3_broad or s3_data):
+                continue
+            for res in resources:
+                if (
+                    res == "*"
+                    or res == "arn:aws:s3:::*"
+                    or res == bucket_arn
+                    or res.startswith(f"{bucket_arn}/")
+                ):
+                    return "full s3:* / admin wildcard" if s3_broad else "s3 object data access"
+    return None
+
+
+def _sg_open_sensitive_ports(
+    sg: Resource, sensitive_ports: frozenset[int] = DEFAULT_SENSITIVE_PORTS
+) -> list[int]:
+    matched: set[int] = set()
+    for perm in _as_list(sg.attributes.get("ip_permissions")):
+        if not isinstance(perm, dict):
+            continue
+        proto = str(perm.get("IpProtocol", ""))
+        cidrs = [
+            str(r.get("CidrIp", "")) for r in _as_list(perm.get("IpRanges")) if isinstance(r, dict)
+        ] + [
+            str(r.get("CidrIpv6", ""))
+            for r in _as_list(perm.get("Ipv6Ranges"))
+            if isinstance(r, dict)
+        ]
+        if not any(c.strip() in {"0.0.0.0/0", "::/0"} for c in cidrs):
+            continue
+        if proto == "-1":
+            matched.add(-1)
+            continue
+        from_p = perm.get("FromPort")
+        to_p = perm.get("ToPort")
+        if isinstance(from_p, int) and isinstance(to_p, int):
+            for sp in sensitive_ports:
+                if from_p <= sp <= to_p:
+                    matched.add(sp)
+    return sorted(matched)
+
+
+def _compute_path_id(category: str, node_ids: Sequence[str]) -> str:
+    raw = f"{category}::{'->'.join(node_ids)}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return f"csap-{digest[:12]}"
+
+
+class AttackGraphBuilder:
+    """Builds a NetworkX directed attack graph and detects toxic combinations."""
+
+    def __init__(
+        self,
+        *,
+        sensitive_ports: frozenset[int] = DEFAULT_SENSITIVE_PORTS,
+    ) -> None:
+        self._sensitive_ports = sensitive_ports
+
+    def build(
+        self,
+        *,
+        resources: Sequence[Resource],
+        findings: Sequence[Finding] = (),
+    ) -> AttackGraphSummary:
+        """Build graph vertices/edges from scan resources and extract multi-hop toxic paths."""
+        g: nx.DiGraph[str] = nx.DiGraph()
+        node_map: dict[str, AttackNode] = {}
+        edges_list: list[AttackEdge] = []
+
+        def _add_node(node: AttackNode) -> None:
+            node_map[node.node_id] = node
+            g.add_node(node.node_id, node_type=node.node_type, label=node.label)
+
+        def _add_edge(edge: AttackEdge) -> None:
+            edges_list.append(edge)
+            g.add_edge(edge.source_id, edge.target_id, relation=edge.relation)
+
+        _add_node(
+            AttackNode(
+                node_id=_INTERNET_NODE_ID,
+                node_type="internet",
+                label="Public Internet (0.0.0.0/0)",
+                severity=Severity.HIGH,
+            )
+        )
+
+        active_findings_by_uid: dict[str, list[Finding]] = {}
+        for f in findings:
+            if f.status in {FindingStatus.OPEN, FindingStatus.REGRESSED}:
+                active_findings_by_uid.setdefault(f.resource.uid, []).append(f)
+
+        sgs_by_id: dict[str, Resource] = {}
+        instances: list[Resource] = []
+        roles_by_profile_arn: dict[str, list[Resource]] = {}
+        roles: list[Resource] = []
+        buckets: list[Resource] = []
+
+        for r in resources:
+            redacted_uid = redact_sensitive_text(r.uid)
+            redacted_name = redact_sensitive_text(r.name)
+            top_sev = max(
+                (f.severity for f in active_findings_by_uid.get(r.uid, ())),
+                key=lambda s: {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1, "INFO": 0}[s.value],
+                default=Severity.INFO,
+            )
+            if r.resource_type == "aws_security_group":
+                gid = str(r.attributes.get("group_id") or r.native_id)
+                sgs_by_id[gid] = r
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="security_group",
+                        label=f"SG:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                    )
+                )
+            elif r.resource_type == "aws_ec2_instance":
+                instances.append(r)
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="compute",
+                        label=f"EC2:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                        metadata={
+                            "state": str(r.attributes.get("state", "")),
+                            "http_tokens": str(r.attributes.get("http_tokens", "")),
+                        },
+                    )
+                )
+            elif r.resource_type == "aws_iam_role":
+                roles.append(r)
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="iam_role",
+                        label=f"Role:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                    )
+                )
+                for prof_arn in _as_list(r.attributes.get("instance_profile_arns")):
+                    roles_by_profile_arn.setdefault(str(prof_arn), []).append(r)
+            elif r.resource_type == "aws_iam_user":
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="iam_user",
+                        label=f"User:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                    )
+                )
+            elif r.resource_type == "aws_s3_bucket":
+                buckets.append(r)
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="storage",
+                        label=f"S3:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                        metadata={"sensitivity": r.context.data_sensitivity.value},
+                    )
+                )
+
+        # 1. Internet -> Security Group (sensitive ports open)
+        exposed_sgs: set[str] = set()
+        for gid, sg in sgs_by_id.items():
+            ports = _sg_open_sensitive_ports(sg, self._sensitive_ports)
+            if ports:
+                sg_uid = redact_sensitive_text(sg.uid)
+                exposed_sgs.add(gid)
+                port_str = "all-ports" if -1 in ports else ",".join(str(p) for p in ports)
+                _add_edge(
+                    AttackEdge(
+                        source_id=_INTERNET_NODE_ID,
+                        target_id=sg_uid,
+                        relation="EXPOSES_PORT",
+                        evidence=f"0.0.0.0/0 or ::/0 allowed on port(s) {port_str}",
+                    )
+                )
+
+        # 2. SG -> EC2 Instance & Internet -> Public EC2, plus EC2 -> IAM Role via IMDS
+        for inst in instances:
+            if str(inst.attributes.get("state", "running")).lower() == "terminated":
+                continue
+            inst_uid = redact_sensitive_text(inst.uid)
+            pub_ip = inst.attributes.get("public_ip")
+            for gid in _as_list(inst.attributes.get("security_group_ids")):
+                sg_res = sgs_by_id.get(str(gid))
+                if sg_res is not None:
+                    sg_uid = redact_sensitive_text(sg_res.uid)
+                    _add_edge(
+                        AttackEdge(
+                            source_id=sg_uid,
+                            target_id=inst_uid,
+                            relation="ATTACHED_TO",
+                            evidence=(
+                                "Instance has public IP exposure"
+                                if pub_ip
+                                else "Security group attached to VPC instance"
+                            ),
+                        )
+                    )
+            if pub_ip and not any(
+                str(gid) in exposed_sgs
+                for gid in _as_list(inst.attributes.get("security_group_ids"))
+            ):
+                _add_edge(
+                    AttackEdge(
+                        source_id=_INTERNET_NODE_ID,
+                        target_id=inst_uid,
+                        relation="PUBLIC_IP_REACHABLE",
+                        evidence="Instance holds public IPv4 address",
+                    )
+                )
+
+            profile_arn = inst.attributes.get("iam_instance_profile_arn")
+            if profile_arn:
+                matched_roles = roles_by_profile_arn.get(str(profile_arn), [])
+                if not matched_roles:
+                    prof_name = str(profile_arn).split("/")[-1]
+                    matched_roles = [r for r in roles if r.name == prof_name]
+                imdsv1 = (
+                    str(inst.attributes.get("http_tokens", "optional")).lower() != "required"
+                    and str(inst.attributes.get("http_endpoint", "enabled")).lower() != "disabled"
+                )
+                for role in matched_roles:
+                    role_uid = redact_sensitive_text(role.uid)
+                    _add_edge(
+                        AttackEdge(
+                            source_id=inst_uid,
+                            target_id=role_uid,
+                            relation="IMDSV1_CREDENTIAL_THEFT"
+                            if imdsv1
+                            else "ASSUMES_INSTANCE_ROLE",
+                            evidence=(
+                                "IMDSv1 enabled (HttpTokens != required) allows SSRF token theft"
+                                if imdsv1
+                                else "Instance can assume attached IAM role via IMDSv2"
+                            ),
+                        )
+                    )
+
+        # 3. IAM Role -> S3 Bucket data reachability & Internet -> Public S3
+        for bucket in buckets:
+            b_uid = redact_sensitive_text(bucket.uid)
+            b_name = str(bucket.attributes.get("bucket_name") or bucket.native_id)
+            if any(
+                f.check_id == "CS-AWS-S3-001" for f in active_findings_by_uid.get(bucket.uid, ())
+            ):
+                _add_edge(
+                    AttackEdge(
+                        source_id=_INTERNET_NODE_ID,
+                        target_id=b_uid,
+                        relation="PUBLIC_S3_ACCESS",
+                        evidence=(
+                            "Public bucket ACL, wildcard policy, or missing Public Access Block"
+                        ),
+                    )
+                )
+
+            for role in roles:
+                grant_desc = _policy_grants_s3_access(_extract_policy_docs(role), b_name)
+                if grant_desc:
+                    role_uid = redact_sensitive_text(role.uid)
+                    _add_edge(
+                        AttackEdge(
+                            source_id=role_uid,
+                            target_id=b_uid,
+                            relation="ACCESSES_DATA",
+                            evidence=f"IAM role grants {grant_desc} on bucket",
+                        )
+                    )
+
+        # 4. Extract toxic combination paths starting from internet
+        edge_lookup = {(e.source_id, e.target_id): e for e in edges_list}
+        detected_paths: list[AttackPath] = []
+        seen_ids: set[str] = set()
+
+        for bucket in buckets:
+            target_uid = redact_sensitive_text(bucket.uid)
+            if target_uid not in g or not nx.has_path(g, _INTERNET_NODE_ID, target_uid):
+                continue
+            sensitive = bucket.context.data_sensitivity in {
+                SensitivityLevel.CONFIDENTIAL,
+                SensitivityLevel.RESTRICTED,
+            }
+            for raw_path in nx.all_simple_paths(
+                g, source=_INTERNET_NODE_ID, target=target_uid, cutoff=6
+            ):
+                path_nodes = tuple(node_map[nid] for nid in raw_path)
+                path_edges = tuple(
+                    edge_lookup[(raw_path[i], raw_path[i + 1])] for i in range(len(raw_path) - 1)
+                )
+                has_imdsv1 = any(e.relation == "IMDSV1_CREDENTIAL_THEFT" for e in path_edges)
+                has_open_sg = any(e.relation == "EXPOSES_PORT" for e in path_edges)
+
+                if len(raw_path) >= 4:
+                    # Multi-hop toxic combination (Internet -> SG/EC2 -> Role -> S3)
+                    sev = (
+                        Severity.CRITICAL
+                        if (has_imdsv1 or has_open_sg or sensitive)
+                        else Severity.HIGH
+                    )
+                    conf = Confidence.HIGH if (has_open_sg and has_imdsv1) else Confidence.MEDIUM
+                    score = min(
+                        100.0,
+                        70.0
+                        + (15.0 if has_imdsv1 else 0.0)
+                        + (10.0 if has_open_sg else 0.0)
+                        + (5.0 if sensitive else 0.0),
+                    )
+                    title = (
+                        f"Toxic chain: Internet -> {path_nodes[-2].label} -> {path_nodes[-1].label}"
+                    )
+                    priority = (
+                        "Enforce IMDSv2 (HttpTokens=required), close open SG ingress, and scope "
+                        f"down {path_nodes[-2].label} S3 permissions."
+                    )
+                    mitre: tuple[str, ...] = ("T1190", "T1552.005", "T1530")
+                else:
+                    # Direct internet -> S3 bucket path
+                    sev = Severity.CRITICAL if sensitive else Severity.HIGH
+                    conf = Confidence.HIGH
+                    score = 90.0 if sensitive else 75.0
+                    title = f"Direct internet exposure to {path_nodes[-1].label}"
+                    priority = f"Enable S3 Public Access Block on {path_nodes[-1].label}."
+                    mitre = ("T1530",)
+
+                pid = _compute_path_id("toxic_combination", raw_path)
+                if pid not in seen_ids:
+                    seen_ids.add(pid)
+                    detected_paths.append(
+                        AttackPath(
+                            path_id=pid,
+                            category="toxic_combination",
+                            title=title,
+                            severity=sev,
+                            confidence=conf,
+                            risk_score=score,
+                            nodes=path_nodes,
+                            edges=path_edges,
+                            mitre_attack=mitre,
+                            remediation_priority=priority,
+                        )
+                    )
+
+        # Also catch Internet -> Open SG -> Public Running EC2 without S3 target
+        for inst in instances:
+            if str(inst.attributes.get("state", "running")).lower() == "terminated":
+                continue
+            if not inst.attributes.get("public_ip"):
+                continue
+            inst_uid = redact_sensitive_text(inst.uid)
+            if inst_uid not in g:
+                continue
+            for raw_path in nx.all_simple_paths(
+                g, source=_INTERNET_NODE_ID, target=inst_uid, cutoff=3
+            ):
+                path_edges = tuple(
+                    edge_lookup[(raw_path[i], raw_path[i + 1])] for i in range(len(raw_path) - 1)
+                )
+                if not any(e.relation == "EXPOSES_PORT" for e in path_edges):
+                    continue
+                path_nodes = tuple(node_map[nid] for nid in raw_path)
+                imdsv1 = str(inst.attributes.get("http_tokens", "optional")).lower() != "required"
+                pid = _compute_path_id("toxic_combination", raw_path)
+                if pid not in seen_ids:
+                    seen_ids.add(pid)
+                    detected_paths.append(
+                        AttackPath(
+                            path_id=pid,
+                            category="toxic_combination",
+                            title=(
+                                f"Exposed compute: Internet -> {path_nodes[1].label} "
+                                f"-> {path_nodes[-1].label}"
+                            ),
+                            severity=Severity.HIGH if imdsv1 else Severity.MEDIUM,
+                            confidence=Confidence.HIGH,
+                            risk_score=78.0 if imdsv1 else 62.0,
+                            nodes=path_nodes,
+                            edges=path_edges,
+                            mitre_attack=("T1190", "T1078"),
+                            remediation_priority=(
+                                f"Restrict 0.0.0.0/0 ingress on {path_nodes[1].label} "
+                                "and enforce IMDSv2 on the attached instance."
+                            ),
+                        )
+                    )
+
+        detected_paths.sort(key=lambda p: (-p.risk_score, p.path_id))
+        return AttackGraphSummary(
+            generated_at=datetime.now(UTC),
+            node_count=len(node_map),
+            edge_count=len(edges_list),
+            toxic_combinations_count=sum(
+                1 for p in detected_paths if p.category == "toxic_combination"
+            ),
+            privesc_paths_count=sum(1 for p in detected_paths if p.category == "iam_privesc"),
+            nodes=tuple(node_map.values()),
+            edges=tuple(edges_list),
+            paths=tuple(detected_paths),
+        )

@@ -399,6 +399,62 @@ class ComplianceSummary(BaseModel):
     controls: tuple[ComplianceControlRecord, ...] = ()
 
 
+class AttackNode(BaseModel):
+    """Vertex in the resource/identity/reachability attack graph."""
+
+    model_config = ConfigDict(frozen=True)
+
+    node_id: str
+    node_type: str
+    label: str
+    resource_uid: str | None = None
+    severity: Severity = Severity.INFO
+    metadata: dict[str, str] = Field(default_factory=dict)
+
+
+class AttackEdge(BaseModel):
+    """Directed edge encoding reachability, trust, or privilege flow."""
+
+    model_config = ConfigDict(frozen=True)
+
+    source_id: str
+    target_id: str
+    relation: str
+    evidence: str = ""
+
+
+class AttackPath(BaseModel):
+    """Exploitable multi-hop attack chain or IAM privilege-escalation path."""
+
+    model_config = ConfigDict(frozen=True)
+
+    path_id: str
+    category: str
+    title: str
+    severity: Severity
+    confidence: Confidence
+    risk_score: float = Field(ge=0.0, le=100.0)
+    nodes: tuple[AttackNode, ...] = ()
+    edges: tuple[AttackEdge, ...] = ()
+    mitre_attack: tuple[str, ...] = ()
+    remediation_priority: str
+
+
+class AttackGraphSummary(BaseModel):
+    """Serialized attack graph snapshot and detected paths embedded in ScanResult."""
+
+    model_config = ConfigDict(frozen=True)
+
+    generated_at: datetime
+    node_count: int = 0
+    edge_count: int = 0
+    toxic_combinations_count: int = 0
+    privesc_paths_count: int = 0
+    nodes: tuple[AttackNode, ...] = ()
+    edges: tuple[AttackEdge, ...] = ()
+    paths: tuple[AttackPath, ...] = ()
+
+
 class ScanResult(BaseModel):
     """Complete output of a CloudSentinel scan with integrity hash."""
 
@@ -415,6 +471,7 @@ class ScanResult(BaseModel):
     findings: tuple[Finding, ...] = ()
     evaluation_issues: tuple[EvaluationIssue, ...] = ()
     compliance: ComplianceSummary | None = None
+    attack_graph: AttackGraphSummary | None = None
     integrity_hash: str = ""
 
     def compute_integrity_hash(self) -> str:

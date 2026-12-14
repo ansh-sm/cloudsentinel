@@ -22,12 +22,12 @@
   - `#31`: Auditor-ready `ComplianceEvidenceReporter` (`evidence-json`, `evidence-md`, zero-CDN `evidence-html` + SHA-256 ledger), `sentinel compliance`, ADR-0007, M3 red-team suite, and `v0.3.0` release.
 
 ## In Progress
-- Planning **M4 (`v0.4.0`)**: NetworkX resource/identity/reachability attack-path graph, toxic combinations, IAM privilege-escalation detection (`iam:PassRole`, policy-attachment abuse), and Mermaid/JSON/HTML graph export.
+- **M4 (`v0.4.0`)**:
+  - `#35` (In Review): NetworkX attack-path graph builder + multi-hop toxic combination detector + IAM role/profile collection.
 
 ## Next (M4 — `v0.4.0`)
-1. Graph builder (`networkx`) + internet-to-sensitive-data toxic combination detector (`#next`)
-2. IAM privilege-escalation pattern analyzer & unused permission heuristics
-3. Mermaid / JSON / self-contained interactive HTML attack-path viewer + `GET /v1/attack-paths` + `v0.4.0` release
+1. `#36` IAM privilege-escalation pattern analyzer (`iam:PassRole`, policy-attachment abuse) & unused permissions
+2. `#37` Mermaid / JSON / self-contained interactive HTML attack-path viewer + `GET /v1/attack-paths` + `v0.4.0` release
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

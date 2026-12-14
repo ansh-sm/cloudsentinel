@@ -41,8 +41,15 @@ class IAMCollector:
             "iam:ListAccessKeys",
             "iam:ListUserPolicies",
             "iam:GetUserPolicy",
+            "iam:ListAttachedUserPolicies",
             "iam:ListPolicies",
+            "iam:GetPolicy",
             "iam:GetPolicyVersion",
+            "iam:ListRoles",
+            "iam:ListRolePolicies",
+            "iam:GetRolePolicy",
+            "iam:ListAttachedRolePolicies",
+            "iam:ListInstanceProfiles",
         )
 
     def collect(self, scope: ScanScope) -> CollectionResult:
@@ -73,6 +80,8 @@ class IAMCollector:
             )
             return CollectionResult(evaluation_issues=tuple(issues))
 
+        policy_doc_cache: dict[str, dict[str, Any]] = {}
+
         for user in users:
             username = str(user["UserName"])
             uid = Resource.make_uid(
@@ -88,6 +97,15 @@ class IAMCollector:
             tags = self._list_user_tags(iam, username, uid, scope, issues)
             access_keys, keys_evaluated = self._list_access_keys(iam, username, uid, scope, issues)
             inline_policies = self._list_inline_user_policies(iam, username, uid, scope, issues)
+            attached_policies = self._list_attached_policies(
+                iam,
+                owner_type="user",
+                owner_name=username,
+                uid=uid,
+                scope=scope,
+                issues=issues,
+                doc_cache=policy_doc_cache,
+            )
 
             mfa_enabled = len(mfa_devices) > 0 if mfa_devices is not None else None
             if has_console is True:
@@ -126,6 +144,7 @@ class IAMCollector:
                         "access_keys": access_keys,
                         "access_keys_evaluated": keys_evaluated,
                         "inline_policies": inline_policies,
+                        "attached_policies": attached_policies,
                     },
                     context=ExposureContext(
                         exposure=exposure,
@@ -135,7 +154,16 @@ class IAMCollector:
                 )
             )
 
-        resources.extend(self._collect_customer_policies(iam, account_id, scope, issues))
+        customer_policies = self._collect_customer_policies(iam, account_id, scope, issues)
+        for pol in customer_policies:
+            arn = str(pol.attributes.get("arn", ""))
+            doc = pol.attributes.get("document")
+            if arn and isinstance(doc, dict):
+                policy_doc_cache[arn] = doc
+        resources.extend(customer_policies)
+        resources.extend(
+            self._collect_roles(iam, account_id, scope, issues, doc_cache=policy_doc_cache)
+        )
 
         return CollectionResult(
             resources=tuple(resources),
@@ -445,6 +473,255 @@ class IAMCollector:
                 )
             )
         return results
+
+    def _resolve_managed_policy_doc(
+        self,
+        iam: Any,
+        policy_arn: str,
+        uid: str,
+        scope: ScanScope,
+        issues: list[EvaluationIssue],
+        doc_cache: dict[str, dict[str, Any]],
+    ) -> dict[str, Any] | None:
+        if policy_arn in doc_cache:
+            return doc_cache[policy_arn]
+        try:
+            pol_resp = self._sm.call(iam.get_policy, PolicyArn=policy_arn)
+            pol_obj = pol_resp.get("Policy", {}) if isinstance(pol_resp, dict) else {}
+            ver_id = (
+                str(pol_obj.get("DefaultVersionId", "v1")) if isinstance(pol_obj, dict) else "v1"
+            )
+            ver_resp = self._sm.call(iam.get_policy_version, PolicyArn=policy_arn, VersionId=ver_id)
+            pv = ver_resp.get("PolicyVersion", {}) if isinstance(ver_resp, dict) else {}
+            doc = _decode_policy_document(pv.get("Document") if isinstance(pv, dict) else None)
+            if doc is not None:
+                doc_cache[policy_arn] = doc
+            return doc
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code", ""))
+            if code in {"NoSuchEntity", "NoSuchEntityException"}:
+                return None
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.iam",
+                    resource_uid=uid,
+                    reason=reason,
+                    message=f"iam:GetPolicy({policy_arn}): {msg}",
+                    raw_error_code=code,
+                )
+            )
+            return None
+
+    def _list_attached_policies(
+        self,
+        iam: Any,
+        *,
+        owner_type: str,
+        owner_name: str,
+        uid: str,
+        scope: ScanScope,
+        issues: list[EvaluationIssue],
+        doc_cache: dict[str, dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        api = (
+            iam.list_attached_user_policies
+            if owner_type == "user"
+            else iam.list_attached_role_policies
+        )
+        kwarg = {"UserName": owner_name} if owner_type == "user" else {"RoleName": owner_name}
+        try:
+            resp = self._sm.call(api, **kwarg)
+            items = resp.get("AttachedPolicies", []) if isinstance(resp, dict) else []
+            if not isinstance(items, list):
+                return []
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code", ""))
+            if code in {"NoSuchEntity", "NoSuchEntityException"}:
+                return []
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.iam",
+                    resource_uid=uid,
+                    reason=reason,
+                    message=f"iam:ListAttached{owner_type.title()}Policies({owner_name}): {msg}",
+                    raw_error_code=code,
+                )
+            )
+            return []
+
+        attached: list[dict[str, Any]] = []
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+            parn = str(entry.get("PolicyArn", ""))
+            pname = str(entry.get("PolicyName", parn))
+            if not parn:
+                continue
+            doc = self._resolve_managed_policy_doc(iam, parn, uid, scope, issues, doc_cache)
+            attached.append({"policy_name": pname, "policy_arn": parn, "document": doc})
+        return attached
+
+    def _list_inline_role_policies(
+        self, iam: Any, role_name: str, uid: str, scope: ScanScope, issues: list[EvaluationIssue]
+    ) -> list[dict[str, Any]]:
+        try:
+            resp = self._sm.call(iam.list_role_policies, RoleName=role_name)
+            names = resp.get("PolicyNames", []) if isinstance(resp, dict) else []
+            if not isinstance(names, list):
+                return []
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code", ""))
+            if code in {"NoSuchEntity", "NoSuchEntityException"}:
+                return []
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.iam",
+                    resource_uid=uid,
+                    reason=reason,
+                    message=f"iam:ListRolePolicies({role_name}): {msg}",
+                    raw_error_code=code,
+                )
+            )
+            return []
+
+        inline: list[dict[str, Any]] = []
+        for pname in names:
+            try:
+                p_resp = self._sm.call(iam.get_role_policy, RoleName=role_name, PolicyName=pname)
+                raw_doc = p_resp.get("PolicyDocument") if isinstance(p_resp, dict) else None
+                doc = _decode_policy_document(raw_doc)
+                if doc is not None:
+                    inline.append({"policy_name": str(pname), "document": doc})
+            except ClientError as exc:
+                reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+                issues.append(
+                    EvaluationIssue(
+                        collector="aws.iam",
+                        resource_uid=uid,
+                        reason=reason,
+                        message=f"iam:GetRolePolicy({role_name}/{pname}): {msg}",
+                        raw_error_code=str(exc.response.get("Error", {}).get("Code", "")),
+                    )
+                )
+        return inline
+
+    def _map_profiles_by_role(
+        self, iam: Any, scope: ScanScope, issues: list[EvaluationIssue]
+    ) -> dict[str, list[str]]:
+        mapping: dict[str, list[str]] = {}
+        try:
+            paginator = iam.get_paginator("list_instance_profiles")
+            for page in paginator.paginate():
+                self._sm.rate_limiter.acquire()
+                profiles = page.get("InstanceProfiles", []) if isinstance(page, dict) else []
+                for prof in profiles if isinstance(profiles, list) else []:
+                    if not isinstance(prof, dict):
+                        continue
+                    parn = str(prof.get("Arn", ""))
+                    if not parn:
+                        continue
+                    roles = prof.get("Roles", [])
+                    for role in roles if isinstance(roles, list) else []:
+                        if isinstance(role, dict) and role.get("RoleName"):
+                            mapping.setdefault(str(role["RoleName"]), []).append(parn)
+        except ClientError as exc:
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.iam",
+                    reason=reason,
+                    message=f"iam:ListInstanceProfiles: {msg}",
+                    raw_error_code=str(exc.response.get("Error", {}).get("Code", "")),
+                )
+            )
+        return mapping
+
+    def _collect_roles(
+        self,
+        iam: Any,
+        account_id: str,
+        scope: ScanScope,
+        issues: list[EvaluationIssue],
+        *,
+        doc_cache: dict[str, dict[str, Any]],
+    ) -> list[Resource]:
+        raw_roles: list[dict[str, Any]] = []
+        try:
+            paginator = iam.get_paginator("list_roles")
+            for page in paginator.paginate():
+                self._sm.rate_limiter.acquire()
+                items = page.get("Roles", []) if isinstance(page, dict) else []
+                if isinstance(items, list):
+                    raw_roles.extend(r for r in items if isinstance(r, dict))
+        except ClientError as exc:
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.iam",
+                    reason=reason,
+                    message=f"iam:ListRoles: {msg}",
+                    raw_error_code=str(exc.response.get("Error", {}).get("Code", "")),
+                )
+            )
+            return []
+
+        profiles_by_role = self._map_profiles_by_role(iam, scope, issues)
+        out: list[Resource] = []
+        for role in raw_roles:
+            role_name = str(role.get("RoleName", ""))
+            if not role_name:
+                continue
+            role_path = str(role.get("Path", "/"))
+            if role_path.startswith("/aws-service-role/"):
+                continue
+            role_arn = str(role.get("Arn", role_name))
+            uid = Resource.make_uid(
+                provider=ProviderType.AWS,
+                account_id=account_id,
+                region="global",
+                service="iam",
+                native_id=f"role/{role_name}",
+            )
+            trust_doc = _decode_policy_document(role.get("AssumeRolePolicyDocument"))
+            attached = self._list_attached_policies(
+                iam,
+                owner_type="role",
+                owner_name=role_name,
+                uid=uid,
+                scope=scope,
+                issues=issues,
+                doc_cache=doc_cache,
+            )
+            inline = self._list_inline_role_policies(iam, role_name, uid, scope, issues)
+            out.append(
+                Resource(
+                    uid=uid,
+                    provider=ProviderType.AWS,
+                    account_id=account_id,
+                    region="global",
+                    service="iam",
+                    resource_type="aws_iam_role",
+                    native_id=role_name,
+                    name=role_name,
+                    attributes={
+                        "role_name": role_name,
+                        "arn": role_arn,
+                        "path": role_path,
+                        "assume_role_policy_document": trust_doc,
+                        "attached_policies": attached,
+                        "inline_policies": inline,
+                        "instance_profile_arns": profiles_by_role.get(role_name, []),
+                    },
+                    context=ExposureContext(
+                        exposure=ExposureLevel.VPC_INTERNAL,
+                        privilege=PrivilegeLevel.WRITE,
+                    ),
+                )
+            )
+        return out
 
 
 def _decode_policy_document(raw_doc: Any) -> dict[str, Any] | None:

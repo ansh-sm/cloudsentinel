@@ -154,6 +154,11 @@ class EC2Collector:
             http_tokens = str(meta_opts.get("HttpTokens", "optional"))
             http_endpoint = str(meta_opts.get("HttpEndpoint", "enabled"))
             profile_arn = str((inst.get("IamInstanceProfile") or {}).get("Arn", ""))
+            sg_ids = [
+                str(g.get("GroupId", ""))
+                for g in inst.get("SecurityGroups", [])
+                if isinstance(g, dict) and g.get("GroupId")
+            ]
             uid = Resource.make_uid(
                 provider=ProviderType.AWS,
                 account_id=account_id,
@@ -180,6 +185,7 @@ class EC2Collector:
                         "http_tokens": http_tokens,
                         "http_endpoint": http_endpoint,
                         "iam_instance_profile_arn": profile_arn or None,
+                        "security_group_ids": sg_ids,
                     },
                     context=ExposureContext(
                         exposure=(
