@@ -1,0 +1,22 @@
+site_name: CloudSentinel
+site_description: Open-source read-only AWS Cloud Security Posture Scanner and Terraform Remediation Engine
+repo_url: https://github.com/ansh-sm/cloudsentinel
+theme:
+  name: material
+  palette:
+    scheme: slate
+    primary: indigo
+    accent: cyan
+nav:
+  - Home: ../README.md
+  - Architecture: ARCHITECTURE.md
+  - Scoring Model: SCORING.md
+  - Threat Model (STRIDE): THREAT_MODEL.md
+  - Check Catalog: CHECKS.md
+  - Plugin SDK Guide: PLUGIN_GUIDE.md
+  - Decisions (ADRs): DECISIONS.md
+  - Known Limitations: KNOWN_LIMITATIONS.md
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.superfences

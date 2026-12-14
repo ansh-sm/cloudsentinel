@@ -1,4 +1,4 @@
-.PHONY: help setup lab-up lab-down scan demo test lint typecheck spike
+.PHONY: help setup lab-up lab-down scan demo test lint typecheck spike docs
 
 PYTHON := uv run
 
@@ -13,6 +13,7 @@ help:
 	@echo "  make test       - Run unit + property + snapshot tests"
 	@echo "  make lint       - Run ruff lint and format check"
 	@echo "  make typecheck  - Run mypy strict typechecking"
+	@echo "  make docs       - Regenerate docs/CHECKS.md from built-in checks"
 
 setup:
 	uv sync --extra dev
@@ -36,11 +37,14 @@ demo:
 	$(PYTHON) python scripts/demo_before_after.py
 
 test:
-	$(PYTHON) pytest
+	$(PYTHON) pytest -m "not integration"
 
 lint:
-	$(PYTHON) ruff check src tests scripts
-	$(PYTHON) ruff format --check src tests scripts
+	$(PYTHON) ruff check src tests scripts lab examples
+	$(PYTHON) ruff format --check src tests scripts lab examples
 
 typecheck:
 	$(PYTHON) mypy src
+
+docs:
+	$(PYTHON) python scripts/generate_check_catalog.py
