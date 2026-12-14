@@ -76,6 +76,10 @@ jobs:
           terraform -chdir=/tmp/tf-remediations init -backend=false
           terraform -chdir=/tmp/tf-remediations validate
           uvx --python 3.12 checkov -d /tmp/tf-remediations --framework terraform --compact
+          terraform fmt -check -diff -recursive deploy/terraform/aws-scanner
+          terraform -chdir=deploy/terraform/aws-scanner init -backend=false
+          terraform -chdir=deploy/terraform/aws-scanner validate
+          uvx --python 3.12 checkov -d deploy/terraform/aws-scanner --framework terraform --compact
           terraform version
 
   integration:
