@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from cloudsentinel import __version__
 from cloudsentinel.api.auth import build_auth_dependency
@@ -30,6 +30,7 @@ from cloudsentinel.core.models import (
     ScanResult,
     Severity,
 )
+from cloudsentinel.integrations import render_prometheus_metrics
 from cloudsentinel.remediation import TerraformRemediationGenerator
 from cloudsentinel.reporting import DashboardReporter
 from cloudsentinel.scan_runner import run_aws_scan
@@ -333,5 +334,20 @@ def create_app(
             history=history,
         )
         return HTMLResponse(content=html)
+
+    @app.get(
+        "/metrics",
+        response_class=PlainTextResponse,
+        tags=["observability"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def prometheus_metrics() -> PlainTextResponse:
+        latest = repo.get_latest()
+        scans = repo.list_scans(limit=100)
+        text = render_prometheus_metrics(latest, scans)
+        return PlainTextResponse(
+            content=text,
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
 
     return app

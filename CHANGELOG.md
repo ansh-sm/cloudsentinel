@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- HTTPS-validated Slack, Teams, HMAC-SHA256 Webhook, Jira Cloud, and GitHub Issues integrations (strictly dry-run by default), `sentinel notify`, and Prometheus `/metrics` endpoint (`render_prometheus_metrics`) (`#48`).
 - OCSF v1.3.0 (`class_uid=2003`) & AWS Security Hub ASFF (`2018-10-08`) exporters (`OcsfReporter`, `AsffReporter`), zero-CDN interactive Web Dashboard (`DashboardReporter`, `GET /`, `sentinel report --format ocsf|asff|dashboard`) with score gauge, history trend, findings explorer, copy-to-clipboard fixes, attack-path viewer, and compliance matrix (`#47`).
 
 ## [0.5.0] - 2026-12-14
