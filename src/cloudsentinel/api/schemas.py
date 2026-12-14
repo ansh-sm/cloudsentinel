@@ -9,6 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from cloudsentinel.compliance.models import ComplianceControlRecord, FrameworkScore
 from cloudsentinel.core.models import (
+    AttackEdge,
+    AttackNode,
+    AttackPath,
     Finding,
     PostureScore,
     ProviderType,
@@ -103,3 +106,19 @@ class ComplianceResponse(BaseModel):
     generated_at: datetime
     frameworks: tuple[FrameworkScore, ...]
     controls: tuple[ComplianceControlRecord, ...]
+
+
+class AttackPathsResponse(BaseModel):
+    """Attack-path graph nodes, edges, and prioritized toxic/privesc paths."""
+
+    model_config = ConfigDict(frozen=True)
+
+    scan_id: str
+    generated_at: datetime
+    node_count: int
+    edge_count: int
+    toxic_combinations_count: int
+    privesc_paths_count: int
+    paths: tuple[AttackPath, ...]
+    nodes: tuple[AttackNode, ...]
+    edges: tuple[AttackEdge, ...]

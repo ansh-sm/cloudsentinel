@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CloudSentinel Attack-Path Graph — {{ target_label }}</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --border:#334155; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:1.5rem; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    .container { max-width:1280px; margin:0 auto; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin-bottom:1rem; }
+    .meta { color:var(--muted); font-size:0.85rem; }
+    .grid { display:grid; grid-template-columns:360px 1fr; gap:1rem; }
+    @media (max-width: 960px) { .grid { grid-template-columns:1fr; } }
+    .path-btn { width:100%; text-align:left; background:#0f172a; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:0.75rem; margin-bottom:0.5rem; cursor:pointer; }
+    .path-btn.active { border-color:#38bdf8; background:#0c4a6e33; }
+    .badge { display:inline-block; padding:0.12rem 0.45rem; border-radius:999px; font-size:0.72rem; font-weight:700; margin-right:0.35rem; }
+    .CRITICAL { background:#7f1d1d; color:#fca5a5; }
+    .HIGH { background:#7c2d12; color:#fdba74; }
+    .MEDIUM { background:#713f12; color:#fde047; }
+    .LOW { background:#1e3a8a; color:#93c5fd; }
+    svg { width:100%; min-height:360px; background:#0b1120; border-radius:8px; border:1px solid var(--border); }
+    .hint { background:#0f172a; border-left:3px solid #38bdf8; padding:0.65rem 0.9rem; border-radius:6px; margin-top:0.75rem; font-size:0.86rem; }
+    code { font-family:ui-monospace,Consolas,monospace; font-size:0.82rem; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1 style="margin:0 0 0.4rem 0;">CloudSentinel Attack-Path Viewer</h1>
+    <div class="meta">
+      Target: <strong>{{ target_label }}</strong> &bull;
+      Scan ID: <code>{{ scan_id }}</code> &bull;
+      Nodes: <strong>{{ node_count }}</strong> &bull;
+      Edges: <strong>{{ edge_count }}</strong> &bull;
+      Toxic Chains: <strong>{{ toxic_combinations_count }}</strong> &bull;
+      IAM PrivEsc Paths: <strong>{{ privesc_paths_count }}</strong>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2 style="margin-top:0;font-size:1.05rem;">Detected Paths ({{ paths|length }})</h2>
+      <div id="path-list">
+        {% if not paths %}
+          <p class="meta">No toxic combinations or privilege-escalation chains detected.</p>
+        {% endif %}
+        {% for p in paths %}
+          <button class="path-btn{% if loop.first %} active{% endif %}" data-idx="{{ loop.index0 }}" onclick="selectPath({{ loop.index0 }})">
+            <div><span class="badge {{ p.severity }}">{{ p.severity }}</span><strong>{{ "%.1f"|format(p.risk_score) }}</strong> &bull; <code>{{ p.category }}</code></div>
+            <div style="margin-top:0.3rem;font-size:0.88rem;">{{ p.title }}</div>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="active-title" style="margin-top:0;font-size:1.05rem;">Interactive Chain Graph</h2>
+      <svg id="graph-svg" viewBox="0 0 920 340" role="img" aria-label="Attack path directed graph"></svg>
+      <div id="active-priority" class="hint">Select a path on the left to inspect hops and remediation priority.</div>
+    </div>
+  </div>
+</div>
+
+<script id="cs-graph-json" type="application/json">{{ graph_json_safe | safe }}</script>
+<script>
+const GRAPH_DATA = JSON.parse(document.getElementById("cs-graph-json").textContent || "{}");
+const SVG = document.getElementById("graph-svg");
+const PATH_PATHS = GRAPH_DATA.paths || [];
+
+function selectPath(idx) {
+  document.querySelectorAll(".path-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+  const p = PATH_PATHS[idx];
+  if (!p) return;
+  document.getElementById("active-title").textContent = p.title;
+  document.getElementById("active-priority").textContent = "Priority Fix: " + p.remediation_priority;
+  renderChain(p);
+}
+
+function renderChain(p) {
+  while (SVG.firstChild) SVG.removeChild(SVG.firstChild);
+  const ns = "http://www.w3.org/2000/svg";
+  const nodes = p.nodes || [];
+  const edges = p.edges || [];
+  const count = Math.max(nodes.length, 1);
+  const stepX = 820 / Math.max(count - 1, 1);
+
+  nodes.forEach((n, i) => {
+    const cx = count === 1 ? 460 : 60 + i * stepX;
+    const cy = 170;
+    if (i < edges.length) {
+      const nx = 60 + (i + 1) * stepX;
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", String(cx));
+      line.setAttribute("y1", String(cy));
+      line.setAttribute("x2", String(nx));
+      line.setAttribute("y2", String(cy));
+      line.setAttribute("stroke", "#f97316");
+      line.setAttribute("stroke-width", "3");
+      SVG.appendChild(line);
+
+      const elabel = document.createElementNS(ns, "text");
+      elabel.setAttribute("x", String((cx + nx) / 2));
+      elabel.setAttribute("y", String(cy - 18 - (i % 2) * 16));
+      elabel.setAttribute("fill", "#cbd5e1");
+      elabel.setAttribute("font-size", "11");
+      elabel.setAttribute("text-anchor", "middle");
+      elabel.textContent = edges[i].relation;
+      SVG.appendChild(elabel);
+    }
+
+    const circle = document.createElementNS(ns, "circle");
+    circle.setAttribute("cx", String(cx));
+    circle.setAttribute("cy", String(cy));
+    circle.setAttribute("r", "26");
+    circle.setAttribute("fill", n.node_type === "internet" ? "#dc2626" : n.node_type === "storage" || n.node_type === "iam_admin" ? "#991b1b" : "#1d4ed8");
+    circle.setAttribute("stroke", "#e2e8f0");
+    circle.setAttribute("stroke-width", "2");
+    SVG.appendChild(circle);
+
+    const t = document.createElementNS(ns, "text");
+    t.setAttribute("x", String(cx));
+    t.setAttribute("y", String(cy + 46));
+    t.setAttribute("fill", "#e2e8f0");
+    t.setAttribute("font-size", "12");
+    t.setAttribute("text-anchor", "middle");
+    t.textContent = n.label;
+    SVG.appendChild(t);
+  });
+}
+
+if (PATH_PATHS.length > 0) selectPath(0);
+</script>
+</body>
+</html>

@@ -29,3 +29,9 @@ This document tracks verified emulator gaps, model assumptions, and scope bounda
 - **Multi-account LocalStack / `organizations` emulation**: Organizations APIs are available in Moto / AWS; LocalStack Community defaults to single-account mode unless Organizations is enabled cleanly, and `discover_organization_accounts` safely falls back to the caller account with an `EvaluationIssue` if `organizations:ListAccounts` is unavailable.
 - **Compliance coverage boundary**: CloudSentinel evaluates technical cloud configuration controls only. Controls marked `(partial)` require human/organizational evidence (incident response runbooks, HR onboarding, physical security) outside CSPM scanning.
 - **Upcoming milestones**: Attack-path graph & IAM privilege-escalation engine ships in M4 (`v0.4.0`), and IaC AST patching in M5 (`v0.5.0`).
+
+## M4 (`v0.4.0`) Notes
+
+- **Bounded static graph heuristics**: Attack-path enumeration bounds simple paths (`cutoff=6` for toxic exposure chains, `cutoff=4` for IAM privilege escalation) to guarantee deterministic runtime on dense IAM graphs.
+- **Policy conditions and SCPs**: Complex IAM policy `Condition` blocks (attribute tags, MFA age, session tags, AWS Organizations SCP ceilings) are treated conservatively—never marked impossible blindly—and degrade finding/path confidence to `MEDIUM` when mitigating conditions exist.
+- **No Neo4j runtime dependency**: M4 builds and renders attack graphs directly via `networkx` and self-contained SVG HTML; optional Neo4j export remains deferred.

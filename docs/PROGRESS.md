@@ -20,14 +20,17 @@
   - `#29`: Multi-account AWS Organizations (`ListAccounts`), `STS AssumeRole` (`ExternalId` + per-account `EvaluationIssue` isolation), SHA-256 resumable checkpoints (`--checkpoint`), ADR-0006, and updated `docs/iam-policy.json`.
   - `#30`: Normalized compliance mappings across all 15 built-in checks (`CIS_AWS_v3`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001`), `ComplianceEngine` (`PASS`/`FAIL`/`SUPPRESSED`/`NOT_EVALUATED`/`NOT_APPLICABLE`), `sentinel score` framework table, and `GET /v1/compliance`.
   - `#31`: Auditor-ready `ComplianceEvidenceReporter` (`evidence-json`, `evidence-md`, zero-CDN `evidence-html` + SHA-256 ledger), `sentinel compliance`, ADR-0007, M3 red-team suite, and `v0.3.0` release.
+- **M4 (`v0.4.0`) — Shipped**:
+  - `#35`: NetworkX attack-path graph builder + multi-hop toxic combination detector + IAM role/profile collection.
+  - `#36`: IAM privilege-escalation patterns (`iam:PassRole`, policy attach, version rewrite), `CAN_PASS_ROLE`/`CAN_ASSUME_ROLE` graph edges, dormant high-privilege checks (`CS-AWS-IAM-006`/`007`, 17 total), and Terraform boundary fixes.
+  - `#37`: Mermaid / JSON / zero-CDN interactive HTML attack-path viewer (`AttackGraphReporter`), `GET /v1/attack-paths`, `sentinel attack-paths`, ADR-0008, M4 red-team suite, and `v0.4.0` release.
 
 ## In Progress
-- **M4 (`v0.4.0`)**:
-  - `#35` (Done): NetworkX attack-path graph builder + multi-hop toxic combination detector + IAM role/profile collection.
-  - `#36` (In Review): IAM privilege-escalation patterns (`iam:PassRole`, policy attach, version rewrite), `CAN_PASS_ROLE`/`CAN_ASSUME_ROLE` graph edges, dormant high-privilege checks (`CS-AWS-IAM-006`/`007`), and Terraform boundary fixes.
+- **M5 (`v0.5.0`) — Planning**:
+  - IaC-aware HCL AST patching (`file:line` unified diffs & drift detection), GitHub/GitLab PR generation, post-fix verification loop, and dry-run/allow-list safety rails.
 
-## Next (M4 — `v0.4.0`)
-1. `#37` Mermaid / JSON / self-contained interactive HTML attack-path viewer + `GET /v1/attack-paths` + `v0.4.0` release
+## Next (M5 — `v0.5.0`)
+1. Open M5 Milestone (`v0.5.0`) issues and begin HCL IaC scanner & AST line-level diff engine.
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

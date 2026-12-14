@@ -10,6 +10,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, sta
 from cloudsentinel import __version__
 from cloudsentinel.api.auth import build_auth_dependency
 from cloudsentinel.api.schemas import (
+    AttackPathsResponse,
     ComplianceResponse,
     FindingDetailResponse,
     FindingListResponse,
@@ -255,6 +256,49 @@ def create_app(
             generated_at=latest.compliance.generated_at,
             frameworks=tuple(f for f in latest.compliance.frameworks if f.framework == norm),
             controls=tuple(c for c in latest.compliance.controls if c.framework == norm),
+        )
+
+    @app.get(
+        "/v1/attack-paths",
+        response_model=AttackPathsResponse,
+        tags=["attack-paths"],
+        dependencies=[Depends(auth_dep)],
+    )
+    def get_attack_paths(
+        category: str | None = None,
+        severity: Severity | None = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    ) -> AttackPathsResponse:
+        latest = _require_latest_scan()
+        summary = latest.attack_graph
+        if summary is None:
+            return AttackPathsResponse(
+                scan_id=latest.scan_id,
+                generated_at=latest.completed_at,
+                node_count=0,
+                edge_count=0,
+                toxic_combinations_count=0,
+                privesc_paths_count=0,
+                paths=(),
+                nodes=(),
+                edges=(),
+            )
+        filtered = list(summary.paths)
+        if category is not None:
+            norm_cat = category.strip().lower()
+            filtered = [p for p in filtered if p.category.lower() == norm_cat]
+        if severity is not None:
+            filtered = [p for p in filtered if p.severity == severity]
+        return AttackPathsResponse(
+            scan_id=latest.scan_id,
+            generated_at=summary.generated_at,
+            node_count=summary.node_count,
+            edge_count=summary.edge_count,
+            toxic_combinations_count=summary.toxic_combinations_count,
+            privesc_paths_count=summary.privesc_paths_count,
+            paths=tuple(filtered[:limit]),
+            nodes=summary.nodes,
+            edges=summary.edges,
         )
 
     return app
