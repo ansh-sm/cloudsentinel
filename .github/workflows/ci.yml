@@ -127,3 +127,30 @@ jobs:
           terraform -chdir=lab apply -auto-approve -var="localstack_endpoint=http://127.0.0.1:4566"
           uv run python lab/enable_lab_mfa.py
           uv run pytest -m integration -v
+
+  supply-chain:
+    name: Supply Chain (pip-audit & SBOM)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Export runtime lock and audit CVEs + generate CycloneDX SBOM
+        shell: bash
+        run: |
+          mkdir -p /tmp/cs-sbom
+          uv export --no-dev --no-emit-project --format requirements-txt -o /tmp/cs-sbom/requirements.txt
+          uvx --with pip-audit pip-audit --no-deps --disable-pip --require-hashes -r /tmp/cs-sbom/requirements.txt
+          uvx --from cyclonedx-bom cyclonedx-py requirements /tmp/cs-sbom/requirements.txt --of json -o /tmp/cs-sbom/sbom.cdx.json
+
+      - name: Upload CycloneDX SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudsentinel-sbom
+          path: /tmp/cs-sbom/sbom.cdx.json

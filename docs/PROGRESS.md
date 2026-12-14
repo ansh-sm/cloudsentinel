@@ -32,13 +32,16 @@
   - `#47`: OCSF v1.3.0 & AWS Security Hub ASFF exporters, zero-CDN Web Dashboard (`GET /`, `DashboardReporter`), and underscore-adjacent account ID redaction fix.
   - `#48`: HTTPS-validated Slack, Teams, HMAC-SHA256 Webhook, Jira Cloud, and GitHub Issues integrations (`sentinel notify`), plus authenticated Prometheus `/metrics`.
   - `#49`: Checkov-clean (`101/101`, `0` skips) Terraform `>= 1.5` Fargate + EventBridge scheduled scanner module (`deploy/terraform/aws-scanner`), CI validation, `ADR-0010`, M6 red-team tests, and `v0.6.0` release.
+- **M7 (`v1.0.0`) — Shipped**:
+  - `#53`: External CheckPlugin SDK (`cloudsentinel.sdk`), `importlib.metadata.entry_points` loader, `examples/plugin-template/`, and `sentinel plugins --action list|scaffold`.
+  - `#54`: Architecture, STRIDE `THREAT_MODEL.md`, auto-generated `CHECKS.md`, `mkdocs.yml`, `CODE_OF_CONDUCT.md`, and updated `README.md`.
+  - `#55`: Multi-stage non-root `Dockerfile`, Dependabot, `pip-audit` + CycloneDX SBOM & provenance workflows, performance benchmark budget suite, and `v1.0.0` GA release.
 
 ## In Progress
-- **M7 (`v1.0.0`) — Final Polish & GA**:
-  - Third-party Python Plugin SDK (`entry_points` discovery + template/docs), MkDocs documentation & auto-generated Check Catalog, `docs/ARCHITECTURE.md` & `docs/THREAT_MODEL.md`, supply-chain hardening (non-root Docker, SBOM/Dependabot), performance benchmarks, and `v1.0.0` GA release.
+- None — Roadmap milestones `M1` through `M7 (v1.0.0)` are shipped cleanly on `main`.
 
-## Next (M7 — `v1.0.0`)
-1. Open M7 (`v1.0.0`) issues and build third-party Plugin SDK + docs/architecture/threat model + supply-chain & benchmark polish.
+## Next (Post-1.0 Maintenance & Community)
+1. Future provider packs (Azure / GCP / Kubernetes collectors plugging into `core/` domain contracts) and optional Neo4j export.
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

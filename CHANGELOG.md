@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
 ### Added
+- Reproducible multi-stage non-root `Dockerfile` (`UID 10001:10001`), `.dockerignore`, `.github/dependabot.yml`, `pip-audit` (`--require-hashes`) & CycloneDX SBOM supply-chain CI job, `.github/workflows/release.yml` (SLSA build provenance + wheel/SBOM upload), Moto performance benchmark (`scripts/benchmark_scan.py`), and `v1.0.0` GA readiness (`#55`).
 - Full v1.0 documentation suite: updated `README.md` (Mermaid architecture, feature matrix, honest Prowler/ScoutSuite/Checkov comparison), `docs/ARCHITECTURE.md`, STRIDE `docs/THREAT_MODEL.md`, auto-generated `docs/CHECKS.md` via `scripts/generate_check_catalog.py` (`make docs`), `mkdocs.yml`, and `CODE_OF_CONDUCT.md` (`#54`).
 - External CheckPlugin SDK (`src/cloudsentinel/sdk/`), `importlib.metadata.entry_points` (`cloudsentinel.checks`) loader with built-in ID collision rejection & `PluginLoadIssue` fault isolation, `examples/plugin-template/`, `docs/PLUGIN_GUIDE.md`, and `sentinel plugins --action list|scaffold` CLI (`#53`).
 
