@@ -618,7 +618,8 @@ def report(
             "--format",
             help=(
                 "Output format: html, sarif, md, json, ocsf, asff, dashboard, "
-                "evidence-html, evidence-md, evidence-json, attack-html, mermaid, or attack-json."
+                "evidence-html, evidence-md, evidence-json, attack-html, mermaid, "
+                "attack-json, or attack-cypher."
             ),
         ),
     ] = "html",
@@ -671,12 +672,13 @@ def report(
         "attack-html",
         "mermaid",
         "attack-json",
+        "attack-cypher",
     }
     if fmt not in supported:
         typer.echo(
             f"Unsupported report format '{format_name}'. Choose from: "
             "html, sarif, md, json, ocsf, asff, dashboard, evidence-html, evidence-md, "
-            "evidence-json, attack-html, mermaid, attack-json.",
+            "evidence-json, attack-html, mermaid, attack-json, attack-cypher.",
             err=True,
         )
         raise typer.Exit(code=2)
@@ -706,12 +708,14 @@ def report(
             rendered = ev_reporter.render_markdown(result, framework=framework)
         else:
             rendered = ev_reporter.render_json(result, framework=framework)
-    elif fmt in {"attack-html", "mermaid", "attack-json"}:
+    elif fmt in {"attack-html", "mermaid", "attack-json", "attack-cypher"}:
         graph_reporter = AttackGraphReporter()
         if fmt == "attack-html":
             rendered = graph_reporter.render_html(result)
         elif fmt == "mermaid":
             rendered = graph_reporter.render_mermaid(result)
+        elif fmt == "attack-cypher":
+            rendered = graph_reporter.render_cypher(result)
         else:
             rendered = graph_reporter.render_json(result)
     elif fmt == "ocsf":
@@ -802,7 +806,7 @@ def compliance(
 def attack_paths(
     format_name: Annotated[
         str,
-        typer.Option("--format", help="Output format: html, mermaid, or json."),
+        typer.Option("--format", help="Output format: html, mermaid, json, or cypher."),
     ] = "html",
     from_json: Annotated[
         Path | None,
@@ -829,12 +833,20 @@ def attack_paths(
         typer.Option("--out", help="Optional file path to write the attack-path report."),
     ] = None,
 ) -> None:
-    """Export an attack-path graph visualization (interactive HTML, Mermaid, or JSON)."""
+    """Export an attack-path graph visualization (interactive HTML, Mermaid, JSON, or Cypher)."""
     fmt = format_name.strip().lower()
-    mapping = {"html": "attack-html", "mermaid": "mermaid", "json": "attack-json"}
+    mapping = {
+        "html": "attack-html",
+        "mermaid": "mermaid",
+        "json": "attack-json",
+        "cypher": "attack-cypher",
+    }
     if fmt not in mapping:
         typer.echo(
-            f"Unsupported attack-paths format '{format_name}'. Choose from: html, mermaid, json.",
+            (
+                f"Unsupported attack-paths format '{format_name}'. "
+                "Choose from: html, mermaid, json, cypher."
+            ),
             err=True,
         )
         raise typer.Exit(code=2)

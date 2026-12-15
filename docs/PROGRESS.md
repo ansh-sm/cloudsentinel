@@ -36,12 +36,17 @@
   - `#53`: External CheckPlugin SDK (`cloudsentinel.sdk`), `importlib.metadata.entry_points` loader, `examples/plugin-template/`, and `sentinel plugins --action list|scaffold`.
   - `#54`: Architecture, STRIDE `THREAT_MODEL.md`, auto-generated `CHECKS.md`, `mkdocs.yml`, `CODE_OF_CONDUCT.md`, and updated `README.md`.
   - `#55`: Multi-stage non-root `Dockerfile`, Dependabot, `pip-audit` + CycloneDX SBOM & provenance workflows, performance benchmark budget suite, and `v1.0.0` GA release.
+- **M8 (`v1.1.0`) — Shipped**:
+  - `#70`: Strictly read-only collectors for RDS, Lambda (+ Function URLs), Secrets Manager, SNS/SQS resource policies, ELBv2, ECR, AWS Config, GuardDuty, S3 `GetBucketLogging`, and EC2 `DescribeNetworkAcls` (`CORE_AWS_SERVICES` default + `ALL_AWS_SERVICES` / `--all-services`), synced with `docs/iam-policy.json` and Checkov-clean (`101/101`) Fargate IAM policy.
+  - `#71`: 18 new built-in AWS checks (`35` total: `15` Python + `20` YAML) with Checkov-clean (`336/336`, `0` skipped) Terraform `>= 1.5` remediations, preflight rules, and HCL2 AST patchers.
+  - `#72`: Multi-service `AttackGraphBuilder` correlation (`Lambda -> Role -> Secret`, `ALB -> SG -> RDS`, `Public RDS`), injection-safe Neo4j Cypher export (`sentinel attack-paths --format cypher`), CodeQL & OpenSSF Scorecard CI workflows, `.github/ISSUE_TEMPLATE/`, `docs/CHECKS.md` refresh (`35` checks), `ADR-0011`, and `v1.1.0` release.
 
 ## In Progress
-- None — Roadmap milestones `M1` through `M7 (v1.0.0)` are shipped cleanly on `main`.
+- None — Roadmap milestones `M1` through `M8 (v1.1.0)` are shipped cleanly on `main`.
 
-## Next (Post-1.0 Maintenance & Community)
-1. Future provider packs (Azure / GCP / Kubernetes collectors plugging into `core/` domain contracts) and optional Neo4j export.
+## Next (Post-1.1 Roadmap)
+1. Optional Azure/GCP/Kubernetes provider packs building on provider-agnostic `core/` contracts (`ADR-0005`).
+2. Runtime live-scanner benchmark publishing & community check submissions via `.github/ISSUE_TEMPLATE/new_check.yml`.
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.

@@ -13,7 +13,7 @@ CloudSentinel is an open-source, strictly **read-only** AWS Cloud Security Postu
 ```mermaid
 flowchart LR
     AWS["AWS / LocalStack / Multi-Account STS"] --> Collect["Read-Only Collectors + Standalone S3 Policy Analyzer"]
-    Collect --> Checks["17+ Built-In Checks (Python + YAML) + Entry-Point Plugins"]
+    Collect --> Checks["35+ Built-In Checks (Python + YAML) + Entry-Point Plugins"]
     Checks --> Score["Confidence-Weighted Scorer (0-100, Grade A-F, Top-3 Fixes)"]
     Checks --> Graph["NetworkX Attack-Path & IAM PrivEsc Engine"]
     Checks --> IaC["HCL2 AST Mapper (file:line) & Drift Detector"]
@@ -42,8 +42,8 @@ See [docs/samples/lab-before-after.md](docs/samples/lab-before-after.md) for cap
 
 | Area | What Ships Today |
 |---|---|
-| **Read-Only Collection** | Concurrent S3 (standalone policy parser independent of `GetBucketPolicyStatus`), IAM (MFA, keys, wildcard admin, roles/profiles), EC2/VPC (SGs, IMDSv1, attachments), EBS, KMS, CloudTrail, multi-account Organizations `sts:AssumeRole` + hashed checkpoints |
-| **Risk & Attack Paths** | Confidence-weighted exponential `0–100` posture score (`A–F`), top-3 greedy fix impact, NetworkX multi-hop toxic combinations (`Internet -> SG -> EC2 IMDSv1 -> IAM Role -> S3`), IAM privilege-escalation heuristics (`PassRole`, `AttachPolicy`, version overwrite), interactive zero-CDN HTML & Mermaid exports |
+| **Read-Only Collection** | Concurrent S3 (standalone policy parser independent of `GetBucketPolicyStatus`, server access logging), IAM (MFA, keys, wildcard admin, roles/profiles), EC2/VPC (SGs, IMDSv1, NACLs, flow logs), EBS, KMS, CloudTrail, plus opt-in RDS, Lambda + Function URLs, Secrets Manager, SNS/SQS policies, ELBv2, ECR, Config & GuardDuty (`--all-services`), multi-account Organizations `sts:AssumeRole` + hashed checkpoints |
+| **Risk & Attack Paths** | Confidence-weighted exponential `0–100` posture score (`A–F`), top-3 greedy fix impact, NetworkX multi-hop toxic combinations (`Internet -> SG/ALB/Lambda -> Role -> S3/Secrets/RDS`), IAM privilege-escalation heuristics (`PassRole`, `AttachPolicy`, version overwrite), interactive zero-CDN HTML, Mermaid & Neo4j Cypher exports |
 | **Compliance & Reports** | `CIS_AWS_v3`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001` (`(partial)` labels & SHA-256 ledgers), SARIF 2.1.0, OCSF v1.3.0, AWS Security Hub ASFF `2018-10-08`, Markdown, zero-CDN HTML & Web Dashboard (`/`) |
 | **IaC Patching & Safety** | `python-hcl2` AST `file:line` unified diffs (`SENTINEL` dry-run by default), `ALIGNED`/`CODE_DRIFT`/`UNMANAGED_LIVE`/`ORPHANED_CODE` drift detection, GitHub/GitLab PR drafts, fail-closed `--apply` allow-list + JSONL audit log, targeted `sentinel verify` loop |
 | **Integrations & Deploy** | Slack, Teams, HMAC-SHA256 Webhook, Jira Cloud, GitHub Issues (`sentinel notify`), Prometheus `/metrics`, entry-point CheckPlugin SDK (`examples/plugin-template/`), Checkov-clean (`101/101`, `0` skips) ECS Fargate Terraform module (`deploy/terraform/aws-scanner`) |
@@ -63,7 +63,7 @@ See [docs/samples/lab-before-after.md](docs/samples/lab-before-after.md) for cap
 - [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) — STRIDE security analysis of CloudSentinel itself
 - [docs/CHECKS.md](docs/CHECKS.md) — auto-generated check catalog (`make docs`)
 - [docs/PLUGIN_GUIDE.md](docs/PLUGIN_GUIDE.md) — authoring third-party `entry_points` plugins
-- [docs/DECISIONS.md](docs/DECISIONS.md) — Architecture Decision Records (`ADR-0001`–`ADR-0010`)
+- [docs/DECISIONS.md](docs/DECISIONS.md) — Architecture Decision Records (`ADR-0001`–`ADR-0011`)
 - [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) — LocalStack Community gaps & scope boundaries
 - [docs/iam-policy.json](docs/iam-policy.json) — exact minimal read-only IAM policy
 - [CONTRIBUTING.md](CONTRIBUTING.md) | [SECURITY.md](SECURITY.md) | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)

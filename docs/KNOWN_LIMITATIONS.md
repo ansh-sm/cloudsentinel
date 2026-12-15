@@ -47,3 +47,9 @@ This document tracks verified emulator gaps, model assumptions, and scope bounda
 - **Dashboard & `/metrics` authentication**: Both `GET /` and `GET /metrics` enforce `Depends(auth_dep)` when auth is enabled; Prometheus scrapers and browsers require `X-API-Key` / `Authorization: Bearer` headers or explicit `--allow-no-auth` on local loopback dev servers.
 - **ASFF/OCSF account masking**: Exported OCSF and ASFF JSON payloads mask 12-digit AWS account IDs by default (`********1234`) to prevent accidental secret/account leakage into artifacts.
 - **Fargate deployment prerequisites**: `deploy/terraform/aws-scanner` requires caller-supplied private VPC `subnet_ids` and egress-only `security_group_ids` rather than provisioning duplicate VPC/NAT infrastructure.
+
+## M8 (`v1.1.0`) Notes
+
+- **Default scan service scope vs. `--all-services`**: `ScanScope.services` defaults to `CORE_AWS_SERVICES` (`s3`, `iam`, `ec2`, `ebs`, `kms`, `cloudtrail`) for fast zero-cost LocalStack Community compatibility. Use `sentinel scan --all-services` (or `--service rds`, `--service lambda`, etc.) when scanning real AWS accounts or Moto/expanded environments across all `15` supported services.
+- **LocalStack Community coverage for M8 services**: RDS, GuardDuty, Config, and ELBv2 management APIs are Pro/limited in LocalStack Community `3.8.1`; collectors for these services are thoroughly tested against Moto and fail loud via `EvaluationIssue` if unavailable against a given emulator endpoint.
+- **Standalone Neo4j Cypher export**: `sentinel attack-paths --format cypher` emits idempotent `MERGE` statements ready for `cypher-shell` / Neo4j Browser import without bundling a live database driver at runtime.

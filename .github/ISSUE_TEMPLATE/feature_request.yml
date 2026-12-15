@@ -1,0 +1,19 @@
+name: Feature Request
+description: Propose a new capability, integration, or attack-path pattern
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What real operational or security gap does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Proposed design & safety considerations
+      description: Any read-only IAM permissions, false-positive edge cases, or remediation safety implications?
+    validations:
+      required: true
