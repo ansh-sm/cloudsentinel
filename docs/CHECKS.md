@@ -1,14 +1,21 @@
 # CloudSentinel Built-In Check Catalog
 
-Auto-generated from Python & YAML rule definitions (`17` built-in checks).
+Auto-generated from Python & YAML rule definitions (`35` built-in checks).
 
 | ID | Service | Severity | Category | Title | MITRE ATT&CK |
 |---|---|---|---|---|---|
 | `CS-AWS-CLOUDTRAIL-001` | `cloudtrail` | `HIGH` | `logging` | CloudTrail Multi-Region Logging or Log Validation Disabled | T1562.008 |
+| `CS-AWS-CONFIG-001` | `config` | `MEDIUM` | `logging` | AWS Config Not Enabled or Not Recording in Region | T1562.008 |
 | `CS-AWS-EBS-001` | `ebs` | `MEDIUM` | `data_protection` | EBS volume or snapshot is unencrypted | T1530 |
 | `CS-AWS-EC2-001` | `ec2` | `HIGH` | `network_exposure` | Security group allows unrestricted ingress on sensitive ports | T1190, T1133 |
 | `CS-AWS-EC2-002` | `ec2` | `HIGH` | `compute` | EC2 Instance Metadata Service v1 (IMDSv1) Enabled | T1552.005 |
 | `CS-AWS-EC2-003` | `ec2` | `MEDIUM` | `logging` | VPC Flow Logs Disabled | T1562.008 |
+| `CS-AWS-EC2-004` | `ec2` | `HIGH` | `network_exposure` | Running EC2 Instance Has Public IPv4 Exposed via Permissive Security Group | T1190, T1133 |
+| `CS-AWS-ECR-001` | `ecr` | `MEDIUM` | `container_security` | ECR Repository Lacks Tag Immutability or Scan-on-Push | T1525, T1195.002 |
+| `CS-AWS-ECR-002` | `ecr` | `HIGH` | `exposure` | ECR Repository Policy Permits Public Access | T1190, T1530 |
+| `CS-AWS-ELB-001` | `elbv2` | `MEDIUM` | `data_protection` | Application Load Balancer HTTP Listener Lacks HTTPS Redirect | T1040 |
+| `CS-AWS-ELB-002` | `elbv2` | `HIGH` | `encryption` | Load Balancer Uses Deprecated TLS Security Policy (< TLS 1.2) | T1040, T1557 |
+| `CS-AWS-GUARDDUTY-001` | `guardduty` | `MEDIUM` | `threat_detection` | Amazon GuardDuty Not Enabled in Region | T1562.001 |
 | `CS-AWS-IAM-001` | `iam` | `HIGH` | `identity_access` | IAM user with console access lacks MFA | T1078.004 |
 | `CS-AWS-IAM-002` | `iam` | `CRITICAL` | `identity` | AWS Root Account MFA Not Enabled | T1078.004 |
 | `CS-AWS-IAM-003` | `iam` | `CRITICAL` | `identity` | AWS Root Account Access Keys Present | T1078.004 |
@@ -17,10 +24,21 @@ Auto-generated from Python & YAML rule definitions (`17` built-in checks).
 | `CS-AWS-IAM-006` | `iam` | `HIGH` | `identity_access` | IAM Identity Holds Privilege-Escalation Permissions | T1078.004, T1098 |
 | `CS-AWS-IAM-007` | `iam` | `MEDIUM` | `identity_access` | Dormant High-Privilege IAM User or Role (>90 Days Unused) | T1078.004 |
 | `CS-AWS-KMS-001` | `kms` | `MEDIUM` | `encryption` | Customer-Managed KMS Key Rotation Disabled | T1552 |
+| `CS-AWS-LAMBDA-001` | `lambda` | `HIGH` | `exposure` | Lambda Function URL Allows Unauthenticated Public Access | T1190 |
+| `CS-AWS-LAMBDA-002` | `lambda` | `HIGH` | `identity_access` | Lambda Execution Role Grants Administrative or Privilege-Escalation Rights | T1078.004, T1098 |
+| `CS-AWS-RDS-001` | `rds` | `CRITICAL` | `network_exposure` | RDS DB Instance Is Publicly Accessible | T1190, T1530 |
+| `CS-AWS-RDS-002` | `rds` | `HIGH` | `encryption` | RDS DB Instance Storage Encryption Disabled | T1530 |
+| `CS-AWS-RDS-003` | `rds` | `MEDIUM` | `resilience` | RDS Automated Backups Disabled | T1485 |
+| `CS-AWS-RDS-004` | `rds` | `MEDIUM` | `resilience` | RDS Deletion Protection Disabled | T1485 |
 | `CS-AWS-S3-001` | `s3` | `CRITICAL` | `data_exposure` | S3 bucket allows public access | T1530 |
 | `CS-AWS-S3-002` | `s3` | `MEDIUM` | `encryption` | S3 Bucket Default Server-Side Encryption Disabled | T1530 |
 | `CS-AWS-S3-003` | `s3` | `LOW` | `resilience` | S3 Bucket Versioning Disabled | T1485 |
 | `CS-AWS-S3-004` | `s3` | `MEDIUM` | `data-protection` | S3 Bucket Policy Does Not Enforce TLS | T1040 |
+| `CS-AWS-S3-005` | `s3` | `LOW` | `logging` | S3 Bucket Server Access Logging Disabled | T1562.008 |
+| `CS-AWS-SECRETS-001` | `secretsmanager` | `MEDIUM` | `secrets` | Secrets Manager Automatic Rotation Disabled | T1552.001 |
+| `CS-AWS-SNS-001` | `sns` | `HIGH` | `exposure` | SNS Topic Policy Permits Public Access | T1530, T1190 |
+| `CS-AWS-SQS-001` | `sqs` | `HIGH` | `exposure` | SQS Queue Policy Permits Public Access | T1530, T1190 |
+| `CS-AWS-VPC-001` | `ec2` | `HIGH` | `network_exposure` | VPC Network ACL Permits Unrestricted Ingress on Sensitive Ports | T1190 |
 
 ## Detailed Check Reference
 
@@ -32,6 +50,15 @@ Auto-generated from Python & YAML rule definitions (`17` built-in checks).
 - **Required IAM Permissions**: `cloudtrail:DescribeTrails`, `cloudtrail:GetTrailStatus`
 - **Compliance Mappings**: AWS_FSBP: CloudTrail.1, CloudTrail.4, CIS_AWS_v3: 3.1, 3.2, ISO_27001: A.8.15 (partial), NIST_800_53: AU-2, AU-9, PCI_DSS_v4: 10.2.1 (partial), SOC2: CC7.2 (partial)
 - **Known False-Positive Scenarios**: A secondary regional trail alongside an existing compliant multi-region organizational trail.
+
+### `CS-AWS-CONFIG-001` — AWS Config Not Enabled or Not Recording in Region
+
+- **Service / Severity**: `config` / `MEDIUM`
+- **Rationale**: Without an active AWS Config recorder, infrastructure configuration changes lack a historical compliance timeline and drift audit trail.
+
+- **Required IAM Permissions**: `config:DescribeConfigurationRecorders`, `config:DescribeConfigurationRecorderStatus`
+- **Compliance Mappings**: AWS_FSBP: Config.1, CIS_AWS_v3: 3.5, ISO_27001: A.8.15 (partial), NIST_800_53: CM-8, AU-6, PCI_DSS_v4: 10.2.1 (partial), SOC2: CC7.1
+- **Known False-Positive Scenarios**: Unused AWS regions where an Organization SCP denies workload creation.
 
 ### `CS-AWS-EBS-001` — EBS volume or snapshot is unencrypted
 
@@ -66,6 +93,57 @@ Auto-generated from Python & YAML rule definitions (`17` built-in checks).
 - **Required IAM Permissions**: `ec2:DescribeVpcs`, `ec2:DescribeFlowLogs`
 - **Compliance Mappings**: AWS_FSBP: EC2.6, CIS_AWS_v3: 3.9, ISO_27001: A.8.15 (partial), NIST_800_53: AU-2, AU-12, PCI_DSS_v4: 10.2.1 (partial), SOC2: CC7.2 (partial)
 - **Known False-Positive Scenarios**: Unused AWS default VPCs with zero attached ENIs generate no traffic.
+
+### `CS-AWS-EC2-004` — Running EC2 Instance Has Public IPv4 Exposed via Permissive Security Group
+
+- **Service / Severity**: `ec2` / `HIGH`
+- **Rationale**: Combining a directly attached public IPv4 address with a security group opening management or database ports to 0.0.0.0/0 places the EC2 compute host directly in internet attack paths instead of behind an ALB, NAT gateway, or SSM Session Manager.
+- **Required IAM Permissions**: `ec2:DescribeInstances`, `ec2:DescribeSecurityGroups`
+- **Compliance Mappings**: AWS_FSBP: EC2.9, ISO_27001: A.8.20, NIST_800_53: SC-7, PCI_DSS_v4: 1.3.1, SOC2: CC6.6
+- **Known False-Positive Scenarios**: Public web instances whose attached SGs expose only HTTP/HTTPS 80/443 are ignored.; Dedicated bastion hosts tagged Role=bastion are flagged at LOW confidence.
+
+### `CS-AWS-ECR-001` — ECR Repository Lacks Tag Immutability or Scan-on-Push
+
+- **Service / Severity**: `ecr` / `MEDIUM`
+- **Rationale**: Mutable ECR image tags allow an attacker or compromised CI job to overwrite deployed tags (such as v1.2 or latest), while disabled scan-on-push leaves known OS/package CVEs undetected at push time.
+
+- **Required IAM Permissions**: `ecr:DescribeRepositories`
+- **Compliance Mappings**: AWS_FSBP: ECR.1, ECR.2, ISO_27001: A.8.8, NIST_800_53: SI-7, RA-5, PCI_DSS_v4: 6.3.2 (partial), SOC2: CC7.1
+- **Known False-Positive Scenarios**: Development repositories deliberately re-pushing :latest or using Amazon Inspector enhanced registry scanning instead of basic scan-on-push.
+
+### `CS-AWS-ECR-002` — ECR Repository Policy Permits Public Access
+
+- **Service / Severity**: `ecr` / `HIGH`
+- **Rationale**: An ECR private repository policy allowing Principal "*" without OrgID or account restrictions can expose proprietary container images, secrets, or pull/push rights.
+
+- **Required IAM Permissions**: `ecr:DescribeRepositories`, `ecr:GetRepositoryPolicy`
+- **Compliance Mappings**: AWS_FSBP: ECR.3 (partial), ISO_27001: A.8.20 (partial), NIST_800_53: AC-3, PCI_DSS_v4: 1.2.1 (partial), SOC2: CC6.6
+- **Known False-Positive Scenarios**: Public open-source container images intentionally distributed via private ECR with policy Conditions.
+
+### `CS-AWS-ELB-001` — Application Load Balancer HTTP Listener Lacks HTTPS Redirect
+
+- **Service / Severity**: `elbv2` / `MEDIUM`
+- **Rationale**: Plaintext HTTP ALB listeners serving application traffic instead of redirecting to HTTPS expose session tokens, credentials, and API payloads to passive eavesdropping.
+- **Required IAM Permissions**: `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeListeners`
+- **Compliance Mappings**: AWS_FSBP: ELB.1, CIS_AWS_v3: 2.1.2 (partial), ISO_27001: A.8.24, NIST_800_53: SC-8, PCI_DSS_v4: 4.2.1, SOC2: CC6.7
+- **Known False-Positive Scenarios**: Port 80 listener with a 301/302 redirect action to HTTPS (excluded automatically).; Internal-only ALBs behind an encrypted service mesh or VPN (MEDIUM confidence).
+
+### `CS-AWS-ELB-002` — Load Balancer Uses Deprecated TLS Security Policy (< TLS 1.2)
+
+- **Service / Severity**: `elbv2` / `HIGH`
+- **Rationale**: SSL/TLS security policies supporting TLS 1.0 or TLS 1.1 remain vulnerable to protocol downgrade attacks (BEAST, POODLE) and violate modern PCI/NIST mandates.
+- **Required IAM Permissions**: `elasticloadbalancing:DescribeLoadBalancers`, `elasticloadbalancing:DescribeListeners`
+- **Compliance Mappings**: AWS_FSBP: ELB.3, ELB.8, ISO_27001: A.8.24, NIST_800_53: SC-8, SC-13, PCI_DSS_v4: 4.2.1, SOC2: CC6.7
+- **Known False-Positive Scenarios**: Internal ALBs isolated from the internet serving legacy telemetry clients (MEDIUM).
+
+### `CS-AWS-GUARDDUTY-001` — Amazon GuardDuty Not Enabled in Region
+
+- **Service / Severity**: `guardduty` / `MEDIUM`
+- **Rationale**: Amazon GuardDuty analyzes CloudTrail, VPC Flow Logs, and DNS logs for active compromises, credential exfiltration, and anomalous API activity.
+
+- **Required IAM Permissions**: `guardduty:ListDetectors`, `guardduty:GetDetector`
+- **Compliance Mappings**: AWS_FSBP: GuardDuty.1, ISO_27001: A.8.16, NIST_800_53: SI-4, PCI_DSS_v4: 11.5.1 (partial), SOC2: CC7.2
+- **Known False-Positive Scenarios**: Accounts using an equivalent third-party cloud detection platform or SCP-locked unused regions.
 
 ### `CS-AWS-IAM-001` — IAM user with console access lacks MFA
 
@@ -134,6 +212,57 @@ Auto-generated from Python & YAML rule definitions (`17` built-in checks).
 - **Compliance Mappings**: AWS_FSBP: KMS.4, CIS_AWS_v3: 3.8, ISO_27001: A.8.24 (partial), NIST_800_53: SC-12, PCI_DSS_v4: 3.6.4 (partial)
 - **Known False-Positive Scenarios**: Imported key material or asymmetric/HMAC keys do not support AWS automatic key rotation.
 
+### `CS-AWS-LAMBDA-001` — Lambda Function URL Allows Unauthenticated Public Access
+
+- **Service / Severity**: `lambda` / `HIGH`
+- **Rationale**: Lambda Function URLs configured with AuthType=NONE expose an internet-reachable HTTPS endpoint with zero IAM authentication, enabling abuse, denial-of-wallet, and unauthorized backend execution unless cryptographically verified in code.
+- **Required IAM Permissions**: `lambda:ListFunctions`, `lambda:GetFunctionUrlConfig`
+- **Compliance Mappings**: AWS_FSBP: Lambda.1, ISO_27001: A.8.5, NIST_800_53: AC-3, IA-2, PCI_DSS_v4: 8.3.1 (partial), SOC2: CC6.1, CC6.6
+- **Known False-Positive Scenarios**: Public webhook handlers that validate HMAC signatures inside handler code.
+
+### `CS-AWS-LAMBDA-002` — Lambda Execution Role Grants Administrative or Privilege-Escalation Rights
+
+- **Service / Severity**: `lambda` / `HIGH`
+- **Rationale**: A Lambda function assuming an administrative IAM execution role turns any code, dependency, SSRF, or event-injection bug into full AWS account compromise.
+- **Required IAM Permissions**: `lambda:ListFunctions`, `iam:ListRoles`, `iam:GetPolicyVersion`
+- **Compliance Mappings**: AWS_FSBP: Lambda.2 (partial), CIS_AWS_v3: 1.16 (partial), ISO_27001: A.5.15, NIST_800_53: AC-6, PCI_DSS_v4: 7.2.2, SOC2: CC6.3
+- **Known False-Positive Scenarios**: Provisioning automation tagged AdminAutomation=true (MEDIUM confidence).
+
+### `CS-AWS-RDS-001` — RDS DB Instance Is Publicly Accessible
+
+- **Service / Severity**: `rds` / `CRITICAL`
+- **Rationale**: PubliclyAccessible=true assigns a public IPv4 address and public DNS resolution to the database instance. Any overly permissive VPC security group rule immediately exposes the database engine directly to internet scanning and brute-force attacks.
+- **Required IAM Permissions**: `rds:DescribeDBInstances`, `ec2:DescribeSecurityGroups`
+- **Compliance Mappings**: AWS_FSBP: RDS.2, CIS_AWS_v3: 2.3.2, ISO_27001: A.8.20, NIST_800_53: AC-3, SC-7, PCI_DSS_v4: 1.3.1, SOC2: CC6.6
+- **Known False-Positive Scenarios**: Attached VPC security groups currently deny 0.0.0.0/0 and ::/0, reducing immediate internet reachability (MEDIUM confidence; violates defense-in-depth).; Temporary migration sandbox explicitly tagged PublicDBException=true (LOW confidence).
+
+### `CS-AWS-RDS-002` — RDS DB Instance Storage Encryption Disabled
+
+- **Service / Severity**: `rds` / `HIGH`
+- **Rationale**: Unencrypted RDS DB instances, read replicas, and automated snapshots expose database files and backups if underlying storage media or snapshots are copied.
+
+- **Required IAM Permissions**: `rds:DescribeDBInstances`
+- **Compliance Mappings**: AWS_FSBP: RDS.3, CIS_AWS_v3: 2.3.1, ISO_27001: A.8.24, NIST_800_53: SC-28, PCI_DSS_v4: 3.5.1, SOC2: CC6.1
+- **Known False-Positive Scenarios**: Non-sensitive public reference datasets in ephemeral sandbox databases.
+
+### `CS-AWS-RDS-003` — RDS Automated Backups Disabled
+
+- **Service / Severity**: `rds` / `MEDIUM`
+- **Rationale**: Setting BackupRetentionPeriod to 0 disables automated RDS snapshots and point-in-time recovery, preventing recovery from accidental deletion or ransomware.
+
+- **Required IAM Permissions**: `rds:DescribeDBInstances`
+- **Compliance Mappings**: AWS_FSBP: RDS.11, ISO_27001: A.8.13, NIST_800_53: CP-9, PCI_DSS_v4: 12.10.1 (partial), SOC2: A1.2
+- **Known False-Positive Scenarios**: Ephemeral CI test databases rebuilt cleanly from fixtures on every run.
+
+### `CS-AWS-RDS-004` — RDS Deletion Protection Disabled
+
+- **Service / Severity**: `rds` / `MEDIUM`
+- **Rationale**: Without DeletionProtection enabled, a single API call or Terraform plan mistake can permanently destroy an RDS instance and its automated backups.
+
+- **Required IAM Permissions**: `rds:DescribeDBInstances`
+- **Compliance Mappings**: AWS_FSBP: RDS.7, ISO_27001: A.8.13 (partial), NIST_800_53: CP-9 (partial), SOC2: A1.2 (partial)
+- **Known False-Positive Scenarios**: Temporary preview-environment databases meant to tear down automatically on PR close.
+
 ### `CS-AWS-S3-001` — S3 bucket allows public access
 
 - **Service / Severity**: `s3` / `CRITICAL`
@@ -168,3 +297,47 @@ Auto-generated from Python & YAML rule definitions (`17` built-in checks).
 - **Required IAM Permissions**: `s3:GetBucketPolicy`
 - **Compliance Mappings**: AWS_FSBP: S3.5, CIS_AWS_v3: 2.1.2, ISO_27001: A.8.24 (partial), NIST_800_53: SC-8, PCI_DSS_v4: 4.2.1 (partial), SOC2: CC6.7 (partial)
 - **Known False-Positive Scenarios**: Buckets restricted to CloudFront OAC or static HTTP websites enforce TLS at the CDN/edge layer.
+
+### `CS-AWS-S3-005` — S3 Bucket Server Access Logging Disabled
+
+- **Service / Severity**: `s3` / `LOW`
+- **Rationale**: Enabling S3 server access logging records requester IP, request time, and object operations for forensic investigations when CloudTrail S3 data events are not enabled.
+
+- **Required IAM Permissions**: `s3:GetBucketLogging`
+- **Compliance Mappings**: AWS_FSBP: S3.9, CIS_AWS_v3: 3.6 (partial), ISO_27001: A.8.15 (partial), NIST_800_53: AU-2, AU-12, PCI_DSS_v4: 10.2.1 (partial), SOC2: CC7.2 (partial)
+- **Known False-Positive Scenarios**: Log-destination buckets themselves must not log back to themselves recursively.; Accounts capturing CloudTrail S3 object-level data events already maintain request audit trails.
+
+### `CS-AWS-SECRETS-001` — Secrets Manager Automatic Rotation Disabled
+
+- **Service / Severity**: `secretsmanager` / `MEDIUM`
+- **Rationale**: Long-lived unrotated credentials in AWS Secrets Manager widen the blast radius of credential leaks, insider threats, and backup exposure.
+
+- **Required IAM Permissions**: `secretsmanager:ListSecrets`
+- **Compliance Mappings**: AWS_FSBP: SecretsManager.1, ISO_27001: A.5.17 (partial), NIST_800_53: IA-5, SC-12, PCI_DSS_v4: 8.3.9 (partial), SOC2: CC6.1 (partial)
+- **Known False-Positive Scenarios**: Third-party SaaS webhook signing keys or certificates rotated externally.
+
+### `CS-AWS-SNS-001` — SNS Topic Policy Permits Public Access
+
+- **Service / Severity**: `sns` / `HIGH`
+- **Rationale**: An SNS topic resource policy with Principal "*" and no restrictive SourceAccount, OrgID, or SourceArn Condition allows anonymous AWS principals to publish or subscribe.
+
+- **Required IAM Permissions**: `sns:ListTopics`, `sns:GetTopicAttributes`
+- **Compliance Mappings**: AWS_FSBP: SNS.2 (partial), ISO_27001: A.8.20 (partial), NIST_800_53: AC-3, PCI_DSS_v4: 1.2.1 (partial), SOC2: CC6.6
+- **Known False-Positive Scenarios**: Topics restricted by a Condition whose custom key was conservatively rated MEDIUM confidence.
+
+### `CS-AWS-SQS-001` — SQS Queue Policy Permits Public Access
+
+- **Service / Severity**: `sqs` / `HIGH`
+- **Rationale**: An SQS queue policy allowing Principal "*" without strong Condition scoping lets untrusted callers inject poison messages, read queue items, or enumerate metadata.
+
+- **Required IAM Permissions**: `sqs:ListQueues`, `sqs:GetQueueAttributes`
+- **Compliance Mappings**: AWS_FSBP: SQS.2 (partial), ISO_27001: A.8.20 (partial), NIST_800_53: AC-3, PCI_DSS_v4: 1.2.1 (partial), SOC2: CC6.6
+- **Known False-Positive Scenarios**: Queues using Condition blocks evaluated conservatively at MEDIUM confidence.
+
+### `CS-AWS-VPC-001` — VPC Network ACL Permits Unrestricted Ingress on Sensitive Ports
+
+- **Service / Severity**: `ec2` / `HIGH`
+- **Rationale**: Network ACLs allowing ingress from 0.0.0.0/0 or ::/0 on SSH/RDP/database ports or all protocols (-1) before any preceding Deny rule remove subnet-level defense in depth.
+- **Required IAM Permissions**: `ec2:DescribeNetworkAcls`
+- **Compliance Mappings**: AWS_FSBP: EC2.21, CIS_AWS_v3: 5.1, ISO_27001: A.8.20, NIST_800_53: AC-4, SC-7, PCI_DSS_v4: 1.2.1, SOC2: CC6.6
+- **Known False-Positive Scenarios**: Default VPC NACL relies on downstream SGs and carries lower priority (MEDIUM confidence).; NACL with zero subnet associations cannot admit traffic (LOW confidence).; Higher-priority (lower rule number) Deny rule already blocks 0.0.0.0/0 (not flagged).

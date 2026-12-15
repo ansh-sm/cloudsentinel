@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
 ### Added
+- Multi-service `AttackGraphBuilder` correlation (`Internet -> Lambda URL -> Role -> Secret`, `Internet -> ALB -> SG -> RDS`, `Internet -> Public RDS`), injection-safe Neo4j Cypher exporter (`sentinel attack-paths --format cypher`, `sentinel report --format attack-cypher`), CodeQL & OpenSSF Scorecard CI workflows, structured `.github/ISSUE_TEMPLATE/` forms, refreshed `docs/CHECKS.md` (`35` checks), and `ADR-0011` (`#72`).
 - 18 expanded AWS checks (`CS-AWS-S3-005`, `CS-AWS-RDS-001..004`, `CS-AWS-LAMBDA-001..002`, `CS-AWS-SECRETS-001`, `CS-AWS-SNS-001`, `CS-AWS-SQS-001`, `CS-AWS-ELB-001..002`, `CS-AWS-ECR-001..002`, `CS-AWS-VPC-001`, `CS-AWS-EC2-004`, `CS-AWS-CONFIG-001`, `CS-AWS-GUARDDUTY-001` — `35` built-in checks total) with Checkov-clean (`336/336`, `0` skips) Terraform `>= 1.5` remediation templates, preflight checks, and HCL2 AST patch support (`#71`).
 - Strictly read-only collectors for RDS (`RDSCollector`), Lambda + Function URLs (`LambdaCollector`), Secrets Manager (`SecretsManagerCollector`), SNS & SQS resource policies (`SNSCollector`, `SQSCollector`), ELBv2 (`ELBv2Collector`), ECR (`ECRCollector`), AWS Config (`ConfigCollector`), GuardDuty (`GuardDutyCollector`), plus S3 `GetBucketLogging` & EC2 `DescribeNetworkAcls`, synced across `docs/iam-policy.json`, Checkov-clean `deploy/terraform/aws-scanner`, and `sentinel scan --service|--all-services` (`#70`).
 

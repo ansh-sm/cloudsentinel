@@ -55,9 +55,17 @@ def _extract_policy_docs(resource: Resource) -> list[dict[str, Any]]:
     return docs
 
 
-def _policy_grants_s3_access(docs: Sequence[dict[str, Any]], bucket_name: str) -> str | None:
-    """Return granted S3 privilege description if docs allow access to bucket_name."""
-    bucket_arn = f"arn:aws:s3:::{bucket_name}"
+def _policy_grants_service_access(
+    docs: Sequence[dict[str, Any]],
+    *,
+    wildcard_actions: set[str],
+    data_prefixes: tuple[str, ...],
+    target_arns: tuple[str, ...],
+    arn_prefix_match: bool = True,
+    broad_desc: str,
+    scoped_desc: str,
+) -> str | None:
+    """Return granted privilege description if identity policy docs allow target access."""
     for doc in docs:
         stmts = _as_list(doc.get("Statement"))
         for stmt in stmts:
@@ -65,22 +73,30 @@ def _policy_grants_s3_access(docs: Sequence[dict[str, Any]], bucket_name: str) -
                 continue
             actions = [str(a).lower() for a in _as_list(stmt.get("Action"))]
             resources = [str(r) for r in _as_list(stmt.get("Resource"))]
-            s3_broad = any(a in {"*", "*:*", "s3:*"} for a in actions)
-            s3_data = any(
-                a.startswith("s3:get") or a.startswith("s3:put") or a.startswith("s3:list")
-                for a in actions
-            )
-            if not (s3_broad or s3_data):
+            is_broad = any(a in wildcard_actions for a in actions)
+            is_data = any(a.startswith(prefix) for a in actions for prefix in data_prefixes)
+            if not (is_broad or is_data):
                 continue
             for res in resources:
-                if (
-                    res == "*"
-                    or res == "arn:aws:s3:::*"
-                    or res == bucket_arn
-                    or res.startswith(f"{bucket_arn}/")
-                ):
-                    return "full s3:* / admin wildcard" if s3_broad else "s3 object data access"
+                if res == "*" or res in target_arns:
+                    return broad_desc if is_broad else scoped_desc
+                if arn_prefix_match and any(res.startswith(f"{arn}/") for arn in target_arns):
+                    return broad_desc if is_broad else scoped_desc
     return None
+
+
+def _policy_grants_s3_access(docs: Sequence[dict[str, Any]], bucket_name: str) -> str | None:
+    """Return granted S3 privilege description if docs allow access to bucket_name."""
+    bucket_arn = f"arn:aws:s3:::{bucket_name}"
+    return _policy_grants_service_access(
+        docs,
+        wildcard_actions={"*", "*:*", "s3:*"},
+        data_prefixes=("s3:get", "s3:put", "s3:list"),
+        target_arns=(bucket_arn, "arn:aws:s3:::*"),
+        arn_prefix_match=True,
+        broad_desc="full s3:* / admin wildcard",
+        scoped_desc="s3 object data access",
+    )
 
 
 def _sg_open_sensitive_ports(
@@ -167,6 +183,10 @@ class AttackGraphBuilder:
         roles: list[Resource] = []
         users: list[Resource] = []
         buckets: list[Resource] = []
+        lbs: list[Resource] = []
+        lambdas: list[Resource] = []
+        secrets: list[Resource] = []
+        dbs: list[Resource] = []
 
         for r in resources:
             redacted_uid = redact_sensitive_text(r.uid)
@@ -237,6 +257,54 @@ class AttackGraphBuilder:
                         resource_uid=redacted_uid,
                         severity=top_sev,
                         metadata={"sensitivity": r.context.data_sensitivity.value},
+                    )
+                )
+            elif r.resource_type == "aws_lb":
+                lbs.append(r)
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="load_balancer",
+                        label=f"LB:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                        metadata={"scheme": str(r.attributes.get("scheme", ""))},
+                    )
+                )
+            elif r.resource_type == "aws_lambda_function":
+                lambdas.append(r)
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="serverless",
+                        label=f"Lambda:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                        metadata={"auth_type": str(r.attributes.get("auth_type") or "")},
+                    )
+                )
+            elif r.resource_type == "aws_secretsmanager_secret":
+                secrets.append(r)
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="secret",
+                        label=f"Secret:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                        metadata={"sensitivity": SensitivityLevel.RESTRICTED.value},
+                    )
+                )
+            elif r.resource_type == "aws_db_instance":
+                dbs.append(r)
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="database",
+                        label=f"RDS:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                        metadata={"engine": str(r.attributes.get("engine", ""))},
                     )
                 )
 
@@ -350,7 +418,126 @@ class AttackGraphBuilder:
                         )
                     )
 
-        # 3b. IAM privilege-escalation edges (PassRole, AssumeRole, Policy/Trust abuse)
+        # 3b. ALB -> SG and Lambda URL -> Role -> Secrets / RDS edges
+        for lb in lbs:
+            lb_uid = redact_sensitive_text(lb.uid)
+            if str(lb.attributes.get("scheme") or "").lower() == "internet-facing":
+                _add_edge(
+                    AttackEdge(
+                        source_id=_INTERNET_NODE_ID,
+                        target_id=lb_uid,
+                        relation="EXPOSES_LOAD_BALANCER",
+                        evidence="Internet-facing ALB/NLB accepts external traffic",
+                    )
+                )
+            for gid in _as_list(lb.attributes.get("security_groups")):
+                sg_res = sgs_by_id.get(str(gid))
+                if sg_res is not None:
+                    _add_edge(
+                        AttackEdge(
+                            source_id=lb_uid,
+                            target_id=redact_sensitive_text(sg_res.uid),
+                            relation="ROUTES_TO_SG",
+                            evidence="Load balancer forwards traffic through security group",
+                        )
+                    )
+
+        for fn in lambdas:
+            fn_uid = redact_sensitive_text(fn.uid)
+            if (
+                fn.attributes.get("url_evaluated") is True
+                and fn.attributes.get("function_url")
+                and str(fn.attributes.get("auth_type") or "").upper() == "NONE"
+            ):
+                _add_edge(
+                    AttackEdge(
+                        source_id=_INTERNET_NODE_ID,
+                        target_id=fn_uid,
+                        relation="EXPOSES_FUNCTION_URL",
+                        evidence="Lambda Function URL permits unauthenticated AuthType=NONE",
+                    )
+                )
+            fn_role_arn = str(fn.attributes.get("role_arn") or "")
+            if fn_role_arn:
+                for role in roles:
+                    r_arn = str(role.attributes.get("arn") or "")
+                    if r_arn == fn_role_arn or role.name == fn_role_arn.split("/")[-1]:
+                        _add_edge(
+                            AttackEdge(
+                                source_id=fn_uid,
+                                target_id=redact_sensitive_text(role.uid),
+                                relation="ASSUMES_EXECUTION_ROLE",
+                                evidence="Lambda executes with IAM execution role",
+                            )
+                        )
+
+        for sec in secrets:
+            sec_uid = redact_sensitive_text(sec.uid)
+            sec_arn = str(sec.attributes.get("arn") or sec.native_id)
+            for role in roles:
+                sec_grant = _policy_grants_service_access(
+                    _extract_policy_docs(role),
+                    wildcard_actions={"*", "*:*", "secretsmanager:*"},
+                    data_prefixes=("secretsmanager:getsecretvalue", "secretsmanager:describe"),
+                    target_arns=(sec_arn, "arn:aws:secretsmanager:*:*:secret:*"),
+                    arn_prefix_match=False,
+                    broad_desc="secretsmanager:* / admin wildcard",
+                    scoped_desc="GetSecretValue access",
+                )
+                if sec_grant:
+                    _add_edge(
+                        AttackEdge(
+                            source_id=redact_sensitive_text(role.uid),
+                            target_id=sec_uid,
+                            relation="READS_SECRET",
+                            evidence=f"IAM role grants {sec_grant}",
+                        )
+                    )
+
+        for db in dbs:
+            db_uid = redact_sensitive_text(db.uid)
+            db_arn = str(db.attributes.get("arn") or db.native_id)
+            if bool(db.attributes.get("publicly_accessible")):
+                _add_edge(
+                    AttackEdge(
+                        source_id=_INTERNET_NODE_ID,
+                        target_id=db_uid,
+                        relation="PUBLIC_RDS_ACCESS",
+                        evidence="RDS DB instance has PubliclyAccessible=true",
+                    )
+                )
+            for gid in _as_list(db.attributes.get("vpc_security_group_ids")):
+                sg_res = sgs_by_id.get(str(gid))
+                if sg_res is not None:
+                    _add_edge(
+                        AttackEdge(
+                            source_id=redact_sensitive_text(sg_res.uid),
+                            target_id=db_uid,
+                            relation="ALLOWS_DB_INGRESS",
+                            evidence="VPC security group attached to RDS DB instance",
+                        )
+                    )
+            for role in roles:
+                db_grant = _policy_grants_service_access(
+                    _extract_policy_docs(role),
+                    wildcard_actions={"*", "*:*", "rds:*"},
+                    data_prefixes=("rds-db:connect", "rds:describedb"),
+                    target_arns=(db_arn, "arn:aws:rds-db:*:*:dbuser:*/*"),
+                    arn_prefix_match=False,
+                    broad_desc="rds:* / admin wildcard",
+                    scoped_desc="rds-db:connect IAM DB auth",
+                )
+                if db_grant:
+                    _add_edge(
+                        AttackEdge(
+                            source_id=redact_sensitive_text(role.uid),
+                            target_id=db_uid,
+                            relation="ACCESSES_DB",
+                            evidence=f"IAM role grants {db_grant}",
+                        )
+                    )
+
+        # 3c. IAM privilege-escalation edges (PassRole, AssumeRole, Policy/Trust abuse)
         privesc_hits: list[tuple[str, Resource, list[Any]]] = []
         for identity in (*users, *roles):
             id_uid = redact_sensitive_text(identity.uid)
@@ -482,6 +669,83 @@ class AttackGraphBuilder:
                             edges=path_edges,
                             mitre_attack=mitre,
                             remediation_priority=priority,
+                        )
+                    )
+
+        # Extract multi-service toxic combinations reaching Secrets Manager or RDS
+        for target_res, is_sensitive, mitre_tup, fix_hint in [
+            *[
+                (
+                    s,
+                    True,
+                    ("T1190", "T1552.001"),
+                    (
+                        "Enforce AWS_IAM on Function URLs / close open SGs and scope Secrets "
+                        "Manager IAM permissions."
+                    ),
+                )
+                for s in secrets
+            ],
+            *[
+                (
+                    d,
+                    True,
+                    ("T1190", "T1530"),
+                    (
+                        "Disable PubliclyAccessible on RDS, restrict DB security groups, and "
+                        "isolate subnets."
+                    ),
+                )
+                for d in dbs
+            ],
+        ]:
+            t_uid = redact_sensitive_text(target_res.uid)
+            if t_uid not in g or not nx.has_path(g, _INTERNET_NODE_ID, t_uid):
+                continue
+            for raw_path in nx.all_simple_paths(
+                g, source=_INTERNET_NODE_ID, target=t_uid, cutoff=6
+            ):
+                path_nodes = tuple(node_map[nid] for nid in raw_path)
+                path_edges = tuple(
+                    edge_lookup[(raw_path[i], raw_path[i + 1])] for i in range(len(raw_path) - 1)
+                )
+                has_fn_url = any(e.relation == "EXPOSES_FUNCTION_URL" for e in path_edges)
+                has_open_sg = any(e.relation == "EXPOSES_PORT" for e in path_edges)
+                has_pub_rds = any(e.relation == "PUBLIC_RDS_ACCESS" for e in path_edges)
+                if len(raw_path) == 2 and not has_pub_rds:
+                    continue
+                sev = (
+                    Severity.CRITICAL
+                    if (has_fn_url or has_open_sg or has_pub_rds or is_sensitive)
+                    else Severity.HIGH
+                )
+                conf = (
+                    Confidence.HIGH
+                    if (has_fn_url or has_open_sg or has_pub_rds)
+                    else Confidence.MEDIUM
+                )
+                score = min(
+                    100.0,
+                    75.0
+                    + (15.0 if has_fn_url else 0.0)
+                    + (10.0 if (has_open_sg or has_pub_rds) else 0.0),
+                )
+                chain_desc = " -> ".join(n.label for n in path_nodes[1:])
+                pid = _compute_path_id("toxic_combination", raw_path)
+                if pid not in seen_ids:
+                    seen_ids.add(pid)
+                    detected_paths.append(
+                        AttackPath(
+                            path_id=pid,
+                            category="toxic_combination",
+                            title=f"Toxic chain: Internet -> {chain_desc}",
+                            severity=sev,
+                            confidence=conf,
+                            risk_score=score,
+                            nodes=path_nodes,
+                            edges=path_edges,
+                            mitre_attack=mitre_tup,
+                            remediation_priority=fix_hint,
                         )
                     )
 

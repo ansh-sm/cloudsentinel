@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from importlib import resources as pkg_resources
 from typing import Any
 
@@ -34,6 +35,18 @@ def _mermaid_label(text: str) -> str:
     for ch in ('"', "'", "`", "[", "]", "(", ")", "{", "}", "<", ">", ";", "\n", "\r"):
         cleaned = cleaned.replace(ch, " ")
     return " ".join(cleaned.split())
+
+
+def _cypher_str(text: str) -> str:
+    cleaned = sanitize_terminal_text(redact_sensitive_text(text))
+    cleaned = cleaned.replace("\\", "\\\\").replace("'", "\\'")
+    cleaned = cleaned.replace("\n", " ").replace("\r", " ")
+    return cleaned
+
+
+def _cypher_ident(raw: str, default: str = "RELATES_TO") -> str:
+    safe = re.sub(r"[^A-Za-z0-9_]", "_", raw.strip())
+    return safe or default
 
 
 class AttackGraphReporter:
@@ -101,6 +114,50 @@ class AttackGraphReporter:
 
         if not declared_nodes:
             lines.append('  clean["No toxic combinations or IAM privilege-escalation paths"]')
+
+        return "\n".join(lines).rstrip() + "\n"
+
+    def render_cypher(self, result: ScanResult) -> str:
+        """Render the attack graph as injection-safe idempotent Neo4j Cypher MERGE statements."""
+        payload = self._build_payload(result)
+        target_lbl = _cypher_str(str(payload["target_label"]))
+        lines = [
+            f"// CloudSentinel Neo4j Cypher Export (scan_id={_cypher_str(result.scan_id)})",
+            f"// Target: {target_lbl}",
+        ]
+        declared_nodes: set[str] = set()
+        emitted_edges: set[tuple[str, str, str]] = set()
+
+        for node in payload["nodes"]:
+            nid = str(node["node_id"])
+            var = _mermaid_id(nid)
+            if var in declared_nodes:
+                continue
+            declared_nodes.add(var)
+            ntype = _cypher_ident(str(node.get("node_type", "Resource")).title(), "Resource")
+            lbl = _cypher_str(str(node.get("label", nid)))
+            sev = _cypher_str(str(node.get("severity", "INFO")))
+            lines.append(
+                f"MERGE ({var}:CloudSentinelNode:{ntype} {{uid: '{_cypher_str(nid)}'}})\n"
+                f"  SET {var}.label = '{lbl}', {var}.severity = '{sev}', "
+                f"{var}.node_type = '{_cypher_str(str(node.get('node_type', 'resource')))}';"
+            )
+
+        for edge in payload["edges"]:
+            src = _mermaid_id(str(edge["source_id"]))
+            dst = _mermaid_id(str(edge["target_id"]))
+            if src not in declared_nodes or dst not in declared_nodes:
+                continue
+            rel = _cypher_ident(str(edge.get("relation", "RELATES_TO")).upper())
+            sig = (src, rel, dst)
+            if sig in emitted_edges:
+                continue
+            emitted_edges.add(sig)
+            ev = _cypher_str(str(edge.get("evidence", "")))
+            lines.append(f"MERGE ({src})-[:{rel} {{evidence: '{ev}'}}]->({dst});")
+
+        if not declared_nodes:
+            lines.append("// No nodes or attack paths present in scan result.")
 
         return "\n".join(lines).rstrip() + "\n"
 

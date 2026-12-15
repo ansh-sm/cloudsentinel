@@ -1,0 +1,26 @@
+name: New Security Check Proposal
+description: Propose a built-in check with compliance mappings, false-positive controls, and Terraform fix
+title: "[Check]: CS-AWS-"
+labels: ["enhancement", "security"]
+body:
+  - type: input
+    id: service
+    attributes:
+      label: AWS service & read-only API call(s)
+      placeholder: "e.g., rds:DescribeDBInstances"
+    validations:
+      required: true
+  - type: textarea
+    id: false_positives
+    attributes:
+      label: Known false-positive scenarios & confidence adjustments
+      description: When should CloudSentinel suppress or lower confidence instead of crying wolf?
+    validations:
+      required: true
+  - type: textarea
+    id: remediation
+    attributes:
+      label: Terraform (>= 1.5) remediation & blast radius
+      description: What resource/import block fixes this safely without recreating stateful infrastructure?
+    validations:
+      required: true

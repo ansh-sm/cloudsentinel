@@ -14,3 +14,4 @@ Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
 | [ADR-0008](adr/0008-attack-path-graph-modeling.md) | Bounded NetworkX reachability (`cutoff=6`/`4`), Condition/LastUsed confidence scaling, and zero-CDN SVG viewer | Accepted |
 | [ADR-0009](adr/0009-iac-patching-and-verification-rails.md) | Dry-run-by-default IaC patching, fail-closed allow-list + approval audit rails, and targeted fail-loud verification | Accepted |
 | [ADR-0010](adr/0010-dashboard-exporters-and-fargate-deployment.md) | Authenticated zero-CDN Web Dashboard, HTTPS-only dry-run notifiers, and Checkov-clean Fargate module | Accepted |
+| [ADR-0011](adr/0011-expanded-services-and-cypher-graph.md) | Opt-in 15-service scope (`--all-services`), Checkov-clean M8 remediations, and injection-safe Neo4j Cypher export | Accepted |
