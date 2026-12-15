@@ -32,11 +32,20 @@ from cloudsentinel.core.sanitizers import redact_account_id
 from cloudsentinel.graph import AttackGraphBuilder
 from cloudsentinel.providers.aws.collectors import (
     CloudTrailCollector,
+    ConfigCollector,
     EBSCollector,
     EC2Collector,
+    ECRCollector,
+    ELBv2Collector,
+    GuardDutyCollector,
     IAMCollector,
     KMSCollector,
+    LambdaCollector,
+    RDSCollector,
     S3Collector,
+    SecretsManagerCollector,
+    SNSCollector,
+    SQSCollector,
 )
 from cloudsentinel.providers.aws.session import (
     AWSSessionManager,
@@ -78,6 +87,15 @@ def _collect_for_session(sm: AWSSessionManager, scope: ScanScope) -> CollectionR
         "ebs": EBSCollector(sm),
         "kms": KMSCollector(sm),
         "cloudtrail": CloudTrailCollector(sm),
+        "rds": RDSCollector(sm),
+        "lambda": LambdaCollector(sm),
+        "secretsmanager": SecretsManagerCollector(sm),
+        "sns": SNSCollector(sm),
+        "sqs": SQSCollector(sm),
+        "elbv2": ELBv2Collector(sm),
+        "ecr": ECRCollector(sm),
+        "config": ConfigCollector(sm),
+        "guardduty": GuardDutyCollector(sm),
     }
     active_collectors: list[CloudCollector] = [
         collector_map[svc]  # type: ignore[misc]

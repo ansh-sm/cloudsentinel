@@ -68,6 +68,7 @@ class S3Collector:
             "s3:GetBucketWebsite",
             "s3:GetBucketEncryption",
             "s3:GetBucketVersioning",
+            "s3:GetBucketLogging",
             "s3:GetBucketTagging",
             "s3:GetAccountPublicAccessBlock",
         )
@@ -159,6 +160,9 @@ class S3Collector:
             website_enabled = self._get_bucket_website(s3, name, uid, scope, issues)
             enc_algo, enc_evaluated = self._get_bucket_encryption(s3, name, uid, scope, issues)
             ver_status, ver_evaluated = self._get_bucket_versioning(s3, name, uid, scope, issues)
+            log_enabled, log_target, log_evaluated = self._get_bucket_logging(
+                s3, name, uid, scope, issues
+            )
             tags = self._get_bucket_tags(s3, name, uid, scope, issues)
 
             unevaluated: list[str] = []
@@ -174,6 +178,8 @@ class S3Collector:
                 unevaluated.append("encryption")
             if not ver_evaluated:
                 unevaluated.append("versioning")
+            if not log_evaluated:
+                unevaluated.append("logging")
 
             # Determine exposure hint for risk modeling without treating denied calls as safe
             effectively_blocked = (
@@ -223,6 +229,9 @@ class S3Collector:
                         "encryption_evaluated": enc_evaluated,
                         "versioning_status": ver_status,
                         "versioning_evaluated": ver_evaluated,
+                        "logging_enabled": log_enabled,
+                        "logging_target_bucket": log_target,
+                        "logging_evaluated": log_evaluated,
                         "enforces_tls": policy_analysis.enforces_tls if policy_analysis else False,
                         "oac_restricted": (
                             policy_analysis.oac_restricted if policy_analysis else False
@@ -430,6 +439,29 @@ class S3Collector:
                 )
             )
             return None, False
+
+    def _get_bucket_logging(
+        self, s3: Any, bucket: str, uid: str, scope: ScanScope, issues: list[EvaluationIssue]
+    ) -> tuple[bool | None, str | None, bool]:
+        try:
+            resp = self._sm.call(s3.get_bucket_logging, Bucket=bucket)
+            enabled = resp.get("LoggingEnabled") if isinstance(resp, dict) else None
+            if isinstance(enabled, dict) and enabled.get("TargetBucket"):
+                return True, str(enabled["TargetBucket"]), True
+            return False, None, True
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code", ""))
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.s3",
+                    resource_uid=uid,
+                    reason=reason,
+                    message=f"s3:GetBucketLogging({bucket}): {msg}",
+                    raw_error_code=code,
+                )
+            )
+            return None, None, False
 
 
 def _is_pab_blocking_public(
