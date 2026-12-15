@@ -360,3 +360,6 @@ def analyze_bucket_policy(policy_raw: str | dict[str, Any] | None) -> PolicyAnal
         enforces_tls=enforces_tls,
         oac_restricted=oac_restricted,
     )
+
+
+analyze_resource_policy = analyze_bucket_policy

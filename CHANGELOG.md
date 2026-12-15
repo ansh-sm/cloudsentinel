@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Strictly read-only collectors for RDS (`RDSCollector`), Lambda + Function URLs (`LambdaCollector`), Secrets Manager (`SecretsManagerCollector`), SNS & SQS resource policies (`SNSCollector`, `SQSCollector`), ELBv2 (`ELBv2Collector`), ECR (`ECRCollector`), AWS Config (`ConfigCollector`), GuardDuty (`GuardDutyCollector`), plus S3 `GetBucketLogging` & EC2 `DescribeNetworkAcls`, synced across `docs/iam-policy.json`, Checkov-clean `deploy/terraform/aws-scanner`, and `sentinel scan --service|--all-services` (`#70`).
+
 ## [1.0.0] - 2026-12-14
 
 ### Added

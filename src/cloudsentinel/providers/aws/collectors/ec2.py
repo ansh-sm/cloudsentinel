@@ -41,6 +41,7 @@ class EC2Collector:
             "ec2:DescribeInstances",
             "ec2:DescribeVpcs",
             "ec2:DescribeFlowLogs",
+            "ec2:DescribeNetworkAcls",
         )
 
     def collect(self, scope: ScanScope) -> CollectionResult:
@@ -128,6 +129,9 @@ class EC2Collector:
             resources.extend(self._build_instance_resources(account_id, region, instance_dicts))
             resources.extend(
                 self._collect_vpc_resources(ec2, account_id, region, enis_by_vpc, scope, issues)
+            )
+            resources.extend(
+                self._collect_network_acl_resources(ec2, account_id, region, scope, issues)
             )
 
         return CollectionResult(
@@ -290,6 +294,74 @@ class EC2Collector:
                         exposure=ExposureLevel.VPC_INTERNAL,
                         internet_reachable=False,
                     ),
+                )
+            )
+        return built
+
+    def _collect_network_acl_resources(
+        self,
+        ec2: Any,
+        account_id: str,
+        region: str,
+        scope: ScanScope,
+        issues: list[EvaluationIssue],
+    ) -> list[Resource]:
+        built: list[Resource] = []
+        try:
+            paginator = ec2.get_paginator("describe_network_acls")
+            for page in paginator.paginate():
+                self._sm.rate_limiter.acquire()
+                for acl in page.get("NetworkAcls", []):
+                    acl_id = str(acl.get("NetworkAclId", ""))
+                    if not acl_id:
+                        continue
+                    tags = _ec2_tags_to_dict(acl.get("Tags"))
+                    name = tags.get("Name", acl_id)
+                    uid = Resource.make_uid(
+                        provider=ProviderType.AWS,
+                        account_id=account_id,
+                        region=region,
+                        service="ec2",
+                        native_id=acl_id,
+                    )
+                    entries = list(acl.get("Entries", []))
+                    sub_assocs = [
+                        str(a.get("SubnetId", ""))
+                        for a in acl.get("Associations", [])
+                        if isinstance(a, dict) and a.get("SubnetId")
+                    ]
+                    built.append(
+                        Resource(
+                            uid=uid,
+                            provider=ProviderType.AWS,
+                            account_id=account_id,
+                            region=region,
+                            service="ec2",
+                            resource_type="aws_network_acl",
+                            native_id=acl_id,
+                            name=name,
+                            tags=tags,
+                            attributes={
+                                "network_acl_id": acl_id,
+                                "vpc_id": str(acl.get("VpcId", "")),
+                                "is_default": bool(acl.get("IsDefault", False)),
+                                "entries": entries,
+                                "subnet_associations": sub_assocs,
+                            },
+                            context=ExposureContext(
+                                exposure=ExposureLevel.VPC_INTERNAL,
+                                attached_to=tuple(sub_assocs),
+                            ),
+                        )
+                    )
+        except ClientError as exc:
+            reason, msg = classify_client_error(exc, use_localstack=scope.use_localstack)
+            issues.append(
+                EvaluationIssue(
+                    collector="aws.ec2",
+                    reason=reason,
+                    message=f"ec2:DescribeNetworkAcls({region}): {msg}",
+                    raw_error_code=str(exc.response.get("Error", {}).get("Code", "")),
                 )
             )
         return built

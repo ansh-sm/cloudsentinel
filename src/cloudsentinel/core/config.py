@@ -11,6 +11,25 @@ from cloudsentinel.core.models import ProviderType
 
 _ACCOUNT_ID_RE = re.compile(r"^\d{12}$")
 
+CORE_AWS_SERVICES: tuple[str, ...] = ("s3", "iam", "ec2", "ebs", "kms", "cloudtrail")
+ALL_AWS_SERVICES: tuple[str, ...] = (
+    "s3",
+    "iam",
+    "ec2",
+    "ebs",
+    "kms",
+    "cloudtrail",
+    "rds",
+    "lambda",
+    "secretsmanager",
+    "sns",
+    "sqs",
+    "elbv2",
+    "ecr",
+    "config",
+    "guardduty",
+)
+
 
 class ScanScope(BaseModel):
     """Target scope and operational limits for a scan run."""
@@ -19,7 +38,7 @@ class ScanScope(BaseModel):
 
     provider: ProviderType = ProviderType.AWS
     regions: tuple[str, ...] = ("us-east-1",)
-    services: tuple[str, ...] = ("s3", "iam", "ec2", "ebs", "kms", "cloudtrail")
+    services: tuple[str, ...] = CORE_AWS_SERVICES
     sensitive_ports: tuple[int, ...] = (22, 3389, 3306, 5432, 6379, 27017)
     max_key_age_days: int = Field(default=90, ge=1, le=3650)
     custom_rules_dirs: tuple[Path, ...] = ()

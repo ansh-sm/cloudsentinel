@@ -12,7 +12,7 @@ from rich.console import Console
 from rich.table import Table
 
 from cloudsentinel import __version__
-from cloudsentinel.core.config import ScanScope
+from cloudsentinel.core.config import ALL_AWS_SERVICES, CORE_AWS_SERVICES, ScanScope
 from cloudsentinel.core.exceptions import CloudSentinelError
 from cloudsentinel.core.models import RemediationFormat, RemediationPlan, Resource, ScanResult
 from cloudsentinel.iac import (
@@ -73,9 +73,15 @@ def _build_scope(
     role_name: str = "CloudSentinelReadOnly",
     external_id: str | None = None,
     checkpoint: Path | None = None,
+    services: list[str] | None = None,
+    all_services: bool = False,
 ) -> ScanScope:
+    resolved_services = (
+        ALL_AWS_SERVICES if all_services else tuple(services) if services else CORE_AWS_SERVICES
+    )
     return ScanScope(
         regions=tuple(regions) if regions else ("us-east-1",),
+        services=resolved_services,
         custom_rules_dirs=tuple(rules_dirs) if rules_dirs else (),
         account_ids=tuple(account_ids) if account_ids else (),
         discover_org_accounts=discover_org_accounts,
@@ -157,6 +163,20 @@ def scan(
         Path | None,
         typer.Option("--checkpoint", help="Optional checkpoint JSON file for resumable scans."),
     ] = None,
+    service: Annotated[
+        list[str] | None,
+        typer.Option("--service", help="AWS service to collect (repeatable)."),
+    ] = None,
+    all_services: Annotated[
+        bool,
+        typer.Option(
+            "--all-services",
+            help=(
+                "Scan all 15 supported AWS services (RDS, Lambda, Secrets, SNS, SQS, "
+                "ELBv2, ECR, Config, GuardDuty)."
+            ),
+        ),
+    ] = False,
 ) -> None:
     """Run a read-only security posture scan."""
     use_real_aws = aws or not localstack
@@ -170,6 +190,8 @@ def scan(
         role_name=role_name,
         external_id=external_id,
         checkpoint=checkpoint,
+        services=service,
+        all_services=all_services,
     )
     console = Console()
     try:
