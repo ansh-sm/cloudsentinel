@@ -286,7 +286,7 @@ class IaCPatchGenerator:
                 target_addr = f"aws_s3_bucket_versioning.{safe_lbl}"
                 note = f"Added bucket versioning block referencing {target.address}"
 
-        elif chk == "CS-AWS-S3-004" and target.resource_type == "aws_s3_bucket":
+        elif chk in {"CS-AWS-S3-004", "CS-AWS-S3-005"} and target.resource_type == "aws_s3_bucket":
             safe_lbl = sanitize_tf_identifier(f"{target.logical_name}_logging")
             snippet = [
                 f'resource "aws_s3_bucket_logging" "{safe_lbl}" {{',
@@ -352,6 +352,62 @@ class IaCPatchGenerator:
                 step1, target.start_line, end2, "enable_log_file_validation", "true"
             )
             note = f"Enabled multi-region trail and log file validation in {target.address}"
+
+        elif chk == "CS-AWS-RDS-001" and target.resource_type == "aws_db_instance":
+            patched_lines = _upsert_attribute_in_block(
+                orig_lines, target.start_line, target.end_line, "publicly_accessible", "false"
+            )
+            note = f"Set publicly_accessible = false in {target.address}"
+
+        elif chk == "CS-AWS-RDS-002" and target.resource_type == "aws_db_instance":
+            patched_lines = _upsert_attribute_in_block(
+                orig_lines, target.start_line, target.end_line, "storage_encrypted", "true"
+            )
+            note = f"Set storage_encrypted = true in {target.address} (cutover required on live DB)"
+
+        elif chk == "CS-AWS-RDS-003" and target.resource_type == "aws_db_instance":
+            patched_lines = _upsert_attribute_in_block(
+                orig_lines, target.start_line, target.end_line, "backup_retention_period", "7"
+            )
+            note = f"Set backup_retention_period = 7 in {target.address}"
+
+        elif chk == "CS-AWS-RDS-004" and target.resource_type == "aws_db_instance":
+            patched_lines = _upsert_attribute_in_block(
+                orig_lines, target.start_line, target.end_line, "deletion_protection", "true"
+            )
+            note = f"Set deletion_protection = true in {target.address}"
+
+        elif chk == "CS-AWS-LAMBDA-001" and target.resource_type == "aws_lambda_function_url":
+            patched_lines = _upsert_attribute_in_block(
+                orig_lines, target.start_line, target.end_line, "authorization_type", '"AWS_IAM"'
+            )
+            note = f"Changed authorization_type to AWS_IAM in {target.address}"
+
+        elif chk == "CS-AWS-ECR-001" and target.resource_type == "aws_ecr_repository":
+            step1 = _upsert_attribute_in_block(
+                orig_lines,
+                target.start_line,
+                target.end_line,
+                "image_tag_mutability",
+                '"IMMUTABLE"',
+            )
+            end2 = target.end_line + (len(step1) - len(orig_lines))
+            patched_lines = _upsert_subblock_attr(
+                step1,
+                target.start_line,
+                end2,
+                "image_scanning_configuration",
+                "scan_on_push",
+                "true",
+                ["  image_scanning_configuration {", "    scan_on_push = true", "  }"],
+            )
+            note = f"Set IMMUTABLE tags and scan_on_push = true in {target.address}"
+
+        elif chk == "CS-AWS-GUARDDUTY-001" and target.resource_type == "aws_guardduty_detector":
+            patched_lines = _upsert_attribute_in_block(
+                orig_lines, target.start_line, target.end_line, "enable", "true"
+            )
+            note = f"Enabled GuardDuty detector in {target.address}"
 
         if patched_lines is None or patched_lines == orig_lines:
             return None

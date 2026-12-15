@@ -171,4 +171,73 @@ def run_preflight_checks(check_id: str, resource: Resource) -> tuple[PreflightCh
             )
         )
 
+    elif check_id == "CS-AWS-RDS-001":
+        sg_count = len(attrs.get("vpc_security_group_ids", []) or [])
+        checks.append(
+            PreflightCheck(
+                name="rds_public_connectivity_impact",
+                status=PreflightStatus.WARN,
+                detail=(
+                    f"Removing PubliclyAccessible drops public DNS/IP across {sg_count} SG(s); "
+                    "confirm remote clients use VPC/VPN/SSM."
+                ),
+            )
+        )
+
+    elif check_id == "CS-AWS-RDS-002":
+        checks.append(
+            PreflightCheck(
+                name="rds_snapshot_migration_downtime",
+                status=PreflightStatus.WARN,
+                detail="RDS encryption requires snapshot copy + blue/green or cutover window.",
+            )
+        )
+
+    elif check_id == "CS-AWS-LAMBDA-001":
+        checks.append(
+            PreflightCheck(
+                name="lambda_public_url_auth",
+                status=PreflightStatus.WARN,
+                detail="Enforcing AWS_IAM rejects unauthenticated browsers/webhooks with HTTP 403.",
+            )
+        )
+
+    elif check_id == "CS-AWS-VPC-001":
+        assocs = len(attrs.get("subnet_associations", []) or [])
+        checks.append(
+            PreflightCheck(
+                name="vpc_nacl_subnet_scope",
+                status=PreflightStatus.WARN if assocs > 0 else PreflightStatus.PASS,
+                detail=(
+                    f"NACL applies statelessly to {assocs} subnet(s); verify ephemeral ports "
+                    "1024-65535."
+                    if assocs > 0
+                    else "Network ACL has zero subnet associations."
+                ),
+            )
+        )
+
+    elif check_id == "CS-AWS-ECR-001":
+        checks.append(
+            PreflightCheck(
+                name="ecr_immutable_ci_pipeline",
+                status=PreflightStatus.WARN,
+                detail="IMMUTABLE tags reject CI pipelines pushing floating tags like :latest.",
+            )
+        )
+
+    elif check_id == "CS-AWS-ELB-001":
+        internet = str(attrs.get("scheme") or "").lower() == "internet-facing"
+        checks.append(
+            PreflightCheck(
+                name="elb_http_redirect_healthchecks",
+                status=PreflightStatus.WARN if internet else PreflightStatus.PASS,
+                detail=(
+                    "Internet-facing ALB HTTP-to-HTTPS 301 redirect assumes ACM cert on port 443."
+                    if internet
+                    else "Internal ALB scheme."
+                ),
+            )
+        )
+
     return tuple(checks)

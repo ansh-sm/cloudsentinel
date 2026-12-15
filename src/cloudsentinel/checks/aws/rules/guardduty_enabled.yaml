@@ -1,0 +1,46 @@
+id: CS-AWS-GUARDDUTY-001
+title: Amazon GuardDuty Not Enabled in Region
+provider: aws
+service: guardduty
+resource_type: aws_guardduty_detector
+category: threat_detection
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Amazon GuardDuty analyzes CloudTrail, VPC Flow Logs, and DNS logs for active
+  compromises, credential exfiltration, and anomalous API activity.
+finding_title: Amazon GuardDuty detector is missing or disabled in this region
+source_api: guardduty:GetDetector
+evidence_summary: No ENABLED Amazon GuardDuty detector found in region.
+references:
+  - https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_settingup.html
+compliance:
+  AWS_FSBP:
+    - "GuardDuty.1"
+  NIST_800_53:
+    - "SI-4"
+  SOC2:
+    - "CC7.2"
+  PCI_DSS_v4:
+    - "11.5.1 (partial)"
+  ISO_27001:
+    - "A.8.16"
+mitre_attack:
+  - T1562.001
+required_permissions:
+  - guardduty:ListDetectors
+  - guardduty:GetDetector
+false_positive_scenarios:
+  - Accounts using an equivalent third-party cloud detection platform or SCP-locked unused regions.
+when:
+  any:
+    - field: detector_count
+      lte: 0
+    - field: enabled
+      equals: false
+false_positive_if:
+  - when:
+      field: tags.ThreatDetectionProvider
+      equals: external-edr
+    confidence: LOW
+    note: Account/resource tags declare an external cloud threat-detection platform.

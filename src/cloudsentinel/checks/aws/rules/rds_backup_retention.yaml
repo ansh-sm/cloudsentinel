@@ -1,0 +1,46 @@
+id: CS-AWS-RDS-003
+title: RDS Automated Backups Disabled
+provider: aws
+service: rds
+resource_type: aws_db_instance
+category: resilience
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Setting BackupRetentionPeriod to 0 disables automated RDS snapshots and
+  point-in-time recovery, preventing recovery from accidental deletion or ransomware.
+finding_title: RDS DB instance has BackupRetentionPeriod = 0 (automated backups disabled)
+source_api: rds:DescribeDBInstances
+evidence_summary: RDS BackupRetentionPeriod is 0.
+references:
+  - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html
+compliance:
+  AWS_FSBP:
+    - "RDS.11"
+  NIST_800_53:
+    - "CP-9"
+  SOC2:
+    - "A1.2"
+  PCI_DSS_v4:
+    - "12.10.1 (partial)"
+  ISO_27001:
+    - "A.8.13"
+mitre_attack:
+  - T1485
+required_permissions:
+  - rds:DescribeDBInstances
+false_positive_scenarios:
+  - Ephemeral CI test databases rebuilt cleanly from fixtures on every run.
+when:
+  field: backup_retention_period
+  lte: 0
+false_positive_if:
+  - when:
+      field: tags.Environment
+      in:
+        - dev
+        - test
+        - sandbox
+        - ephemeral
+    confidence: LOW
+    note: Ephemeral/non-production environment tag reduces backup urgency.

@@ -1,4 +1,4 @@
-"""Render all 15 CloudSentinel M1+M2 Terraform remediation templates for CI validation."""
+"""Render all 35 CloudSentinel built-in AWS Terraform remediation templates for CI validation."""
 
 from __future__ import annotations
 
@@ -56,7 +56,6 @@ def main() -> int:
 
     by_id = {c.metadata.id: c for c in load_all_aws_checks()}  # type: ignore[attr-defined]
     gen = TerraformRemediationGenerator()
-    ctx = InMemoryEvaluationContext(())
 
     cases = [
         (
@@ -336,10 +335,309 @@ def main() -> int:
                 },
             ),
         ),
+        (
+            by_id["CS-AWS-S3-005"],
+            _res(
+                "s3",
+                "aws_s3_bucket",
+                "demo-nolog-bucket",
+                {
+                    "bucket_name": "demo-nolog-bucket",
+                    "logging_evaluated": True,
+                    "logging_enabled": False,
+                    "website_enabled": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-RDS-001"],
+            _res(
+                "rds",
+                "aws_db_instance",
+                "demo-pub-rds",
+                {
+                    "db_instance_identifier": "demo-pub-rds",
+                    "engine": "postgres",
+                    "port": 5432,
+                    "publicly_accessible": True,
+                    "vpc_security_group_ids": [],
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-RDS-002"],
+            _res(
+                "rds",
+                "aws_db_instance",
+                "demo-unenc-rds",
+                {
+                    "db_instance_identifier": "demo-unenc-rds",
+                    "engine": "mysql",
+                    "storage_encrypted": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-RDS-003"],
+            _res(
+                "rds",
+                "aws_db_instance",
+                "demo-nobak-rds",
+                {
+                    "db_instance_identifier": "demo-nobak-rds",
+                    "engine": "postgres",
+                    "backup_retention_period": 0,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-RDS-004"],
+            _res(
+                "rds",
+                "aws_db_instance",
+                "demo-nodel-rds",
+                {
+                    "db_instance_identifier": "demo-nodel-rds",
+                    "engine": "postgres",
+                    "deletion_protection": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-LAMBDA-001"],
+            _res(
+                "lambda",
+                "aws_lambda_function",
+                "demo-public-lambda",
+                {
+                    "function_name": "demo-public-lambda",
+                    "url_evaluated": True,
+                    "function_url": "https://demo.lambda-url.us-east-1.on.aws/",
+                    "auth_type": "NONE",
+                    "role_arn": "arn:aws:iam::123456789012:role/demo-lambda-role",
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-LAMBDA-002"],
+            _res(
+                "lambda",
+                "aws_lambda_function",
+                "demo-admin-lambda",
+                {
+                    "function_name": "demo-admin-lambda",
+                    "role_arn": "arn:aws:iam::123456789012:role/demo-admin-lambda-role",
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-SECRETS-001"],
+            _res(
+                "secretsmanager",
+                "aws_secretsmanager_secret",
+                "arn:aws:secretsmanager:us-east-1:123456789012:secret:demo-sec",
+                {
+                    "secret_name": "demo-sec",
+                    "arn": "arn:aws:secretsmanager:us-east-1:123456789012:secret:demo-sec",
+                    "rotation_enabled": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-SNS-001"],
+            _res(
+                "sns",
+                "aws_sns_topic",
+                "arn:aws:sns:us-east-1:123456789012:demo-topic",
+                {
+                    "topic_name": "demo-topic",
+                    "topic_arn": "arn:aws:sns:us-east-1:123456789012:demo-topic",
+                    "policy_evaluated": True,
+                    "policy_analysis": {"is_public": True, "confidence": "HIGH", "reason": "*"},
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-SQS-001"],
+            _res(
+                "sqs",
+                "aws_sqs_queue",
+                "https://sqs.us-east-1.amazonaws.com/123456789012/demo-queue",
+                {
+                    "queue_url": "https://sqs.us-east-1.amazonaws.com/123456789012/demo-queue",
+                    "queue_arn": "arn:aws:sqs:us-east-1:123456789012:demo-queue",
+                    "policy_evaluated": True,
+                    "policy_analysis": {"is_public": True, "confidence": "HIGH", "reason": "*"},
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-ELB-001"],
+            _res(
+                "elbv2",
+                "aws_lb",
+                "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/demo-alb/1",
+                {
+                    "arn": (
+                        "arn:aws:elasticloadbalancing:us-east-1:123456789012:"
+                        "loadbalancer/app/demo-alb/1"
+                    ),
+                    "lb_name": "demo-alb",
+                    "lb_type": "application",
+                    "scheme": "internet-facing",
+                    "listeners_evaluated": True,
+                    "listeners": [{"port": 80, "protocol": "HTTP", "has_https_redirect": False}],
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-ELB-002"],
+            _res(
+                "elbv2",
+                "aws_lb",
+                (
+                    "arn:aws:elasticloadbalancing:us-east-1:123456789012:"
+                    "loadbalancer/app/demo-tls-alb/2"
+                ),
+                {
+                    "arn": (
+                        "arn:aws:elasticloadbalancing:us-east-1:123456789012:"
+                        "loadbalancer/app/demo-tls-alb/2"
+                    ),
+                    "lb_name": "demo-tls-alb",
+                    "lb_type": "application",
+                    "scheme": "internet-facing",
+                    "listeners_evaluated": True,
+                    "listeners": [
+                        {
+                            "port": 443,
+                            "protocol": "HTTPS",
+                            "ssl_policy": "ELBSecurityPolicy-2016-08",
+                        }
+                    ],
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-ECR-001"],
+            _res(
+                "ecr",
+                "aws_ecr_repository",
+                "demo-mutable-repo",
+                {
+                    "repository_name": "demo-mutable-repo",
+                    "image_tag_mutability": "MUTABLE",
+                    "scan_on_push": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-ECR-002"],
+            _res(
+                "ecr",
+                "aws_ecr_repository",
+                "demo-public-ecr",
+                {
+                    "repository_name": "demo-public-ecr",
+                    "policy_evaluated": True,
+                    "policy_analysis": {"is_public": True, "confidence": "HIGH", "reason": "*"},
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-VPC-001"],
+            _res(
+                "ec2",
+                "aws_network_acl",
+                "acl-0123456789abcdef0",
+                {
+                    "network_acl_id": "acl-0123456789abcdef0",
+                    "vpc_id": "vpc-0123456789abcdef0",
+                    "is_default": False,
+                    "subnet_associations": ["subnet-1"],
+                    "entries": [
+                        {
+                            "RuleNumber": 100,
+                            "Protocol": "6",
+                            "RuleAction": "allow",
+                            "Egress": False,
+                            "CidrBlock": "0.0.0.0/0",
+                            "PortRange": {"From": 22, "To": 22},
+                        }
+                    ],
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-EC2-004"],
+            _res(
+                "ec2",
+                "aws_ec2_instance",
+                "i-0123456789abcdef1",
+                {
+                    "instance_id": "i-0123456789abcdef1",
+                    "state": "running",
+                    "public_ip": "198.51.100.10",
+                    "security_group_ids": ["sg-0123456789abcdef0"],
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-CONFIG-001"],
+            _res(
+                "config",
+                "aws_config_configuration_recorder",
+                "no-config-recorder",
+                {"recorder_count": 0, "recording": False, "status_evaluated": True},
+            ),
+        ),
+        (
+            by_id["CS-AWS-GUARDDUTY-001"],
+            _res(
+                "guardduty",
+                "aws_guardduty_detector",
+                "no-guardduty-detector",
+                {"detector_count": 0, "enabled": False},
+            ),
+        ),
     ]
 
+    lambda_admin_role = _res(
+        "iam",
+        "aws_iam_role",
+        "demo-admin-lambda-role",
+        {
+            "role_name": "demo-admin-lambda-role",
+            "arn": "arn:aws:iam::123456789012:role/demo-admin-lambda-role",
+            "attached_policies": [
+                {
+                    "policy_name": "AdministratorAccess",
+                    "arn": "arn:aws:iam::aws:policy/AdministratorAccess",
+                }
+            ],
+            "inline_policies": [],
+        },
+    )
+    open_sg = _res(
+        "ec2",
+        "aws_security_group",
+        "sg-0123456789abcdef0",
+        {
+            "group_id": "sg-0123456789abcdef0",
+            "ip_permissions": [
+                {
+                    "IpProtocol": "tcp",
+                    "FromPort": 22,
+                    "ToPort": 22,
+                    "IpRanges": [{"CidrIp": "0.0.0.0/0"}],
+                }
+            ],
+        },
+    )
+    ctx_with_refs = InMemoryEvaluationContext((lambda_admin_role, open_sg))
+
     for idx, (check, res) in enumerate(cases):
-        finding = check.evaluate(res, ctx)  # type: ignore[attr-defined]
+        finding = check.evaluate(res, ctx_with_refs)  # type: ignore[attr-defined]
         if finding is None:
             raise RuntimeError(f"Expected finding for {res.native_id}")
         plan = gen.generate(finding, res)

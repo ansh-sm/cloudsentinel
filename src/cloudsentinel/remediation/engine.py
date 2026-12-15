@@ -28,6 +28,7 @@ _TEMPLATE_BY_CHECK: dict[str, str] = {
     "CS-AWS-S3-002": "s3_default_encryption.tf.j2",
     "CS-AWS-S3-003": "s3_versioning_disabled.tf.j2",
     "CS-AWS-S3-004": "s3_tls_only_policy.tf.j2",
+    "CS-AWS-S3-005": "s3_access_logging.tf.j2",
     "CS-AWS-IAM-001": "iam_user_mfa.tf.j2",
     "CS-AWS-IAM-002": "iam_root_mfa.tf.j2",
     "CS-AWS-IAM-003": "iam_root_access_keys.tf.j2",
@@ -38,10 +39,36 @@ _TEMPLATE_BY_CHECK: dict[str, str] = {
     "CS-AWS-EC2-001": "ec2_sg_open_ports.tf.j2",
     "CS-AWS-EC2-002": "ec2_imdsv1_enabled.tf.j2",
     "CS-AWS-EC2-003": "ec2_vpc_flow_logs.tf.j2",
+    "CS-AWS-EC2-004": "ec2_public_ip_sg.tf.j2",
+    "CS-AWS-VPC-001": "vpc_nacl.tf.j2",
     "CS-AWS-EBS-001": "ebs_encryption.tf.j2",
     "CS-AWS-KMS-001": "kms_key_rotation.tf.j2",
     "CS-AWS-CLOUDTRAIL-001": "cloudtrail_multi_region.tf.j2",
+    "CS-AWS-RDS-001": "rds_public_access.tf.j2",
+    "CS-AWS-RDS-002": "rds_storage_encryption.tf.j2",
+    "CS-AWS-RDS-003": "rds_backup_retention.tf.j2",
+    "CS-AWS-RDS-004": "rds_deletion_protection.tf.j2",
+    "CS-AWS-LAMBDA-001": "lambda_public_url.tf.j2",
+    "CS-AWS-LAMBDA-002": "lambda_admin_role.tf.j2",
+    "CS-AWS-SECRETS-001": "secretsmanager_rotation.tf.j2",
+    "CS-AWS-SNS-001": "sns_public_policy.tf.j2",
+    "CS-AWS-SQS-001": "sqs_public_policy.tf.j2",
+    "CS-AWS-ELB-001": "elb_http_redirect.tf.j2",
+    "CS-AWS-ELB-002": "elb_weak_tls.tf.j2",
+    "CS-AWS-ECR-001": "ecr_repo_hardening.tf.j2",
+    "CS-AWS-ECR-002": "ecr_public_policy.tf.j2",
+    "CS-AWS-CONFIG-001": "config_recorder.tf.j2",
+    "CS-AWS-GUARDDUTY-001": "guardduty_detector.tf.j2",
 }
+
+
+def _rds_log_exports_hcl(engine: str) -> str:
+    eng = engine.strip().lower()
+    if "mysql" in eng or "mariadb" in eng:
+        return '["error", "general", "slowquery"]'
+    if "sqlserver" in eng:
+        return '["error", "agent"]'
+    return '["postgresql", "upgrade"]'
 
 
 class _PackageTemplateLoader(BaseLoader):
@@ -145,6 +172,56 @@ class TerraformRemediationGenerator:
             import_block = (
                 f"import {{\n  to = aws_kms_key.{ctx['tf_label']}_rotated\n"
                 f'  id = "{sanitize_hcl_string(ctx["key_id"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-S3-005":
+            import_block = (
+                f"import {{\n  to = aws_s3_bucket_logging.{ctx['tf_label']}_access_logs\n"
+                f'  id = "{sanitize_hcl_string(ctx["bucket_name"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-RDS-001":
+            import_block = (
+                f"import {{\n  to = aws_db_instance.{ctx['tf_label']}_no_public\n"
+                f'  id = "{sanitize_hcl_string(ctx["db_instance_identifier"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-RDS-003":
+            import_block = (
+                f"import {{\n  to = aws_db_instance.{ctx['tf_label']}_backups\n"
+                f'  id = "{sanitize_hcl_string(ctx["db_instance_identifier"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-RDS-004":
+            import_block = (
+                f"import {{\n  to = aws_db_instance.{ctx['tf_label']}_del_prot\n"
+                f'  id = "{sanitize_hcl_string(ctx["db_instance_identifier"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-LAMBDA-001":
+            import_block = (
+                f"import {{\n  to = aws_lambda_function_url.{ctx['tf_label']}_url\n"
+                f'  id = "{sanitize_hcl_string(ctx["function_name"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-SECRETS-001":
+            import_block = (
+                f"import {{\n  to = aws_secretsmanager_secret_rotation.{ctx['tf_label']}_rotation\n"
+                f'  id = "{sanitize_hcl_string(ctx["secret_arn"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-SNS-001":
+            import_block = (
+                f"import {{\n  to = aws_sns_topic_policy.{ctx['tf_label']}_sns_policy\n"
+                f'  id = "{sanitize_hcl_string(ctx["topic_arn"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-SQS-001":
+            import_block = (
+                f"import {{\n  to = aws_sqs_queue_policy.{ctx['tf_label']}_sqs_policy\n"
+                f'  id = "{sanitize_hcl_string(ctx["queue_url"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-ECR-001":
+            import_block = (
+                f"import {{\n  to = aws_ecr_repository.{ctx['tf_label']}_hardened\n"
+                f'  id = "{sanitize_hcl_string(ctx["repository_name"])}"\n}}'
+            )
+        elif finding.check_id == "CS-AWS-ECR-002":
+            import_block = (
+                f"import {{\n  to = aws_ecr_repository_policy.{ctx['tf_label']}_ecr_policy\n"
+                f'  id = "{sanitize_hcl_string(ctx["repository_name"])}"\n}}'
             )
 
         return RemediationPlan(
@@ -453,6 +530,260 @@ class TerraformRemediationGenerator:
                     "Detach the quarantine guardrail policy or re-enable access keys if emergency "
                     "standby access is required."
                 ),
+            )
+
+        if finding.check_id == "CS-AWS-S3-005":
+            bucket_name = str(attrs.get("bucket_name") or resource.native_id)
+            return (
+                {**common, "bucket_name": bucket_name},
+                (
+                    f"Enabling server access logging on '{bucket_name}' writes request logs to a "
+                    "separate logging bucket and adds modest S3 storage cost."
+                ),
+                (
+                    f"Run `aws s3api put-bucket-logging --bucket {bucket_name} "
+                    "--bucket-logging-status {}` to disable logging."
+                ),
+            )
+
+        if finding.check_id in {
+            "CS-AWS-RDS-001",
+            "CS-AWS-RDS-002",
+            "CS-AWS-RDS-003",
+            "CS-AWS-RDS-004",
+        }:
+            db_id = str(attrs.get("db_instance_identifier") or resource.native_id)
+            engine = str(attrs.get("engine") or "postgres")
+            ctx_rds = {
+                **common,
+                "db_instance_identifier": db_id,
+                "engine": engine,
+                "log_exports_hcl": _rds_log_exports_hcl(engine),
+            }
+            if finding.check_id == "CS-AWS-RDS-001":
+                return (
+                    ctx_rds,
+                    (
+                        f"Disabling PubliclyAccessible on RDS '{db_id}' drops external DNS/IP "
+                        "reachability; remote devs must connect over VPN, bastion, or SSM tunnel."
+                    ),
+                    (
+                        f"Run `aws rds modify-db-instance --db-instance-identifier {db_id} "
+                        "--publicly-accessible` during emergency rollback."
+                    ),
+                )
+            if finding.check_id == "CS-AWS-RDS-002":
+                return (
+                    ctx_rds,
+                    (
+                        f"AWS cannot encrypt existing RDS instance '{db_id}' in place; creating an "
+                        "encrypted snapshot copy and launching a replacement DB requires cutover "
+                        "and endpoint update."
+                    ),
+                    (
+                        f"Keep original RDS instance '{db_id}' live during cutover and revert app "
+                        "endpoints back if issues arise."
+                    ),
+                )
+            if finding.check_id == "CS-AWS-RDS-003":
+                return (
+                    ctx_rds,
+                    (
+                        f"Increasing BackupRetentionPeriod to 7 days on '{db_id}' enables "
+                        "automated daily snapshots (snapshot window latency & cost apply)."
+                    ),
+                    (
+                        f"Run `aws rds modify-db-instance --db-instance-identifier {db_id} "
+                        "--backup-retention-period 0 --apply-immediately` if snapshots must stop."
+                    ),
+                )
+            return (
+                ctx_rds,
+                (
+                    f"Enabling DeletionProtection on '{db_id}' prevents accidental `terraform "
+                    "destroy` or console deletion until explicitly disabled."
+                ),
+                (
+                    f"Run `aws rds modify-db-instance --db-instance-identifier {db_id} "
+                    "--no-deletion-protection` before intentional decommission."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-LAMBDA-001":
+            fn_name = str(attrs.get("function_name") or resource.native_id)
+            return (
+                {**common, "function_name": fn_name},
+                (
+                    f"Switching Lambda Function URL for '{fn_name}' to AWS_IAM immediately "
+                    "returns HTTP 403 to unauthenticated callers missing SigV4 credentials."
+                ),
+                (
+                    f"Run `aws lambda update-function-url-config --function-name {fn_name} "
+                    "--auth-type NONE` if a signed webhook rollback is required."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-LAMBDA-002":
+            fn_name = str(attrs.get("function_name") or resource.native_id)
+            return (
+                {**common, "function_name": fn_name},
+                (
+                    f"Creating scoped replacement policy CloudSentinelLambdaScoped-{tf_label} is "
+                    f"non-destructive until bound to Lambda '{fn_name}'; audit CloudTrail calls "
+                    "before detaching administrative policies."
+                ),
+                "Re-attach the original execution role policy ARN if a service call is denied.",
+            )
+
+        if finding.check_id == "CS-AWS-SECRETS-001":
+            sec_name = str(attrs.get("secret_name") or resource.name or resource.native_id)
+            sec_arn = str(attrs.get("arn") or resource.native_id)
+            return (
+                {**common, "secret_name": sec_name, "secret_arn": sec_arn},
+                (
+                    f"Enabling 30-day rotation on '{sec_name}' triggers the rotation Lambda "
+                    "and rotates credentials; ensure apps re-read Secrets Manager dynamically."
+                ),
+                f"Run `aws secretsmanager cancel-rotate-secret --secret-id {sec_arn}`.",
+            )
+
+        if finding.check_id == "CS-AWS-SNS-001":
+            topic_name = str(attrs.get("topic_name") or resource.name or resource.native_id)
+            topic_arn = str(attrs.get("topic_arn") or resource.native_id)
+            return (
+                {**common, "topic_name": topic_name, "topic_arn": topic_arn},
+                (
+                    f"Applying account-scoped SNS policy to '{topic_name}' replaces existing "
+                    "cross-account or anonymous publishers."
+                ),
+                (
+                    f"Run `aws sns set-topic-attributes --topic-arn {topic_arn} "
+                    "--attribute-name Policy` with the backed-up JSON policy."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-SQS-001":
+            queue_name = str(resource.name or resource.native_id)
+            queue_url = str(attrs.get("queue_url") or resource.native_id)
+            queue_arn = str(
+                attrs.get("queue_arn")
+                or f"arn:aws:sqs:{resource.region}:{resource.account_id}:{queue_name}"
+            )
+            return (
+                {
+                    **common,
+                    "queue_name": queue_name,
+                    "queue_url": queue_url,
+                    "queue_arn": queue_arn,
+                },
+                (
+                    f"Replacing wildcard SQS policy on '{queue_name}' blocks unauthorized external "
+                    "publishers and enforces TLS transport."
+                ),
+                (
+                    f"Restore prior Policy via `aws sqs set-queue-attributes "
+                    f"--queue-url {queue_url}`."
+                ),
+            )
+
+        if finding.check_id in {"CS-AWS-ELB-001", "CS-AWS-ELB-002"}:
+            lb_name = str(attrs.get("lb_name") or resource.name or resource.native_id)
+            lb_arn = str(attrs.get("arn") or resource.native_id)
+            if finding.check_id == "CS-AWS-ELB-001":
+                return (
+                    {**common, "lb_name": lb_name, "lb_arn": lb_arn},
+                    (
+                        f"Redirecting HTTP port 80 on '{lb_name}' to HTTPS 301 ensures health "
+                        "checks or API clients handle HTTP 301 redirects or connect on port 443."
+                    ),
+                    "Revert port 80 default_action from redirect back to target-group forward.",
+                )
+            return (
+                {**common, "lb_name": lb_name, "lb_arn": lb_arn},
+                (
+                    f"Upgrading TLS policy on '{lb_name}' to ELBSecurityPolicy-TLS13-1-2-2021-06 "
+                    "drops legacy TLS 1.0/1.1 clients."
+                ),
+                "Switch `ssl_policy` back on the HTTPS listener if legacy clients fail handshake.",
+            )
+
+        if finding.check_id in {"CS-AWS-ECR-001", "CS-AWS-ECR-002"}:
+            repo_name = str(attrs.get("repository_name") or resource.name or resource.native_id)
+            if finding.check_id == "CS-AWS-ECR-001":
+                return (
+                    {**common, "repository_name": repo_name},
+                    (
+                        f"Setting IMMUTABLE image tags on ECR repo '{repo_name}' rejects "
+                        "CI pipelines that re-push mutable tags such as `:latest`."
+                    ),
+                    (
+                        f"Run `aws ecr put-image-tag-mutability --repository-name {repo_name} "
+                        "--image-tag-mutability MUTABLE` if pipelines still overwrite tags."
+                    ),
+                )
+            return (
+                {**common, "repository_name": repo_name},
+                (
+                    f"Scoping ECR repository policy on '{repo_name}' to account principals revokes "
+                    "public/anonymous pulls."
+                ),
+                (
+                    f"Run `aws ecr delete-repository-policy --repository-name {repo_name}` or "
+                    "restore approved cross-account AWS principals."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-VPC-001":
+            nacl_id = str(attrs.get("network_acl_id") or resource.native_id)
+            return (
+                {**common, "network_acl_id": nacl_id},
+                (
+                    f"Adding restricted NACL rule on '{nacl_id}' prepares stateless HTTPS ingress "
+                    "prior to deleting broad 0.0.0.0/0 allow rules."
+                ),
+                (
+                    f"Run `aws ec2 delete-network-acl-entry --network-acl-id {nacl_id} "
+                    "--ingress --rule-number 90` to remove."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-EC2-004":
+            inst_id = str(attrs.get("instance_id") or resource.native_id)
+            sg_ids = attrs.get("security_group_ids", [])
+            primary_sg = str(sg_ids[0]) if isinstance(sg_ids, list) and sg_ids else "sg-00000000"
+            return (
+                {**common, "instance_id": inst_id, "primary_sg_id": primary_sg},
+                (
+                    f"Restricting sensitive ingress on '{primary_sg}' attached to public EC2 "
+                    f"'{inst_id}' blocks internet SSH/DB access; migrate to SSM Session Manager."
+                ),
+                (
+                    f"Restore prior ingress rule on '{primary_sg}' or widen "
+                    f"`{tf_label}_ec2_allowed_cidr`."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-CONFIG-001":
+            return (
+                common,
+                (
+                    f"Enabling AWS Config recorder in region {resource.region} records continuous "
+                    "configuration snapshots (~$0.003 per configuration item recorded)."
+                ),
+                (
+                    "Run `aws configservice stop-configuration-recorder "
+                    "--configuration-recorder-name default`."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-GUARDDUTY-001":
+            return (
+                common,
+                (
+                    f"Enabling GuardDuty in {resource.region} incurs event-volume billing for "
+                    "CloudTrail, DNS, VPC Flow Logs, and S3 protection (30-day free trial)."
+                ),
+                "Set `enable = false` or delete via `aws guardduty delete-detector`.",
             )
 
         raise RemediationRenderError(

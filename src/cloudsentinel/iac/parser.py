@@ -18,7 +18,7 @@ _IGNORED_DIRS = frozenset({".git", ".terraform", ".venv", "__pycache__", "node_m
 _VAR_REF_RE = re.compile(r"^(?:\$\{)?var\.([A-Za-z0-9_-]+)(?:\})?$")
 _LOCAL_REF_RE = re.compile(r"^(?:\$\{)?local\.([A-Za-z0-9_-]+)(?:\})?$")
 _COMPANION_REF_RE = re.compile(
-    r"(aws_[a-z0-9_]+)\.([A-Za-z0-9_-]+)\.(?:id|bucket|arn|name)",
+    r"(aws_[a-z0-9_]+)\.([A-Za-z0-9_-]+)\.(?:id|bucket|arn|name|function_name|repository)",
 )
 _COMPANION_REF_KEYS = (
     "bucket",
@@ -27,6 +27,11 @@ _COMPANION_REF_KEYS = (
     "role",
     "volume_id",
     "kms_key_id",
+    "function_name",
+    "repository",
+    "arn",
+    "queue_url",
+    "load_balancer_arn",
 )
 
 
@@ -83,6 +88,27 @@ def _infer_resolved_id(
                 return val.strip()
     elif resource_type in ("aws_instance", "aws_ebs_volume", "aws_kms_key"):
         for key in ("id", "arn"):
+            val = attrs.get(key)
+            if isinstance(val, str) and val.strip() and "${" not in val:
+                return val.strip()
+    elif resource_type == "aws_db_instance":
+        val = attrs.get("identifier")
+        if isinstance(val, str) and val.strip() and "${" not in val:
+            return val.strip()
+    elif resource_type in ("aws_lambda_function", "aws_lambda_function_url"):
+        val = attrs.get("function_name")
+        if isinstance(val, str) and val.strip() and "${" not in val:
+            return val.strip()
+    elif resource_type in (
+        "aws_ecr_repository",
+        "aws_ecr_repository_policy",
+        "aws_secretsmanager_secret",
+        "aws_sns_topic",
+        "aws_sqs_queue",
+        "aws_lb",
+        "aws_alb",
+    ):
+        for key in ("name", "repository", "arn"):
             val = attrs.get(key)
             if isinstance(val, str) and val.strip() and "${" not in val:
                 return val.strip()

@@ -1,0 +1,54 @@
+id: CS-AWS-ECR-001
+title: ECR Repository Lacks Tag Immutability or Scan-on-Push
+provider: aws
+service: ecr
+resource_type: aws_ecr_repository
+category: container_security
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Mutable ECR image tags allow an attacker or compromised CI job to overwrite
+  deployed tags (such as v1.2 or latest), while disabled scan-on-push leaves known
+  OS/package CVEs undetected at push time.
+finding_title: ECR repository allows mutable tags or disables image scan-on-push
+source_api: ecr:DescribeRepositories
+evidence_summary: ECR repository has imageTagMutability != IMMUTABLE or scanOnPush disabled.
+references:
+  - https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html
+compliance:
+  AWS_FSBP:
+    - "ECR.1"
+    - "ECR.2"
+  NIST_800_53:
+    - "SI-7"
+    - "RA-5"
+  SOC2:
+    - "CC7.1"
+  PCI_DSS_v4:
+    - "6.3.2 (partial)"
+  ISO_27001:
+    - "A.8.8"
+mitre_attack:
+  - T1525
+  - T1195.002
+required_permissions:
+  - ecr:DescribeRepositories
+false_positive_scenarios:
+  - Development repositories deliberately re-pushing :latest or using Amazon Inspector enhanced registry scanning instead of basic scan-on-push.
+when:
+  any:
+    - field: image_tag_mutability
+      not_equals: IMMUTABLE
+    - field: scan_on_push
+      equals: false
+false_positive_if:
+  - when:
+      any:
+        - field: tags.Environment
+          in:
+            - dev
+            - sandbox
+        - field: tags.EnhancedScanning
+          equals: "true"
+    confidence: LOW
+    note: Repository is tagged dev/sandbox or delegates vulnerability scanning to registry-wide Inspector enhanced scanning.

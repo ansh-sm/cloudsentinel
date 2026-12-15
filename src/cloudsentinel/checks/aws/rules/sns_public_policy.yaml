@@ -1,0 +1,47 @@
+id: CS-AWS-SNS-001
+title: SNS Topic Policy Permits Public Access
+provider: aws
+service: sns
+resource_type: aws_sns_topic
+category: exposure
+severity: HIGH
+confidence: HIGH
+rationale: >
+  An SNS topic resource policy with Principal "*" and no restrictive SourceAccount,
+  OrgID, or SourceArn Condition allows anonymous AWS principals to publish or subscribe.
+finding_title: SNS topic resource policy allows unauthenticated or cross-account public access
+source_api: sns:GetTopicAttributes
+evidence_summary: Resource policy analyzer flagged Principal wildcard exposure on SNS topic.
+references:
+  - https://docs.aws.amazon.com/sns/latest/dg/sns-access-policy-use-cases.html
+compliance:
+  AWS_FSBP:
+    - "SNS.2 (partial)"
+  NIST_800_53:
+    - "AC-3"
+  SOC2:
+    - "CC6.6"
+  PCI_DSS_v4:
+    - "1.2.1 (partial)"
+  ISO_27001:
+    - "A.8.20 (partial)"
+mitre_attack:
+  - T1530
+  - T1190
+required_permissions:
+  - sns:ListTopics
+  - sns:GetTopicAttributes
+false_positive_scenarios:
+  - Topics restricted by a Condition whose custom key was conservatively rated MEDIUM confidence.
+skip_if:
+  field: policy_evaluated
+  equals: false
+when:
+  field: policy_analysis.is_public
+  equals: true
+false_positive_if:
+  - when:
+      field: policy_analysis.confidence
+      equals: MEDIUM
+    confidence: MEDIUM
+    note: Topic policy includes an Allow Principal '*' statement with an unrecognized or partial Condition constraint.

@@ -1,0 +1,47 @@
+id: CS-AWS-SQS-001
+title: SQS Queue Policy Permits Public Access
+provider: aws
+service: sqs
+resource_type: aws_sqs_queue
+category: exposure
+severity: HIGH
+confidence: HIGH
+rationale: >
+  An SQS queue policy allowing Principal "*" without strong Condition scoping lets
+  untrusted callers inject poison messages, read queue items, or enumerate metadata.
+finding_title: SQS queue resource policy allows unauthenticated or unrestricted public access
+source_api: sqs:GetQueueAttributes
+evidence_summary: Resource policy analyzer detected public Principal exposure on SQS queue policy.
+references:
+  - https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-basic-examples-of-sqs-policies.html
+compliance:
+  AWS_FSBP:
+    - "SQS.2 (partial)"
+  NIST_800_53:
+    - "AC-3"
+  SOC2:
+    - "CC6.6"
+  PCI_DSS_v4:
+    - "1.2.1 (partial)"
+  ISO_27001:
+    - "A.8.20 (partial)"
+mitre_attack:
+  - T1530
+  - T1190
+required_permissions:
+  - sqs:ListQueues
+  - sqs:GetQueueAttributes
+false_positive_scenarios:
+  - Queues using Condition blocks evaluated conservatively at MEDIUM confidence.
+skip_if:
+  field: policy_evaluated
+  equals: false
+when:
+  field: policy_analysis.is_public
+  equals: true
+false_positive_if:
+  - when:
+      field: policy_analysis.confidence
+      equals: MEDIUM
+    confidence: MEDIUM
+    note: Queue policy contains an Allow Principal '*' statement with partial Condition scoping.
