@@ -1,0 +1,52 @@
+id: CS-AWS-CONFIG-001
+title: AWS Config Not Enabled or Not Recording in Region
+provider: aws
+service: config
+resource_type: aws_config_configuration_recorder
+category: logging
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Without an active AWS Config recorder, infrastructure configuration changes
+  lack a historical compliance timeline and drift audit trail.
+finding_title: AWS Config configuration recorder is missing or stopped in this region
+source_api: config:DescribeConfigurationRecorderStatus
+evidence_summary: No active recording AWS Config configuration recorder found in region.
+references:
+  - https://docs.aws.amazon.com/config/latest/developerguide/manage-configuration-recorder.html
+compliance:
+  CIS_AWS_v3:
+    - "3.5"
+  AWS_FSBP:
+    - "Config.1"
+  NIST_800_53:
+    - "CM-8"
+    - "AU-6"
+  SOC2:
+    - "CC7.1"
+  PCI_DSS_v4:
+    - "10.2.1 (partial)"
+  ISO_27001:
+    - "A.8.15 (partial)"
+mitre_attack:
+  - T1562.008
+required_permissions:
+  - config:DescribeConfigurationRecorders
+  - config:DescribeConfigurationRecorderStatus
+false_positive_scenarios:
+  - Unused AWS regions where an Organization SCP denies workload creation.
+skip_if:
+  field: status_evaluated
+  equals: false
+when:
+  any:
+    - field: recorder_count
+      lte: 0
+    - field: recording
+      equals: false
+false_positive_if:
+  - when:
+      field: tags.RegionOptOut
+      equals: "true"
+    confidence: LOW
+    note: Region marked opted-out/unused via account governance policy.

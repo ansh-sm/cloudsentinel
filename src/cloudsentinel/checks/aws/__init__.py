@@ -6,9 +6,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from cloudsentinel.checks.aws.ebs_encryption import EBSEncryptionCheck
+from cloudsentinel.checks.aws.ec2_public_ip import EC2PublicIpWithOpenSgCheck
 from cloudsentinel.checks.aws.ec2_sg_open_ports import (
     DEFAULT_SENSITIVE_PORTS,
     SecurityGroupOpenSensitivePortsCheck,
+)
+from cloudsentinel.checks.aws.elb_security import (
+    ELBHttpListenerCheck,
+    ELBWeakTlsPolicyCheck,
 )
 from cloudsentinel.checks.aws.iam_access_key_age import (
     DEFAULT_MAX_KEY_AGE_DAYS,
@@ -18,7 +23,13 @@ from cloudsentinel.checks.aws.iam_privesc import IAMPrivilegeEscalationCheck
 from cloudsentinel.checks.aws.iam_unused_privilege import IAMUnusedPrivilegeCheck
 from cloudsentinel.checks.aws.iam_user_mfa import IAMConsoleUserMFACheck
 from cloudsentinel.checks.aws.iam_wildcard_admin import IAMWildcardAdminPolicyCheck
+from cloudsentinel.checks.aws.lambda_security import (
+    LambdaAdminRoleCheck,
+    LambdaPublicUrlCheck,
+)
+from cloudsentinel.checks.aws.rds_public_access import RDSPublicAccessCheck
 from cloudsentinel.checks.aws.s3_public_access import S3PublicAccessCheck
+from cloudsentinel.checks.aws.vpc_nacl import NetworkAclUnrestrictedIngressCheck
 from cloudsentinel.checks.yaml_engine import load_builtin_yaml_rules, load_yaml_rules_from_dirs
 
 CORE_AWS_CHECKS = (
@@ -33,6 +44,13 @@ EXPANDED_PYTHON_AWS_CHECKS = (
     IAMWildcardAdminPolicyCheck(),
     IAMPrivilegeEscalationCheck(),
     IAMUnusedPrivilegeCheck(),
+    RDSPublicAccessCheck(),
+    LambdaPublicUrlCheck(),
+    LambdaAdminRoleCheck(),
+    ELBHttpListenerCheck(),
+    ELBWeakTlsPolicyCheck(),
+    NetworkAclUnrestrictedIngressCheck(),
+    EC2PublicIpWithOpenSgCheck(),
 )
 
 
@@ -56,6 +74,13 @@ def load_all_aws_checks(
         IAMWildcardAdminPolicyCheck(),
         IAMPrivilegeEscalationCheck(),
         IAMUnusedPrivilegeCheck(),
+        RDSPublicAccessCheck(),
+        LambdaPublicUrlCheck(),
+        LambdaAdminRoleCheck(),
+        ELBHttpListenerCheck(),
+        ELBWeakTlsPolicyCheck(),
+        NetworkAclUnrestrictedIngressCheck(),
+        EC2PublicIpWithOpenSgCheck(),
     )
     yaml_checks = load_builtin_yaml_rules()
     custom_checks = load_yaml_rules_from_dirs(custom_rules_dirs) if custom_rules_dirs else ()
@@ -74,11 +99,18 @@ __all__ = [
     "DEFAULT_SENSITIVE_PORTS",
     "EXPANDED_PYTHON_AWS_CHECKS",
     "EBSEncryptionCheck",
+    "EC2PublicIpWithOpenSgCheck",
+    "ELBHttpListenerCheck",
+    "ELBWeakTlsPolicyCheck",
     "IAMAccessKeyAgeCheck",
     "IAMConsoleUserMFACheck",
     "IAMPrivilegeEscalationCheck",
     "IAMUnusedPrivilegeCheck",
     "IAMWildcardAdminPolicyCheck",
+    "LambdaAdminRoleCheck",
+    "LambdaPublicUrlCheck",
+    "NetworkAclUnrestrictedIngressCheck",
+    "RDSPublicAccessCheck",
     "S3PublicAccessCheck",
     "SecurityGroupOpenSensitivePortsCheck",
     "load_all_aws_checks",

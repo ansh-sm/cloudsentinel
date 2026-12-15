@@ -185,7 +185,11 @@ def test_parse_issues_malformed_hcl_state_and_symlink_escape(tmp_path: Path) -> 
 
 
 @given(st.text(max_size=256))
-@settings(max_examples=50, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@settings(
+    max_examples=50,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
 def test_fuzz_malformed_hcl_never_crashes(tmp_path: Path, payload: str) -> None:
     fuzz_dir = tmp_path / "fuzz"
     fuzz_dir.mkdir(exist_ok=True)

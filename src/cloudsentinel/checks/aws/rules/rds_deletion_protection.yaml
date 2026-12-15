@@ -1,0 +1,44 @@
+id: CS-AWS-RDS-004
+title: RDS Deletion Protection Disabled
+provider: aws
+service: rds
+resource_type: aws_db_instance
+category: resilience
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Without DeletionProtection enabled, a single API call or Terraform plan mistake
+  can permanently destroy an RDS instance and its automated backups.
+finding_title: RDS DB instance deletion protection is disabled
+source_api: rds:DescribeDBInstances
+evidence_summary: DeletionProtection is false on this RDS DB instance.
+references:
+  - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html
+compliance:
+  AWS_FSBP:
+    - "RDS.7"
+  NIST_800_53:
+    - "CP-9 (partial)"
+  SOC2:
+    - "A1.2 (partial)"
+  ISO_27001:
+    - "A.8.13 (partial)"
+mitre_attack:
+  - T1485
+required_permissions:
+  - rds:DescribeDBInstances
+false_positive_scenarios:
+  - Temporary preview-environment databases meant to tear down automatically on PR close.
+when:
+  field: deletion_protection
+  equals: false
+false_positive_if:
+  - when:
+      field: tags.Environment
+      in:
+        - dev
+        - test
+        - sandbox
+        - ephemeral
+    confidence: LOW
+    note: Non-production or ephemeral database may intentionally omit deletion protection.

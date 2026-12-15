@@ -1,0 +1,58 @@
+id: CS-AWS-S3-005
+title: S3 Bucket Server Access Logging Disabled
+provider: aws
+service: s3
+resource_type: aws_s3_bucket
+category: logging
+severity: LOW
+confidence: HIGH
+rationale: >
+  Enabling S3 server access logging records requester IP, request time, and
+  object operations for forensic investigations when CloudTrail S3 data events
+  are not enabled.
+finding_title: S3 bucket does not have server access logging enabled
+source_api: s3:GetBucketLogging
+evidence_summary: GetBucketLogging returned no LoggingEnabled target bucket configuration.
+references:
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerLogs.html
+compliance:
+  CIS_AWS_v3:
+    - "3.6 (partial)"
+  AWS_FSBP:
+    - "S3.9"
+  NIST_800_53:
+    - "AU-2"
+    - "AU-12"
+  SOC2:
+    - "CC7.2 (partial)"
+  PCI_DSS_v4:
+    - "10.2.1 (partial)"
+  ISO_27001:
+    - "A.8.15 (partial)"
+mitre_attack:
+  - T1562.008
+required_permissions:
+  - s3:GetBucketLogging
+false_positive_scenarios:
+  - Log-destination buckets themselves must not log back to themselves recursively.
+  - Accounts capturing CloudTrail S3 object-level data events already maintain request audit trails.
+skip_if:
+  field: logging_evaluated
+  equals: false
+when:
+  all:
+    - field: logging_evaluated
+      equals: true
+    - field: logging_enabled
+      equals: false
+false_positive_if:
+  - when:
+      any:
+        - field: tags.Role
+          equals: log-delivery
+        - field: tags.CloudTrailDataEvents
+          equals: enabled
+        - field: website_enabled
+          equals: true
+    confidence: LOW
+    note: Bucket appears to be a log sink, static website, or covered by CloudTrail data events.

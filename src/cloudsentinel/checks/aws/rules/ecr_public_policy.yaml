@@ -1,0 +1,47 @@
+id: CS-AWS-ECR-002
+title: ECR Repository Policy Permits Public Access
+provider: aws
+service: ecr
+resource_type: aws_ecr_repository
+category: exposure
+severity: HIGH
+confidence: HIGH
+rationale: >
+  An ECR private repository policy allowing Principal "*" without OrgID or
+  account restrictions can expose proprietary container images, secrets, or pull/push rights.
+finding_title: ECR repository policy grants unrestricted Principal '*' access
+source_api: ecr:GetRepositoryPolicy
+evidence_summary: Resource policy analyzer flagged Principal wildcard exposure on ECR repository policy.
+references:
+  - https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policies.html
+compliance:
+  AWS_FSBP:
+    - "ECR.3 (partial)"
+  NIST_800_53:
+    - "AC-3"
+  SOC2:
+    - "CC6.6"
+  PCI_DSS_v4:
+    - "1.2.1 (partial)"
+  ISO_27001:
+    - "A.8.20 (partial)"
+mitre_attack:
+  - T1190
+  - T1530
+required_permissions:
+  - ecr:DescribeRepositories
+  - ecr:GetRepositoryPolicy
+false_positive_scenarios:
+  - Public open-source container images intentionally distributed via private ECR with policy Conditions.
+skip_if:
+  field: policy_evaluated
+  equals: false
+when:
+  field: policy_analysis.is_public
+  equals: true
+false_positive_if:
+  - when:
+      field: policy_analysis.confidence
+      equals: MEDIUM
+    confidence: MEDIUM
+    note: Repository policy includes Condition filters evaluated at MEDIUM confidence.

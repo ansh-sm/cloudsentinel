@@ -23,6 +23,15 @@ _LIVE_TO_TF_PRIMARY: dict[str, tuple[str, ...]] = {
     "aws_ebs_volume": ("aws_ebs_volume",),
     "aws_kms_key": ("aws_kms_key",),
     "aws_cloudtrail": ("aws_cloudtrail",),
+    "aws_db_instance": ("aws_db_instance",),
+    "aws_lambda_function": ("aws_lambda_function",),
+    "aws_secretsmanager_secret": ("aws_secretsmanager_secret",),
+    "aws_sns_topic": ("aws_sns_topic",),
+    "aws_sqs_queue": ("aws_sqs_queue",),
+    "aws_lb": ("aws_lb", "aws_alb"),
+    "aws_ecr_repository": ("aws_ecr_repository",),
+    "aws_network_acl": ("aws_network_acl",),
+    "aws_guardduty_detector": ("aws_guardduty_detector",),
 }
 
 _TRACKED_PRIMARY_TF_TYPES = frozenset(
@@ -35,6 +44,15 @@ _TRACKED_PRIMARY_TF_TYPES = frozenset(
         "aws_ebs_volume",
         "aws_kms_key",
         "aws_cloudtrail",
+        "aws_db_instance",
+        "aws_lambda_function",
+        "aws_secretsmanager_secret",
+        "aws_sns_topic",
+        "aws_sqs_queue",
+        "aws_lb",
+        "aws_alb",
+        "aws_ecr_repository",
+        "aws_network_acl",
     }
 )
 
@@ -44,6 +62,7 @@ _CHECK_COMPANION_TF: dict[str, tuple[str, ...]] = {
     "CS-AWS-S3-002": ("aws_s3_bucket_server_side_encryption_configuration",),
     "CS-AWS-S3-003": ("aws_s3_bucket_versioning",),
     "CS-AWS-S3-004": ("aws_s3_bucket_logging",),
+    "CS-AWS-S3-005": ("aws_s3_bucket_logging",),
     "CS-AWS-EC2-001": (
         "aws_security_group",
         "aws_security_group_rule",
@@ -54,9 +73,26 @@ _CHECK_COMPANION_TF: dict[str, tuple[str, ...]] = {
     "CS-AWS-EBS-001": ("aws_ebs_volume",),
     "CS-AWS-KMS-001": ("aws_kms_key",),
     "CS-AWS-CLOUDTRAIL-001": ("aws_cloudtrail",),
+    "CS-AWS-RDS-001": ("aws_db_instance",),
+    "CS-AWS-RDS-002": ("aws_db_instance",),
+    "CS-AWS-RDS-003": ("aws_db_instance",),
+    "CS-AWS-RDS-004": ("aws_db_instance",),
+    "CS-AWS-LAMBDA-001": ("aws_lambda_function_url", "aws_lambda_function"),
+    "CS-AWS-ECR-001": ("aws_ecr_repository",),
+    "CS-AWS-ECR-002": ("aws_ecr_repository_policy", "aws_ecr_repository"),
+    "CS-AWS-SNS-001": ("aws_sns_topic_policy", "aws_sns_topic"),
+    "CS-AWS-SQS-001": ("aws_sqs_queue_policy", "aws_sqs_queue"),
 }
 
-_SYNTHETIC_NATIVE_IDS = frozenset({"no-trail-configured", "account-password-policy", "root"})
+_SYNTHETIC_NATIVE_IDS = frozenset(
+    {
+        "no-trail-configured",
+        "no-config-recorder",
+        "no-guardduty-detector",
+        "account-password-policy",
+        "root",
+    }
+)
 
 
 def _normalize_id(val: str | None) -> str:
