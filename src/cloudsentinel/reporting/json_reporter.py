@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 from cloudsentinel.core.models import RemediationPlan, ScanResult
-from cloudsentinel.core.sanitizers import redact_account_id, redact_sensitive_text
+from cloudsentinel.core.sanitizers import redact_account_id, redact_mapping, redact_sensitive_text
 
 
 def _redact_payload(obj: Any) -> Any:
@@ -35,9 +35,9 @@ class JsonReporter:
         result: ScanResult,
         remediations: dict[str, RemediationPlan] | None = None,
     ) -> str:
-        payload: dict[str, Any] = _redact_payload(result.model_dump(mode="json"))
+        payload: dict[str, Any] = result.model_dump(mode="json")
         if remediations is not None:
             payload["remediations"] = {
                 fid: plan.model_dump(mode="json") for fid, plan in remediations.items()
             }
-        return json.dumps(payload, indent=2, sort_keys=True)
+        return json.dumps(_redact_payload(redact_mapping(payload)), indent=2, sort_keys=True)
