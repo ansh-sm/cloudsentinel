@@ -80,7 +80,7 @@ class TriggerScanRequest(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    regions: tuple[str, ...] = ("us-east-1",)
+    regions: tuple[str, ...] = Field(default=("us-east-1",), min_length=1)
     services: tuple[str, ...] | None = None
     use_aws: bool = False
     endpoint_url: str | None = Field(default="http://127.0.0.1:4566")

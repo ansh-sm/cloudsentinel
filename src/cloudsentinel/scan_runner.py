@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 import threading
 import uuid
 from collections.abc import Callable, Sequence
@@ -71,12 +73,24 @@ def _hash_account(account_id: str) -> str:
     return hashlib.sha256(account_id.encode("utf-8")).hexdigest()[:24]
 
 
-def _scope_fingerprint(scope: ScanScope) -> str:
+def _scope_fingerprint(scope: ScanScope, accounts: Sequence[str] | None = None) -> str:
     payload = json.dumps(
-        {"regions": sorted(scope.regions), "services": sorted(scope.services)},
+        {
+            "version": 2,
+            "provider": scope.provider.value,
+            "accounts": sorted(accounts if accounts is not None else scope.account_ids),
+            "regions": sorted(scope.regions),
+            "services": sorted(scope.services),
+            "localstack": scope.use_localstack,
+            "endpoint": scope.endpoint_url if scope.use_localstack else None,
+            "role": scope.role_name,
+            "external_id": scope.external_id,
+            "sensitive_ports": sorted(scope.sensitive_ports),
+            "max_key_age_days": scope.max_key_age_days,
+        },
         sort_keys=True,
     )
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _collect_for_session(sm: AWSSessionManager, scope: ScanScope) -> CollectionResult:
@@ -119,7 +133,19 @@ def _load_checkpoint(path: Path, fingerprint: str) -> ScanCheckpoint | None:
 
 def _save_checkpoint(path: Path, checkpoint: ScanCheckpoint) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(checkpoint.model_dump_json(indent=2), encoding="utf-8")
+    temporary: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, delete=False
+        ) as handle:
+            temporary = handle.name
+            handle.write(checkpoint.model_dump_json(indent=2))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            Path(temporary).unlink(missing_ok=True)
 
 
 def run_aws_scan(
@@ -158,14 +184,16 @@ def run_aws_scan(
         if not target_accounts:
             target_accounts.append(sm.get_account_id())
 
-        fingerprint = _scope_fingerprint(scope)
+        fingerprint = _scope_fingerprint(scope, target_accounts)
         completed_hashes: set[str] = set()
+        checkpoint_resources: list[Resource] = []
         if scope.checkpoint_path is not None:
             existing_cp = _load_checkpoint(scope.checkpoint_path, fingerprint)
             if existing_cp is not None:
                 completed_hashes.update(existing_cp.completed_account_hashes)
                 all_resources.extend(existing_cp.resources)
                 all_issues.extend(existing_cp.evaluation_issues)
+                checkpoint_resources.extend(existing_cp.resources)
 
         pending_accounts = [a for a in target_accounts if _hash_account(a) not in completed_hashes]
         cp_lock = threading.Lock()
@@ -200,15 +228,18 @@ def run_aws_scan(
                     with cp_lock:
                         all_resources.extend(acct_col.resources)
                         all_issues.extend(acct_col.evaluation_issues)
-                        completed_hashes.add(_hash_account(acct_id))
+                        # Partial or failed collections must be retried on resume.
+                        if not acct_col.evaluation_issues:
+                            completed_hashes.add(_hash_account(acct_id))
+                            checkpoint_resources.extend(acct_col.resources)
                         if scope.checkpoint_path is not None:
                             _save_checkpoint(
                                 scope.checkpoint_path,
                                 ScanCheckpoint(
                                     scope_fingerprint=fingerprint,
                                     completed_account_hashes=tuple(sorted(completed_hashes)),
-                                    resources=tuple(all_resources),
-                                    evaluation_issues=tuple(all_issues),
+                                    resources=tuple(checkpoint_resources),
+                                    evaluation_issues=(),
                                 ),
                             )
 
