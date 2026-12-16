@@ -10,6 +10,7 @@ theme:
 nav:
   - Home: ../README.md
   - Architecture: ARCHITECTURE.md
+  - Comparison Benchmarks: COMPARISON.md
   - Scoring Model: SCORING.md
   - Threat Model (STRIDE): THREAT_MODEL.md
   - Check Catalog: CHECKS.md

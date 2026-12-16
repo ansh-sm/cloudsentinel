@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Competitive `/lab` benchmark comparison (`docs/COMPARISON.md`) against Checkov `3.4.15` and Prowler `5.55.0`.
+- Reproducible terminal showcase assets (`scripts/generate_terminal_assets.py`, `docs/assets/demo.gif`, `docs/assets/terminal-demo.svg`), refreshed `docs/samples/lab-before-after.md`, and polished `README.md` with CI/CodeQL/OpenSSF Scorecard badges.
+
 ### Fixed
 - Pin `ossf/scorecard-action` to `v2.6.0` commit SHA (`23f22cd43608bae7a1f1fa2603d7314dee9538a5`) and declare explicit `contents: read` & `actions: read` job permissions in `.github/workflows/scorecard.yml`.
 - **v1.1.0 red-team hardening**:
