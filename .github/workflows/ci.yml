@@ -59,7 +59,7 @@ jobs:
         run: uv sync --extra dev --frozen
 
       - name: Set up Terraform 1.9.8
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.9.8"
 
@@ -108,7 +108,7 @@ jobs:
         run: uv sync --extra dev --frozen
 
       - name: Set up Terraform 1.9.8
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.9.8"
 
