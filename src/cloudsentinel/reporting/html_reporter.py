@@ -68,10 +68,23 @@ class HtmlReporter:
                         if f.false_positive_note
                         else None
                     ),
-                    "remediation_code": plan.code if plan is not None else None,
+                    "remediation_code": (
+                        redact_sensitive_text(plan.code) if plan is not None else None
+                    ),
                     "blast_radius": redact_sensitive_text(plan.blast_radius) if plan else "",
                 }
             )
+
+        top_fixes = [
+            {
+                "finding_id": fix.finding_id,
+                "check_id": fix.check_id,
+                "resource_name": redact_sensitive_text(fix.resource_name),
+                "current_risk": fix.current_risk,
+                "expected_score_gain": fix.expected_score_gain,
+            }
+            for fix in score.top_fixes
+        ]
 
         issue_rows = [
             {
@@ -94,6 +107,7 @@ class HtmlReporter:
             integrity_hash=result.integrity_hash,
             resources_scanned=result.resources_scanned,
             score=score,
+            top_fixes=top_fixes,
             gauge_dash=gauge_dash,
             gauge_color=gauge_color,
             findings=finding_rows,

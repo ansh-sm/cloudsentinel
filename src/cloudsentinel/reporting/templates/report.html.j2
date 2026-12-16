@@ -143,7 +143,7 @@
       </div>
     </div>
 
-    {% if score.top_fixes %}
+    {% if top_fixes %}
     <section>
       <h2>Top Fixes by Marginal Score Gain</h2>
       <table>
@@ -151,7 +151,7 @@
           <tr><th>Finding ID</th><th>Check</th><th>Resource</th><th>Risk</th><th>Score Gain</th></tr>
         </thead>
         <tbody>
-          {% for fix in score.top_fixes %}
+          {% for fix in top_fixes %}
           <tr>
             <td><code>{{ fix.finding_id }}</code></td>
             <td><code>{{ fix.check_id }}</code></td>

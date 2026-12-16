@@ -124,12 +124,17 @@ def _is_wildcard_principal(principal: Any) -> bool:
     if principal == "*":
         return True
     if isinstance(principal, dict):
-        aws_principal = principal.get("AWS")
-        if aws_principal is None:
-            return False
-        for item in _as_list(aws_principal):
-            if isinstance(item, str) and item.strip() in {"*", "arn:aws:iam::*:root"}:
-                return True
+        for p_key in ("AWS", "Service", "Federated"):
+            p_val = principal.get(p_key)
+            if p_val is None:
+                continue
+            for item in _as_list(p_val):
+                if isinstance(item, str) and item.strip() in {
+                    "*",
+                    "arn:aws:iam::*:root",
+                    "arn:aws:iam::*:user/*",
+                }:
+                    return True
     return False
 
 
@@ -190,6 +195,14 @@ def _evaluate_condition_block(
                     True,
                     Confidence.HIGH,
                     "Wildcard Allow with 0.0.0.0/0 or ::/0 aws:SourceIp",
+                    (),
+                )
+
+            if op == "notipaddress" and key == "aws:sourceip":
+                return (
+                    True,
+                    Confidence.HIGH,
+                    "Wildcard Allow with NotIpAddress permits all unexcluded public IPs",
                     (),
                 )
 
