@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import hcl2
 
@@ -33,6 +33,62 @@ _COMPANION_REF_KEYS = (
     "queue_url",
     "load_balancer_arn",
 )
+
+
+def _parse_hcl2_with_meta(content: str) -> dict[str, Any]:
+    """Parse HCL2 preserving exact top-level and nested block line spans across hcl2 v5-v8+."""
+    serialization_options_cls = getattr(hcl2, "SerializationOptions", None)
+    if serialization_options_cls is None:
+        return cast(dict[str, Any], cast(Any, hcl2).loads(content, with_meta=True))
+
+    hcl2_any = cast(Any, hcl2)
+    tree = hcl2_any.parses(content)
+    opts = serialization_options_cls(
+        strip_string_quotes=True,
+        explicit_blocks=False,
+        with_comments=False,
+    )
+    ast = hcl2_any.serialize(tree, serialization_options=opts)
+    if not isinstance(ast, dict):
+        return {}
+
+    resource_blocks = [
+        ch
+        for ch in getattr(getattr(tree, "body", None), "children", [])
+        if getattr(ch, "labels", None) and ch.labels[0].serialize().strip('"') == "resource"
+    ]
+    serialized_resources = ast.get("resource", [])
+    if isinstance(serialized_resources, list):
+        for block_rule, res_entry in zip(resource_blocks, serialized_resources, strict=False):
+            if not isinstance(res_entry, dict):
+                continue
+            meta = getattr(block_rule, "_meta", None)
+            sub_spans: dict[str, list[tuple[int, int]]] = {}
+            for sub in getattr(getattr(block_rule, "body", None), "children", []):
+                if getattr(sub, "labels", None):
+                    sub_name = str(sub.labels[0].serialize().strip('"'))
+                    sub_meta = getattr(sub, "_meta", None)
+                    if sub_meta is not None:
+                        sub_spans.setdefault(sub_name, []).append(
+                            (int(sub_meta.line), int(sub_meta.end_line))
+                        )
+            for instances in res_entry.values():
+                if not isinstance(instances, dict):
+                    continue
+                for body in instances.values():
+                    if not isinstance(body, dict):
+                        continue
+                    if meta is not None:
+                        body["__start_line__"] = int(meta.line)
+                        body["__end_line__"] = int(meta.end_line)
+                    for sub_key, spans in sub_spans.items():
+                        sub_list = body.get(sub_key)
+                        if isinstance(sub_list, list):
+                            for sub_dict, (s_line, e_line) in zip(sub_list, spans, strict=False):
+                                if isinstance(sub_dict, dict):
+                                    sub_dict["__start_line__"] = s_line
+                                    sub_dict["__end_line__"] = e_line
+    return cast(dict[str, Any], ast)
 
 
 def _strip_meta(value: Any) -> Any:
@@ -207,7 +263,7 @@ class TerraformRepoParser:
                     )
                     continue
                 content = tf_file.read_text(encoding="utf-8")
-                ast = hcl2.loads(content, with_meta=True)  # type: ignore[attr-defined]
+                ast = _parse_hcl2_with_meta(content)
             except Exception as exc:
                 issues.append(
                     IacParseIssue(
