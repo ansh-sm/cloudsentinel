@@ -37,7 +37,7 @@ jobs:
           uvx --from cyclonedx-bom cyclonedx-py requirements dist/requirements.txt --of json -o dist/cloudsentinel-sbom.cdx.json
 
       - name: Attest SLSA Build Provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: "dist/*"
 
