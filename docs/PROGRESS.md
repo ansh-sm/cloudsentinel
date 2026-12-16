@@ -40,14 +40,13 @@
   - `#70`: Strictly read-only collectors for RDS, Lambda (+ Function URLs), Secrets Manager, SNS/SQS resource policies, ELBv2, ECR, AWS Config, GuardDuty, S3 `GetBucketLogging`, and EC2 `DescribeNetworkAcls` (`CORE_AWS_SERVICES` default + `ALL_AWS_SERVICES` / `--all-services`), synced with `docs/iam-policy.json` and Checkov-clean (`101/101`) Fargate IAM policy.
   - `#71`: 18 new built-in AWS checks (`35` total: `15` Python + `20` YAML) with Checkov-clean (`336/336`, `0` skipped) Terraform `>= 1.5` remediations, preflight rules, and HCL2 AST patchers.
   - `#72`: Multi-service `AttackGraphBuilder` correlation (`Lambda -> Role -> Secret`, `ALB -> SG -> RDS`, `Public RDS`), injection-safe Neo4j Cypher export (`sentinel attack-paths --format cypher`), CodeQL & OpenSSF Scorecard CI workflows, `.github/ISSUE_TEMPLATE/`, `docs/CHECKS.md` refresh (`35` checks), `ADR-0011`, and `v1.1.0` release.
-  - `#76`–`#79`: OpenSSF Scorecard (`v2.6.0` SHA pin) & Dependabot merges (`#61`–`#65`, `#67`–`#69`, all Actions SHA-pinned; `#66` closed in favor of `#78` for `python-hcl2 >= 8` AST migration), plus v1.1.0 red-team hardening (`scan_id` redaction collision, HTML `top_fixes`/Markdown remediation redaction, Markdown fence scaling, NACL/RDS null-tolerance, S3 `Service`/`Federated`/`NotIpAddress` policy hardening).
-  - Benchmarks & Launch Assets: Empirically benchmarked CloudSentinel `v1.1.0` vs Checkov `3.4.15` & Prowler `5.55.0` on `/lab` (`docs/COMPARISON.md`), generated reproducible `docs/assets/demo.gif` & `docs/assets/terminal-demo.svg`, refreshed `docs/samples/lab-before-after.md`, and polished `README.md`.
+  - `#76`–`#81`: OpenSSF Scorecard (`v2.6.0` SHA pin), Dependabot merges (`#61`–`#65`, `#67`–`#69`, all Actions SHA-pinned), v1.1.0 red-team hardening (`#79`), Checkov/Prowler `/lab` benchmarks & launch assets (`#80`), digest-pinned hash-locked `Dockerfile` + `CodeQL v4.39.7` (`#81`), and `python-hcl2 8.3.0` AST migration (`#78`).
 
 ## In Progress
-- None — all M1–M8 (`v1.1.0`) deliverables, red-team hardening, competitive benchmarks, and launch assets are complete.
+- None — all M1–M8 (`v1.1.0`) deliverables, red-team hardening, competitive benchmarks, supply-chain hardening, and `#78` are complete.
 
 ## Next (Post-1.1 Roadmap)
-1. Decide on `#78` (`TerraformRepoParser` migration to `python-hcl2 >= 8.x` `SerializationOptions` AST API vs retaining `<6.0.0` constraint).
+1. Optional `v1.1.1` patch tag release on `main` to bundle post-`v1.1.0` security/CI/HCL2 fixes.
 2. Optional Azure/GCP/Kubernetes provider packs building on provider-agnostic `core/` contracts (`ADR-0005`).
 
 ## Blockers

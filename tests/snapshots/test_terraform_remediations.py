@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any, cast
 
 import hcl2
 import pytest
@@ -63,6 +64,18 @@ def _res(
     )
 
 
+def _loads_hcl(code: str) -> dict[str, Any]:
+    serialization_options_cls = getattr(hcl2, "SerializationOptions", None)
+    if serialization_options_cls is None:
+        return cast(dict[str, Any], cast(Any, hcl2).loads(code))
+    opts = serialization_options_cls(
+        strip_string_quotes=True,
+        explicit_blocks=False,
+        with_comments=False,
+    )
+    return cast(dict[str, Any], cast(Any, hcl2).loads(code, serialization_options=opts))
+
+
 def test_all_four_checks_generate_valid_hcl_with_safety_metadata() -> None:
     gen = TerraformRemediationGenerator()
     ctx = InMemoryEvaluationContext(())
@@ -90,7 +103,7 @@ def test_all_four_checks_generate_valid_hcl_with_safety_metadata() -> None:
     assert p_s3.import_block is not None
     assert "import {" in p_s3.code
     assert any(c.status == PreflightStatus.WARN for c in p_s3.preflight_checks)
-    parsed_s3 = hcl2.loads(p_s3.code)
+    parsed_s3 = _loads_hcl(p_s3.code)
     assert "aws_s3_bucket_public_access_block" in parsed_s3["resource"][0]
 
     # 2. IAM user without MFA
@@ -108,7 +121,7 @@ def test_all_four_checks_generate_valid_hcl_with_safety_metadata() -> None:
     f_iam = IAMConsoleUserMFACheck().evaluate(iam_res, ctx)
     assert f_iam is not None
     p_iam = gen.generate(f_iam, iam_res)
-    parsed_iam = hcl2.loads(p_iam.code)
+    parsed_iam = _loads_hcl(p_iam.code)
     iam_types = [next(iter(r.keys())) for r in parsed_iam["resource"]]
     assert iam_types == [
         "aws_iam_group",
@@ -147,7 +160,7 @@ def test_all_four_checks_generate_valid_hcl_with_safety_metadata() -> None:
     f_sg = SecurityGroupOpenSensitivePortsCheck().evaluate(sg_res, ctx)
     assert f_sg is not None
     p_sg = gen.generate(f_sg, sg_res)
-    parsed_sg = hcl2.loads(p_sg.code)
+    parsed_sg = _loads_hcl(p_sg.code)
     assert len(parsed_sg["resource"]) == 2
     assert "aws_security_group" not in p_sg.code.replace("aws_vpc_security_group_ingress_rule", "")
 
@@ -169,7 +182,7 @@ def test_all_four_checks_generate_valid_hcl_with_safety_metadata() -> None:
     p_vol = gen.generate(f_vol, vol_res)
     assert "import {" not in p_vol.code
     assert any(c.status == PreflightStatus.WARN for c in p_vol.preflight_checks)
-    parsed_vol = hcl2.loads(p_vol.code)
+    parsed_vol = _loads_hcl(p_vol.code)
     resource_types = [next(iter(r.keys())) for r in parsed_vol["resource"]]
     assert resource_types == [
         "aws_ebs_encryption_by_default",
@@ -188,7 +201,7 @@ def test_all_four_checks_generate_valid_hcl_with_safety_metadata() -> None:
     f_snap = EBSEncryptionCheck().evaluate(snap_res, ctx)
     assert f_snap is not None
     p_snap = gen.generate(f_snap, snap_res)
-    parsed_snap = hcl2.loads(p_snap.code)
+    parsed_snap = _loads_hcl(p_snap.code)
     assert "aws_ebs_snapshot_copy" in parsed_snap["resource"][1]
 
     # Optional real `terraform fmt -check` when terraform binary is on PATH (e.g. CI)
@@ -237,7 +250,7 @@ def test_hostile_resource_metadata_cannot_inject_hcl_blocks() -> None:
     finding = S3PublicAccessCheck().evaluate(s3_res, ctx)
     assert finding is not None
     plan = gen.generate(finding, s3_res, fmt=RemediationFormat.TERRAFORM)
-    parsed = hcl2.loads(plan.code)
+    parsed = _loads_hcl(plan.code)
     assert len(parsed["resource"]) == 1
     assert "provisioner" not in parsed
     assert "aws_s3_bucket_public_access_block" in parsed["resource"][0]
@@ -444,7 +457,7 @@ def test_m2_expanded_checks_generate_valid_hcl_and_block_injection() -> None:
         plan = gen.generate(finding, res)
         assert plan.blast_radius.strip()
         assert plan.rollback_hint.strip()
-        parsed = hcl2.loads(plan.code)
+        parsed = _loads_hcl(plan.code)
         assert "provisioner" not in parsed
         if expect_import:
             assert plan.import_block is not None

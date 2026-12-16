@@ -92,7 +92,6 @@ We benchmarked CloudSentinel `v1.1.0`, Checkov `3.4.15`, and Prowler `5.55.0` di
 - **AWS-first execution today**: Core models and scoring are provider-agnostic (`ADR-0005`), while live built-in collectors currently target AWS.
 - **Default scan service scope vs. `--all-services`**: `ScanScope.services` defaults to `CORE_AWS_SERVICES` (`s3`, `iam`, `ec2`, `ebs`, `kms`, `cloudtrail`) for fast zero-cost LocalStack compatibility; pass `--all-services` or `--service <name>` for RDS, Lambda, Secrets Manager, SNS, SQS, ELBv2, ECR, Config, and GuardDuty.
 - **LocalStack Community `3.8.1` emulator gaps**: `s3:GetBucketPolicyStatus`, `s3control:GetPublicAccessBlock`, and `iam:ListMFADeviceTags` are unsupported/limited in Community edition, and RDS/GuardDuty/Config/ELBv2 require Moto or real AWS. CloudSentinel surfaces gaps as structured `EvaluationIssue` records instead of false compliance.
-- **`python-hcl2` AST version pin (`<6.0.0`)**: Pinned below `8.x` pending `SerializationOptions` AST migration tracked in Issue `#78`.
 - **Single-repo / dry-run remediation rails**: `sentinel fix` never mutates live AWS accounts and requires explicit `--apply --allow-check --approved-by --audit-log` gates to patch local Terraform files.
 
 See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for full details.

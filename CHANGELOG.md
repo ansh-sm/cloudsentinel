@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Migrate `TerraformRepoParser` (`src/cloudsentinel/iac/parser.py`) to `python-hcl2 >= 8.0.0` (`8.3.0` locked) AST/`SerializationOptions` API while preserving exact top-level and nested block line spans (`Closes #78`).
+
 ### Added
 - Competitive `/lab` benchmark comparison (`docs/COMPARISON.md`) against Checkov `3.4.15` and Prowler `5.55.0`.
 - Reproducible terminal showcase assets (`scripts/generate_terminal_assets.py`, `docs/assets/demo.gif`, `docs/assets/terminal-demo.svg`), refreshed `docs/samples/lab-before-after.md`, and polished `README.md` with CI/CodeQL/OpenSSF Scorecard badges.
