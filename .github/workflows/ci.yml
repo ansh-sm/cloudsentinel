@@ -150,7 +150,7 @@ jobs:
           uvx --from cyclonedx-bom cyclonedx-py requirements /tmp/cs-sbom/requirements.txt --of json -o /tmp/cs-sbom/sbom.cdx.json
 
       - name: Upload CycloneDX SBOM artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cloudsentinel-sbom
           path: /tmp/cs-sbom/sbom.cdx.json
