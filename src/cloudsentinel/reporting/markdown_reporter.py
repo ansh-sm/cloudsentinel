@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 
 from cloudsentinel.core.models import RemediationPlan, ScanResult
 from cloudsentinel.core.sanitizers import redact_sensitive_text, sanitize_terminal_text
@@ -12,6 +13,12 @@ def _md_cell(value: str) -> str:
     cleaned = sanitize_terminal_text(redact_sensitive_text(value))
     escaped = html.escape(cleaned, quote=False)
     return escaped.replace("|", "\\|")
+
+
+def _safe_fence(code: str) -> str:
+    runs = re.findall(r"`+", code)
+    width = max((len(r) for r in runs), default=2) + 1
+    return "`" * max(3, width)
 
 
 class MarkdownReporter:
@@ -74,6 +81,7 @@ class MarkdownReporter:
                 )
                 plan = rem_map.get(f.finding_id)
                 if plan is not None:
+                    fence = _safe_fence(plan.code)
                     lines.extend(
                         [
                             "",
@@ -81,9 +89,9 @@ class MarkdownReporter:
                             f"- **Blast Radius**: {_md_cell(plan.blast_radius)}",
                             f"- **Rollback Hint**: {_md_cell(plan.rollback_hint)}",
                             "",
-                            "```hcl",
-                            plan.code.rstrip(),
-                            "```",
+                            f"{fence}hcl",
+                            redact_sensitive_text(plan.code.rstrip()),
+                            fence,
                             "",
                         ]
                     )

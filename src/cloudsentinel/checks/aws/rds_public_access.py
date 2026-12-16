@@ -69,7 +69,7 @@ class RDSPublicAccessCheck:
 
         db_id = str(attrs.get("db_instance_identifier") or resource.native_id)
         db_port = attrs.get("port")
-        sg_ids = [str(s) for s in attrs.get("vpc_security_group_ids", []) if s]
+        sg_ids = [str(s) for s in (attrs.get("vpc_security_group_ids") or []) if s]
 
         all_sgs = {sg.native_id: sg for sg in context.find_by_type("ec2", "aws_security_group")}
         open_sgs: list[str] = []

@@ -78,12 +78,13 @@ class NetworkAclUnrestrictedIngressCheck:
         attrs = resource.attributes
         entries = [
             e
-            for e in attrs.get("entries", [])
+            for e in (attrs.get("entries") or [])
             if isinstance(e, dict)
             and not bool(e.get("Egress", False))
-            and int(e.get("RuleNumber", 32767)) < 32767
+            and e.get("RuleNumber") is not None
+            and int(e["RuleNumber"]) < 32767
         ]
-        entries.sort(key=lambda e: int(e.get("RuleNumber", 32767)))
+        entries.sort(key=lambda e: int(e["RuleNumber"]))
 
         wildcard_denied_all = False
         exposed_rules: list[dict[str, Any]] = []
@@ -107,7 +108,7 @@ class NetworkAclUnrestrictedIngressCheck:
             return None
 
         nacl_id = str(attrs.get("network_acl_id") or resource.native_id)
-        assoc_count = len(attrs.get("subnet_associations", []))
+        assoc_count = len(attrs.get("subnet_associations") or [])
         is_default = bool(attrs.get("is_default", False))
 
         notes: list[str] = []

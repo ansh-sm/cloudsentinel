@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Pin `ossf/scorecard-action` to `v2.6.0` commit SHA (`23f22cd43608bae7a1f1fa2603d7314dee9538a5`) and declare explicit `contents: read` & `actions: read` job permissions in `.github/workflows/scorecard.yml`.
+- **v1.1.0 red-team hardening**:
+  - Neutralize `scan_id` collisions with 12-digit AWS account redaction regex (`scan-cs<10hex>`) in `src/cloudsentinel/scan_runner.py`.
+  - Redact `top_fixes[].resource_name` and `remediation_code` in `HtmlReporter` / `report.html.j2` and `MarkdownReporter` (preventing AWS access key / account ID leaks from hostile resource names).
+  - Dynamically scale Markdown code-fence backticks (`_safe_fence`) in `MarkdownReporter` so triple-backticks inside remediation blocks cannot break out of code fences.
+  - Detect `Service` / `Federated` wildcard principals, `arn:aws:iam::*:...` patterns, and `NotIpAddress` `aws:SourceIp` allows in `policy_analyzer.py`, and handle null `entries` / `RuleNumber` / `vpc_security_group_ids` safely in `vpc_nacl.py` & `rds_public_access.py`.
 
 ## [1.1.0] - 2026-12-15
 

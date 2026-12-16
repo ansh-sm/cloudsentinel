@@ -257,7 +257,7 @@ def run_aws_scan(
 
     completed = datetime.now(UTC)
     result = ScanResult(
-        scan_id=f"scan-{uuid.uuid4().hex[:12]}",
+        scan_id=f"scan-cs{uuid.uuid4().hex[:10]}",
         scanner_version=__version__,
         provider=ProviderType.AWS,
         target_label=account_label,
