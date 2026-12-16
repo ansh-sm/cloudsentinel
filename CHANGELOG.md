@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Pin `ossf/scorecard-action` to `v2.6.0` commit SHA (`23f22cd43608bae7a1f1fa2603d7314dee9538a5`) and declare explicit `contents: read` & `actions: read` job permissions in `.github/workflows/scorecard.yml`.
+
 ## [1.1.0] - 2026-12-15
 
 ### Added
