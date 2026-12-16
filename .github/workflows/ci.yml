@@ -31,10 +31,10 @@ jobs:
         run: uv sync --extra dev --frozen
 
       - name: Ruff lint
-        run: uv run ruff check src tests scripts lab
+        run: uv run ruff check src tests scripts lab examples
 
       - name: Ruff format check
-        run: uv run ruff format --check src tests scripts lab
+        run: uv run ruff format --check src tests scripts lab examples
 
       - name: Mypy strict typecheck
         run: uv run mypy src

@@ -20,8 +20,11 @@ def test_dockerfile_dockerignore_and_dependabot_hardening() -> None:
     root = Path(__file__).resolve().parents[2]
     dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
     assert "USER 10001:10001" in dockerfile
-    assert "FROM python:3.12-slim AS builder" in dockerfile
-    assert "FROM python:3.12-slim AS runtime" in dockerfile
+    assert "FROM python:3.12-slim@sha256:" in dockerfile
+    assert "AS builder" in dockerfile
+    assert "AS runtime" in dockerfile
+    assert "--require-hashes" in dockerfile
+    assert "uv export --frozen" in dockerfile
 
     dockerignore = (root / ".dockerignore").read_text(encoding="utf-8")
     for pattern in (".git", ".env", "*.tfstate", ".venv"):
