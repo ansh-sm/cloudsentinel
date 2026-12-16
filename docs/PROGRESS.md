@@ -36,17 +36,19 @@
   - `#53`: External CheckPlugin SDK (`cloudsentinel.sdk`), `importlib.metadata.entry_points` loader, `examples/plugin-template/`, and `sentinel plugins --action list|scaffold`.
   - `#54`: Architecture, STRIDE `THREAT_MODEL.md`, auto-generated `CHECKS.md`, `mkdocs.yml`, `CODE_OF_CONDUCT.md`, and updated `README.md`.
   - `#55`: Multi-stage non-root `Dockerfile`, Dependabot, `pip-audit` + CycloneDX SBOM & provenance workflows, performance benchmark budget suite, and `v1.0.0` GA release.
-- **M8 (`v1.1.0`) — Shipped**:
+- **M8 (`v1.1.0`) & Post-1.1 Maintenance — Shipped**:
   - `#70`: Strictly read-only collectors for RDS, Lambda (+ Function URLs), Secrets Manager, SNS/SQS resource policies, ELBv2, ECR, AWS Config, GuardDuty, S3 `GetBucketLogging`, and EC2 `DescribeNetworkAcls` (`CORE_AWS_SERVICES` default + `ALL_AWS_SERVICES` / `--all-services`), synced with `docs/iam-policy.json` and Checkov-clean (`101/101`) Fargate IAM policy.
   - `#71`: 18 new built-in AWS checks (`35` total: `15` Python + `20` YAML) with Checkov-clean (`336/336`, `0` skipped) Terraform `>= 1.5` remediations, preflight rules, and HCL2 AST patchers.
   - `#72`: Multi-service `AttackGraphBuilder` correlation (`Lambda -> Role -> Secret`, `ALB -> SG -> RDS`, `Public RDS`), injection-safe Neo4j Cypher export (`sentinel attack-paths --format cypher`), CodeQL & OpenSSF Scorecard CI workflows, `.github/ISSUE_TEMPLATE/`, `docs/CHECKS.md` refresh (`35` checks), `ADR-0011`, and `v1.1.0` release.
+  - `#76`–`#79`: OpenSSF Scorecard (`v2.6.0` SHA pin) & Dependabot merges (`#61`–`#65`, `#67`–`#69`, all Actions SHA-pinned; `#66` closed in favor of `#78` for `python-hcl2 >= 8` AST migration), plus v1.1.0 red-team hardening (`scan_id` redaction collision, HTML `top_fixes`/Markdown remediation redaction, Markdown fence scaling, NACL/RDS null-tolerance, S3 `Service`/`Federated`/`NotIpAddress` policy hardening).
+  - Benchmarks & Launch Assets: Empirically benchmarked CloudSentinel `v1.1.0` vs Checkov `3.4.15` & Prowler `5.55.0` on `/lab` (`docs/COMPARISON.md`), generated reproducible `docs/assets/demo.gif` & `docs/assets/terminal-demo.svg`, refreshed `docs/samples/lab-before-after.md`, and polished `README.md`.
 
 ## In Progress
-- None — Roadmap milestones `M1` through `M8 (v1.1.0)` are shipped cleanly on `main`.
+- None — all M1–M8 (`v1.1.0`) deliverables, red-team hardening, competitive benchmarks, and launch assets are complete.
 
 ## Next (Post-1.1 Roadmap)
-1. Optional Azure/GCP/Kubernetes provider packs building on provider-agnostic `core/` contracts (`ADR-0005`).
-2. Runtime live-scanner benchmark publishing & community check submissions via `.github/ISSUE_TEMPLATE/new_check.yml`.
+1. Decide on `#78` (`TerraformRepoParser` migration to `python-hcl2 >= 8.x` `SerializationOptions` AST API vs retaining `<6.0.0` constraint).
+2. Optional Azure/GCP/Kubernetes provider packs building on provider-agnostic `core/` contracts (`ADR-0005`).
 
 ## Blockers
-- None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop daemon is currently stopped for local container runs.
+- None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop (`29.10.1`) is available when running local LocalStack or container benchmarks.
