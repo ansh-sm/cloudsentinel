@@ -7,15 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-18
+
 ### Changed
-- Migrate `TerraformRepoParser` (`src/cloudsentinel/iac/parser.py`) to `python-hcl2 >= 8.0.0` (`8.3.0` locked) AST/`SerializationOptions` API while preserving exact top-level and nested block line spans (`Closes #78`).
+- Migrate `TerraformRepoParser` (`src/cloudsentinel/iac/parser.py`) to `python-hcl2 >= 8.0.0` (`8.3.0` locked) AST/`SerializationOptions` API while preserving exact top-level and nested block line spans (`#82`, closes `#78`).
 
 ### Added
-- Competitive `/lab` benchmark comparison (`docs/COMPARISON.md`) against Checkov `3.4.15` and Prowler `5.55.0`.
-- Reproducible terminal showcase assets (`scripts/generate_terminal_assets.py`, `docs/assets/demo.gif`, `docs/assets/terminal-demo.svg`), refreshed `docs/samples/lab-before-after.md`, and polished `README.md` with CI/CodeQL/OpenSSF Scorecard badges.
+- Competitive `/lab` benchmark comparison (`docs/COMPARISON.md`) against Checkov `3.4.15` and Prowler `5.55.0` (`#80`).
+- Reproducible terminal showcase assets (`scripts/generate_terminal_assets.py`, `docs/assets/demo.gif`, `docs/assets/terminal-demo.svg`), refreshed `docs/samples/lab-before-after.md`, and polished `README.md` with CI/CodeQL/OpenSSF Scorecard badges (`#80`).
 
 ### Fixed
-- Harden `Dockerfile` with `python:3.12-slim` immutable `@sha256` digest pin and `--require-hashes --no-deps` runtime installation exported from `uv.lock`, align `ci.yml` ruff checks with `Makefile` (`examples/`), and upgrade `github/codeql-action` to `v4.39.7` SHA (`536ab0cf61cdc964bbc218ac93b5274e7c297b2c`).
+- Harden checkpoint isolation & atomic `os.replace` persistence (including resolved account IDs, endpoint, and role in scope fingerprint; retrying incomplete account collections; validating nonempty `regions`), and apply `redact_mapping()` across `JsonReporter` remediation metadata (`#83`).
+- Harden `Dockerfile` with `python:3.12-slim` immutable `@sha256` digest pin and `--require-hashes --no-deps` runtime installation exported from `uv.lock`, align `ci.yml` ruff checks with `Makefile` (`examples/`), and upgrade `github/codeql-action` to `v4.39.7` SHA (`#81`).
 - Pin `ossf/scorecard-action` to `v2.6.0` commit SHA (`23f22cd43608bae7a1f1fa2603d7314dee9538a5`) and declare explicit `contents: read` & `actions: read` job permissions in `.github/workflows/scorecard.yml`.
 - **v1.1.0 red-team hardening**:
   - Neutralize `scan_id` collisions with 12-digit AWS account redaction regex (`scan-cs<10hex>`) in `src/cloudsentinel/scan_runner.py`.
