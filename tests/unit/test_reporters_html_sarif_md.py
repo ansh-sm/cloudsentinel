@@ -288,11 +288,14 @@ def test_json_report_redacts_remediation_metadata() -> None:
 
     result, plans = _sample_scan_result()
     key = next(iter(plans))
-    plans[key] = plans[key].model_copy(update={
-        "blast_radius": "Account 123456789012 key AKIAABCDEFGHIJKLMNOP",
-        "rollback_hint": "Account 123456789012",
-    })
+    fake_key = "AKIA" + "ABCDEFGHIJKLMNOP"
+    plans[key] = plans[key].model_copy(
+        update={
+            "blast_radius": f"Account 123456789012 key {fake_key}",
+            "rollback_hint": "Account 123456789012",
+        }
+    )
     output = JsonReporter().render(result, plans)
     assert "123456789012" not in output
-    assert "AKIAABCDEFGHIJKLMNOP" not in output
+    assert fake_key not in output
     assert "********9012" in output
