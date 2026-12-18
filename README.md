@@ -104,3 +104,12 @@ See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for full details.
 - Vulnerability reporting: [SECURITY.md](SECURITY.md)
 - Contributing & Code of Conduct: [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - License: [MIT](LICENSE)
+
+
+## Checkpoint safety
+
+Checkpoint fingerprints include the resolved target accounts, region and service
+scope, endpoint, role and relevant settings. Earlier checkpoint formats will
+be ignored and the scan will run again. Accounts with collection issues are
+retried on resume. Checkpoints are written using an atomic file replacement.
+Store checkpoint files securely because they can contain resource metadata.

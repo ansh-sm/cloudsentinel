@@ -281,3 +281,21 @@ def test_cli_report_command_from_json_and_sqlite(tmp_path: Path) -> None:
 
     res_bad = runner.invoke(app, ["report", "--format", "xml", "--from-json", str(json_file)])
     assert res_bad.exit_code == 2
+
+
+def test_json_report_redacts_remediation_metadata() -> None:
+    from cloudsentinel.reporting.json_reporter import JsonReporter
+
+    result, plans = _sample_scan_result()
+    key = next(iter(plans))
+    fake_key = "AKIA" + "ABCDEFGHIJKLMNOP"
+    plans[key] = plans[key].model_copy(
+        update={
+            "blast_radius": f"Account 123456789012 key {fake_key}",
+            "rollback_hint": "Account 123456789012",
+        }
+    )
+    output = JsonReporter().render(result, plans)
+    assert "123456789012" not in output
+    assert fake_key not in output
+    assert "********9012" in output

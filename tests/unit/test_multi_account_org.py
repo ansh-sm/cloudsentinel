@@ -163,7 +163,7 @@ def test_resumable_checkpoint_skips_completed_accounts_and_hashes_ids(tmp_path: 
         scope = ScanScope(
             regions=("us-east-1",),
             services=("s3",),
-            account_ids=("111122223333", "222233334444"),
+            account_ids=("111122223333", "123456789012"),
             checkpoint_path=cp_file,
             use_localstack=False,
             endpoint_url=None,
@@ -189,13 +189,13 @@ def test_resumable_checkpoint_skips_completed_accounts_and_hashes_ids(tmp_path: 
             checks_override=(S3PublicAccessCheck(),),
             account_session_factory=_factory,
         )
-        assert scanned_accounts == ["222233334444"]
+        assert scanned_accounts == ["123456789012"]
         assert any(f.check_id == "CS-AWS-S3-001" for f in result.findings)
 
         saved_text = cp_file.read_text(encoding="utf-8")
         saved = ScanCheckpoint.model_validate_json(saved_text)
         assert set(saved.completed_account_hashes) == {
             _hash_account("111122223333"),
-            _hash_account("222233334444"),
+            _hash_account("123456789012"),
         }
         assert "111122223333" not in json.dumps(list(saved.completed_account_hashes))
