@@ -15,3 +15,4 @@ Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
 | [ADR-0009](adr/0009-iac-patching-and-verification-rails.md) | Dry-run-by-default IaC patching, fail-closed allow-list + approval audit rails, and targeted fail-loud verification | Accepted |
 | [ADR-0010](adr/0010-dashboard-exporters-and-fargate-deployment.md) | Authenticated zero-CDN Web Dashboard, HTTPS-only dry-run notifiers, and Checkov-clean Fargate module | Accepted |
 | [ADR-0011](adr/0011-expanded-services-and-cypher-graph.md) | Opt-in 15-service scope (`--all-services`), Checkov-clean M8 remediations, and injection-safe Neo4j Cypher export | Accepted |
+| [ADR-0012](adr/0012-kubernetes-manifest-architecture.md) | Zero-dependency Kubernetes YAML/snapshot collector with line tracking and `CS-K8S-001..006` checks | Accepted |
