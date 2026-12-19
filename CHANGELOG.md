@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **M9 Kubernetes Provider Pack (Remediation & CLI)**: `KubernetesRemediationGenerator` (`RemediationFormat.KUBERNETES_YAML`) with YAML-validated patches, blast-radius/rollback notes, `run_kubernetes_scan()` orchestrator, `sentinel scan --provider kubernetes --manifests` & `sentinel fix --provider kubernetes --manifests`, and paired `lab/k8s/workloads.yaml`.
 - **M9 Kubernetes Provider Pack (Collector & Checks)**: Zero-dependency `KubernetesManifestCollector` (`src/cloudsentinel/providers/kubernetes/`) with PyYAML `SafeLoader` exact `file:line` spans, symlink/size safety guards, fail-loud `EvaluationIssue` error tracking, `6` built-in Kubernetes checks (`CS-K8S-001`..`CS-K8S-006`) with `CIS_K8S` compliance mappings, and `ADR-0012`.
 
 ## [1.1.1] - 2026-12-18

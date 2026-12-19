@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: cs-k8s-vuln-api
+      namespace: cs-lab-k8s
+    spec:
+      template:
+        spec:
+          hostNetwork: true
+          containers:
+            - name: api
+              image: ghcr.io/cloudsentinel/demo-api:latest
+              securityContext:
+                privileged: true
+                runAsUser: 0
+                capabilities:
+                  add: ["SYS_ADMIN"]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: cs-k8s-vuln-cluster-admin
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: cluster-admin
+    subjects:
+      - kind: ServiceAccount
+        name: default
+        namespace: cs-lab-k8s
+  - apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: cs-k8s-vuln-ingress
+      namespace: cs-lab-k8s
+    spec:
+      rules:
+        - host: vuln.example.local

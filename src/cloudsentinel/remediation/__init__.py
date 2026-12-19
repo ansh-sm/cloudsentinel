@@ -1,6 +1,7 @@
 """Remediation engine, preflight checks, safety rails, PR automation, and verification."""
 
 from cloudsentinel.remediation.engine import TerraformRemediationGenerator
+from cloudsentinel.remediation.k8s_engine import KubernetesRemediationGenerator
 from cloudsentinel.remediation.pr_builder import (
     GitHubPrClient,
     GitLabMrClient,
@@ -27,6 +28,7 @@ __all__ = [
     "FindingVerificationRecord",
     "GitHubPrClient",
     "GitLabMrClient",
+    "KubernetesRemediationGenerator",
     "PrCreateResult",
     "RemediationAllowList",
     "RemediationAuditEvent",
