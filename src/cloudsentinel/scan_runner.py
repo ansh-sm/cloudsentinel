@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 
 from cloudsentinel import __version__
 from cloudsentinel.checks.aws import load_all_aws_checks
+from cloudsentinel.checks.kubernetes import load_all_kubernetes_checks
 from cloudsentinel.checks.registry import evaluate_checks
 from cloudsentinel.compliance import ComplianceEngine
 from cloudsentinel.core.config import ScanScope
@@ -54,6 +55,7 @@ from cloudsentinel.providers.aws.session import (
     collect_concurrently,
     discover_organization_accounts,
 )
+from cloudsentinel.providers.kubernetes import KubernetesManifestCollector
 from cloudsentinel.scoring import RiskEngine
 from cloudsentinel.storage.baseline import apply_suppressions, load_suppression_entries
 
@@ -251,7 +253,6 @@ def run_aws_scan(
 
     merged_resources = tuple(all_resources)
     merged_issues = tuple(all_issues)
-
     checks = (
         tuple(checks_override)
         if checks_override is not None
@@ -261,6 +262,55 @@ def run_aws_scan(
             custom_rules_dirs=scope.custom_rules_dirs,
         )
     )
+    return _finalize_scan_result(
+        provider=ProviderType.AWS,
+        target_label=account_label,
+        started=started,
+        merged_resources=merged_resources,
+        merged_issues=merged_issues,
+        checks=checks,
+        engine=engine,
+        suppressions_path=suppressions_path,
+        sensitive_ports=frozenset(scope.sensitive_ports),
+    )
+
+
+def run_kubernetes_scan(
+    manifest_path: Path,
+    *,
+    cluster_name: str = "manifest-cluster",
+    suppressions_path: Path | None = None,
+    checks_override: Sequence[object] | None = None,
+) -> tuple[ScanResult, dict[str, Resource]]:
+    """Execute a read-only Kubernetes manifest scan and build score/compliance."""
+    started = datetime.now(UTC)
+    collection = KubernetesManifestCollector(manifest_path, cluster_name=cluster_name).collect()
+    checks = tuple(checks_override) if checks_override is not None else load_all_kubernetes_checks()
+    return _finalize_scan_result(
+        provider=ProviderType.KUBERNETES,
+        target_label=f"k8s:{cluster_name}",
+        started=started,
+        merged_resources=collection.resources,
+        merged_issues=collection.evaluation_issues,
+        checks=checks,
+        engine=RiskEngine(),
+        suppressions_path=suppressions_path,
+        sensitive_ports=frozenset(),
+    )
+
+
+def _finalize_scan_result(
+    *,
+    provider: ProviderType,
+    target_label: str,
+    started: datetime,
+    merged_resources: tuple[Resource, ...],
+    merged_issues: tuple[EvaluationIssue, ...],
+    checks: Sequence[object],
+    engine: RiskEngine,
+    suppressions_path: Path | None,
+    sensitive_ports: frozenset[int],
+) -> tuple[ScanResult, dict[str, Resource]]:
     raw_findings = evaluate_checks(merged_resources, checks)
     if suppressions_path is not None:
         active_suppressions, _ = load_suppression_entries(suppressions_path)
@@ -279,19 +329,21 @@ def run_aws_scan(
         resources=merged_resources,
         evaluation_issues=merged_issues,
     )
-    attack_graph_summary = AttackGraphBuilder(
-        sensitive_ports=frozenset(scope.sensitive_ports),
-    ).build(
-        resources=merged_resources,
-        findings=scored_findings,
+    attack_graph_summary = (
+        AttackGraphBuilder(sensitive_ports=sensitive_ports).build(
+            resources=merged_resources,
+            findings=scored_findings,
+        )
+        if provider == ProviderType.AWS
+        else None
     )
 
     completed = datetime.now(UTC)
     result = ScanResult(
         scan_id=f"scan-cs{uuid.uuid4().hex[:10]}",
         scanner_version=__version__,
-        provider=ProviderType.AWS,
-        target_label=account_label,
+        provider=provider,
+        target_label=target_label,
         started_at=started,
         completed_at=completed,
         resources_scanned=len(merged_resources),

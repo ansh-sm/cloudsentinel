@@ -100,6 +100,7 @@ class RemediationFormat(StrEnum):
     OPENTOFU = "opentofu"
     CLOUDFORMATION = "cloudformation"
     AWSCLI = "awscli"
+    KUBERNETES_YAML = "kubernetes_yaml"
 
 
 class RemediationMode(StrEnum):

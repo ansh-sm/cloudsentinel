@@ -42,12 +42,16 @@
   - `#72`: Multi-service `AttackGraphBuilder` correlation (`Lambda -> Role -> Secret`, `ALB -> SG -> RDS`, `Public RDS`), injection-safe Neo4j Cypher export (`sentinel attack-paths --format cypher`), CodeQL & OpenSSF Scorecard CI workflows, `.github/ISSUE_TEMPLATE/`, `docs/CHECKS.md` refresh (`35` checks), `ADR-0011`, and `v1.1.0` release.
   - `#76`–`#81`: OpenSSF Scorecard (`v2.6.0` SHA pin), Dependabot merges (`#61`–`#65`, `#67`–`#69`, all Actions SHA-pinned), v1.1.0 red-team hardening (`#79`), Checkov/Prowler `/lab` benchmarks & launch assets (`#80`), digest-pinned hash-locked `Dockerfile` + `CodeQL v4.39.7` (`#81`), and `python-hcl2 8.3.0` AST migration (`#78`).
 
-## In Progress
-- None — all M1–M8 (`v1.1.0`) deliverables, red-team hardening, competitive benchmarks, supply-chain hardening, and `#78` are complete.
+- **M9 (Kubernetes Provider Pack — `v1.2.0-dev`) — Shipped**:
+  - `PR #85`: `KubernetesManifestCollector` (`src/cloudsentinel/providers/kubernetes/`), `CS-K8S-001`..`CS-K8S-006` checks (`src/cloudsentinel/checks/kubernetes/`), `CIS_K8S` compliance normalization, and `ADR-0012`.
+  - `feat/k8s-remediation-and-cli`: `KubernetesRemediationGenerator` (`KUBERNETES_YAML`), `run_kubernetes_scan()`, `sentinel scan|fix --provider kubernetes --manifests`, and `lab/k8s/workloads.yaml`.
 
-## Next (Post-1.1 Roadmap)
-1. Optional `v1.1.1` patch tag release on `main` to bundle post-`v1.1.0` security/CI/HCL2 fixes.
-2. Optional Azure/GCP/Kubernetes provider packs building on provider-agnostic `core/` contracts (`ADR-0005`).
+## In Progress
+- None — AWS (`M1`–`M8`, `v1.1.1`) and Kubernetes (`M9` manifest collector, checks, YAML remediation, and CLI) are green on `main`.
+
+## Next (Post-1.2 Roadmap)
+1. Live Kubernetes read-only cluster snapshot / `kubeconfig` collector and Helm/Kustomize rendering hooks.
+2. Optional Azure/GCP provider packs building on provider-agnostic `core/` contracts (`ADR-0005`).
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop (`29.10.1`) is available when running local LocalStack or container benchmarks.

@@ -29,6 +29,7 @@ from cloudsentinel.integrations import (
     WebhookNotifier,
 )
 from cloudsentinel.remediation import (
+    KubernetesRemediationGenerator,
     RemediationAllowList,
     RemediationAuditLogger,
     SafePatchExecutor,
@@ -51,7 +52,7 @@ from cloudsentinel.reporting import (
     render_remediation_plan,
     render_score_panel,
 )
-from cloudsentinel.scan_runner import run_aws_scan
+from cloudsentinel.scan_runner import run_aws_scan, run_kubernetes_scan
 from cloudsentinel.sdk import PLUGIN_ENTRYPOINT_GROUP, discover_entry_point_plugins
 from cloudsentinel.storage import SQLiteScanRepository, generate_baseline_yaml
 
@@ -177,28 +178,50 @@ def scan(
             ),
         ),
     ] = False,
+    provider: Annotated[
+        str,
+        typer.Option("--provider", help="Target provider: aws or kubernetes."),
+    ] = "aws",
+    manifests: Annotated[
+        Path | None,
+        typer.Option("--manifests", help="Kubernetes YAML/JSON manifest file or directory."),
+    ] = None,
 ) -> None:
     """Run a read-only security posture scan."""
-    use_real_aws = aws or not localstack
-    scope = _build_scope(
-        aws=use_real_aws,
-        endpoint_url=endpoint_url,
-        regions=region,
-        rules_dirs=rules_dir,
-        account_ids=account_id,
-        discover_org_accounts=org_accounts,
-        role_name=role_name,
-        external_id=external_id,
-        checkpoint=checkpoint,
-        services=service,
-        all_services=all_services,
-    )
     console = Console()
-    try:
-        result, _ = run_aws_scan(scope, suppressions_path=baseline)
-    except CloudSentinelError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
+    prov = provider.strip().lower()
+    if prov == "kubernetes":
+        if manifests is None:
+            typer.echo("--manifests <path> is required when --provider kubernetes.", err=True)
+            raise typer.Exit(code=2)
+        try:
+            result, _ = run_kubernetes_scan(manifests, suppressions_path=baseline)
+        except CloudSentinelError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+    elif prov == "aws":
+        use_real_aws = aws or not localstack
+        scope = _build_scope(
+            aws=use_real_aws,
+            endpoint_url=endpoint_url,
+            regions=region,
+            rules_dirs=rules_dir,
+            account_ids=account_id,
+            discover_org_accounts=org_accounts,
+            role_name=role_name,
+            external_id=external_id,
+            checkpoint=checkpoint,
+            services=service,
+            all_services=all_services,
+        )
+        try:
+            result, _ = run_aws_scan(scope, suppressions_path=baseline)
+        except CloudSentinelError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+    else:
+        typer.echo(f"Unsupported provider '{provider}'. Use 'aws' or 'kubernetes'.", err=True)
+        raise typer.Exit(code=2)
 
     if db is not None:
         SQLiteScanRepository(db).save_scan(result)
@@ -337,16 +360,30 @@ def fix(
         Path | None,
         typer.Option("--audit-log", help="Optional JSONL path for remediation audit records."),
     ] = None,
+    provider: Annotated[
+        str,
+        typer.Option("--provider", help="Target provider: aws or kubernetes."),
+    ] = "aws",
+    manifests: Annotated[
+        Path | None,
+        typer.Option("--manifests", help="Kubernetes YAML/JSON manifest file or directory."),
+    ] = None,
 ) -> None:
-    """Generate dry-run Terraform (>=1.5) fixes or IaC unified diffs for detected findings."""
+    """Generate dry-run Terraform (>=1.5) or Kubernetes YAML fixes for detected findings."""
     if not finding_id and not all_findings:
         typer.echo("Provide either --finding <id> or --all.", err=True)
         raise typer.Exit(code=2)
 
     console = Console()
     resources_by_uid: dict[str, Resource] = {}
+    prov = provider.strip().lower()
     if from_json is not None:
         result = ScanResult.model_validate_json(from_json.read_text(encoding="utf-8"))
+    elif prov == "kubernetes":
+        if manifests is None:
+            typer.echo("--manifests <path> is required when --provider kubernetes.", err=True)
+            raise typer.Exit(code=2)
+        result, resources_by_uid = run_kubernetes_scan(manifests)
     else:
         scope = _build_scope(aws=aws, endpoint_url=endpoint_url, regions=region)
         try:
@@ -387,12 +424,14 @@ def fix(
     patcher = IaCPatchGenerator()
 
     generator = TerraformRemediationGenerator()
+    k8s_generator = KubernetesRemediationGenerator()
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
 
     generated_plans: list[RemediationPlan] = []
     for f in targets:
-        if not generator.supports(f.check_id, RemediationFormat.TERRAFORM):
+        is_k8s = k8s_generator.supports(f.check_id, RemediationFormat.KUBERNETES_YAML)
+        if not is_k8s and not generator.supports(f.check_id, RemediationFormat.TERRAFORM):
             continue
         resource: Resource | None = resources_by_uid.get(f.resource.uid)
         if resource is None:
@@ -406,7 +445,10 @@ def fix(
                 native_id=f.resource.native_id,
                 name=f.resource.name,
             )
-        plan = generator.generate(f, resource, iac_index=iac_index)
+        if is_k8s:
+            plan = k8s_generator.generate(f, resource)
+        else:
+            plan = generator.generate(f, resource, iac_index=iac_index)
         generated_plans.append(plan)
         render_remediation_plan(console, plan)
         if iac_index is not None and iac_dir is not None:
@@ -429,9 +471,12 @@ def fix(
                     typer.echo(f"Safety rail blocked --apply: {exc}", err=True)
                     raise typer.Exit(code=2) from exc
         if out_dir is not None:
-            suffix = (
-                ".patch" if plan.source_location and plan.source_location.unified_diff else ".tf"
-            )
+            if plan.format == RemediationFormat.KUBERNETES_YAML:
+                suffix = ".yaml"
+            elif plan.source_location and plan.source_location.unified_diff:
+                suffix = ".patch"
+            else:
+                suffix = ".tf"
             target_file = out_dir / f"{f.finding_id}{suffix}"
             target_file.write_text(plan.code, encoding="utf-8")
             console.print(f"Wrote {target_file}")

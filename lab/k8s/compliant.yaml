@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: cs-k8s-compliant-api
+      namespace: cs-lab-k8s-hardened
+    spec:
+      template:
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+          containers:
+            - name: api
+              image: ghcr.io/cloudsentinel/demo-api:v1.1.1@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                limits:
+                  cpu: "500m"
+                  memory: "256Mi"
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: cs-k8s-default-deny
+      namespace: cs-lab-k8s-hardened
+    spec:
+      podSelector: {}
+  - apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: cs-k8s-compliant-ingress
+      namespace: cs-lab-k8s-hardened
+    spec:
+      tls:
+        - hosts: ["hardened.example.local"]
+          secretName: hardened-tls
