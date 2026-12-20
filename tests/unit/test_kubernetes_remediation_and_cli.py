@@ -32,6 +32,7 @@ def test_kubernetes_scan_and_all_remediations_on_lab_k8s(tmp_path: Path) -> None
         "CS-K8S-004",
         "CS-K8S-005",
         "CS-K8S-006",
+        "CS-K8S-007",
     } <= found_checks
 
     gen = KubernetesRemediationGenerator()

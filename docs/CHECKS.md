@@ -1,6 +1,6 @@
 # CloudSentinel Built-In Check Catalog
 
-Auto-generated from Python & YAML rule definitions (`41` built-in checks).
+Auto-generated from Python & YAML rule definitions (`42` built-in checks).
 
 | ID | Service | Severity | Category | Title | MITRE ATT&CK |
 |---|---|---|---|---|---|
@@ -45,6 +45,7 @@ Auto-generated from Python & YAML rule definitions (`41` built-in checks).
 | `CS-K8S-004` | `k8s-rbac` | `CRITICAL` | `identity_access` | Kubernetes RBAC Grants Wildcard Privileges or cluster-admin Access | T1078, T1098 |
 | `CS-K8S-005` | `k8s-network` | `HIGH` | `network_exposure` | Kubernetes Service or Ingress Exposes Unencrypted or Unsegmented Traffic | T1190, T1040 |
 | `CS-K8S-006` | `k8s-workload` | `MEDIUM` | `resilience` | Kubernetes Container Lacks Resource Limits or Uses Mutable :latest Image | T1496, T1525 |
+| `CS-K8S-007` | `k8s-workload` | `MEDIUM` | `identity_access` | Kubernetes Workload Automounts ServiceAccount Token | T1552.001, T1078 |
 
 ## Detailed Check Reference
 
@@ -395,3 +396,11 @@ Auto-generated from Python & YAML rule definitions (`41` built-in checks).
 - **Required IAM Permissions**: `filesystem:read`
 - **Compliance Mappings**: CIS_K8S: 5.4.1 (partial), ISO_27001: A.8.9 (partial), NIST_800_53: SC-6, CM-2, SOC2: CC7.1 (partial)
 - **Known False-Positive Scenarios**: Namespace LimitRange admission defaults apply CPU/memory limits at deploy time (not visible in a single workload YAML).
+
+### `CS-K8S-007` — Kubernetes Workload Automounts ServiceAccount Token
+
+- **Service / Severity**: `k8s-workload` / `MEDIUM`
+- **Rationale**: By default, Kubernetes mounts a ServiceAccount bearer token into every pod at /var/run/secrets/kubernetes.io/serviceaccount/token. If the pod is compromised via RCE/SSRF, attackers can immediately query the Kubernetes API using that token.
+- **Required IAM Permissions**: `filesystem:read`
+- **Compliance Mappings**: CIS_K8S: 5.1.6, ISO_27001: A.8.2 (partial), NIST_800_53: AC-6, CM-7, SOC2: CC6.1 (partial)
+- **Known False-Positive Scenarios**: Operators or controllers in kube-system legitimately calling the Kubernetes API (flagged at MEDIUM confidence).; ServiceAccount itself disables automountServiceAccountToken: false at the SA object level (not visible inside the Deployment manifest alone).

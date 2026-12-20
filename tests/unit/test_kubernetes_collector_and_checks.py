@@ -65,6 +65,7 @@ metadata:
 spec:
   template:
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -133,6 +134,7 @@ def test_kubernetes_collector_and_checks_vulnerable_vs_compliant(tmp_path: Path)
     assert ("CS-K8S-004", "ClusterRoleBinding/bad-admin-binding") in ids_by_res
     assert ("CS-K8S-005", "Ingress/vuln-http-ingress") in ids_by_res
     assert ("CS-K8S-006", "Deployment/vuln-api") in ids_by_res
+    assert ("CS-K8S-007", "Deployment/vuln-api") in ids_by_res
 
     # Compliant resources must produce zero findings
     compliant_ids = {"Deployment/hardened-api", "Role/reader-role", "Ingress/tls-ingress"}

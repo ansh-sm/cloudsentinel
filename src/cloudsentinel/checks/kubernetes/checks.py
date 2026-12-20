@@ -493,6 +493,64 @@ class K8sResourceLimitsAndImageCheck:
         )
 
 
+class K8sServiceAccountTokenCheck:
+    """CS-K8S-007: Workload automounts default ServiceAccount API token."""
+
+    metadata = CheckMetadata(
+        id="CS-K8S-007",
+        title="Kubernetes Workload Automounts ServiceAccount Token",
+        provider=ProviderType.KUBERNETES,
+        service="k8s-workload",
+        category="identity_access",
+        default_severity=Severity.MEDIUM,
+        rationale=(
+            "By default, Kubernetes mounts a ServiceAccount bearer token into every pod at "
+            "/var/run/secrets/kubernetes.io/serviceaccount/token. If the pod is compromised via "
+            "RCE/SSRF, attackers can immediately query the Kubernetes API using that token."
+        ),
+        references=(
+            "https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+        ),
+        compliance={
+            "CIS_K8S": ("5.1.6",),
+            "NIST_800_53": ("AC-6", "CM-7"),
+            "SOC2": ("CC6.1 (partial)",),
+            "ISO_27001": ("A.8.2 (partial)",),
+        },
+        mitre_attack=("T1552.001", "T1078"),
+        required_permissions=("filesystem:read",),
+        false_positive_scenarios=(
+            "Operators or controllers in kube-system legitimately calling the Kubernetes API "
+            "(flagged at MEDIUM confidence).",
+            "ServiceAccount itself disables automountServiceAccountToken: false at the SA object "
+            "level (not visible inside the Deployment manifest alone).",
+        ),
+    )
+
+    def evaluate(self, resource: Resource, context: EvaluationContext) -> Finding | None:
+        del context
+        if not _is_workload(resource):
+            return None
+        if resource.attributes.get("automount_service_account_token", True) is False:
+            return None
+
+        ns = str(resource.attributes.get("namespace", "default"))
+        is_sys = ns in _SYSTEM_NAMESPACES
+        return _build_finding(
+            metadata=self.metadata,
+            resource=resource,
+            severity=self.metadata.default_severity,
+            confidence=Confidence.MEDIUM if is_sys else Confidence.HIGH,
+            summary="automountServiceAccountToken is omitted or true (default mounts API token)",
+            raw_facts={"namespace": ns, "automount_service_account_token": True},
+            false_positive_note=(
+                f"System namespace '{ns}' controllers may require in-cluster Kubernetes API access."
+                if is_sys
+                else "Set automountServiceAccountToken: false unless pod calls the Kubernetes API."
+            ),
+        )
+
+
 K8S_CHECKS = (
     K8sPrivilegedContainerCheck(),
     K8sRunAsRootCheck(),
@@ -500,6 +558,7 @@ K8S_CHECKS = (
     K8sOverpermissiveRbacCheck(),
     K8sNetworkExposureCheck(),
     K8sResourceLimitsAndImageCheck(),
+    K8sServiceAccountTokenCheck(),
 )
 
 
