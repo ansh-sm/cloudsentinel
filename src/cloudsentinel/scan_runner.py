@@ -334,7 +334,7 @@ def _finalize_scan_result(
             resources=merged_resources,
             findings=scored_findings,
         )
-        if provider == ProviderType.AWS
+        if provider in {ProviderType.AWS, ProviderType.KUBERNETES}
         else None
     )
 
