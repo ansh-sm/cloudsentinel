@@ -25,6 +25,7 @@ _SUPPORTED_K8S_CHECKS = frozenset(
         "CS-K8S-004",
         "CS-K8S-005",
         "CS-K8S-006",
+        "CS-K8S-007",
     }
 )
 
@@ -205,7 +206,7 @@ class KubernetesRemediationGenerator:
                 rollback = (
                     f"kubectl delete networkpolicy {name}-default-deny-ingress -n {namespace}"
                 )
-        else:  # CS-K8S-006
+        elif finding.check_id == "CS-K8S-006":
             cur_img = _safe_yaml_str(
                 str(containers[0].get("image", "app:v1.0.0")) if containers else "app:v1.0.0"
             )
@@ -236,6 +237,18 @@ class KubernetesRemediationGenerator:
                 "pin ':v1.0.0' to a real immutable digest/tag from your registry."
             )
             rollback = "Tune resources.limits based on observed Pod metrics."
+        else:  # CS-K8S-007
+            doc = _build_workload_patch(
+                kind=kind,
+                name=name,
+                namespace=namespace,
+                pod_spec_patch={"automountServiceAccountToken": False},
+            )
+            blast = (
+                "Disabling automountServiceAccountToken breaks pods that read "
+                "/var/run/secrets/kubernetes.io/serviceaccount/token for Kubernetes API calls."
+            )
+            rollback = "Set automountServiceAccountToken: true if in-cluster API access is needed."
 
         yaml_body = yaml.safe_dump(doc, sort_keys=False).rstrip()
         header = "\n".join(

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `CS-K8S-007` check (`K8sServiceAccountTokenCheck`) + `KubernetesRemediationGenerator` YAML patch for `automountServiceAccountToken=false`, refreshed `docs/CHECKS.md` (`42` built-in checks), and updated `lab/k8s/compliant.yaml` (`Closes #89`).
+
 ## [1.2.0] - 2026-12-21
 
 ### Fixed
