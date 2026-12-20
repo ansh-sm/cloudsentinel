@@ -42,9 +42,10 @@
   - `#72`: Multi-service `AttackGraphBuilder` correlation (`Lambda -> Role -> Secret`, `ALB -> SG -> RDS`, `Public RDS`), injection-safe Neo4j Cypher export (`sentinel attack-paths --format cypher`), CodeQL & OpenSSF Scorecard CI workflows, `.github/ISSUE_TEMPLATE/`, `docs/CHECKS.md` refresh (`35` checks), `ADR-0011`, and `v1.1.0` release.
   - `#76`–`#81`: OpenSSF Scorecard (`v2.6.0` SHA pin), Dependabot merges (`#61`–`#65`, `#67`–`#69`, all Actions SHA-pinned), v1.1.0 red-team hardening (`#79`), Checkov/Prowler `/lab` benchmarks & launch assets (`#80`), digest-pinned hash-locked `Dockerfile` + `CodeQL v4.39.7` (`#81`), and `python-hcl2 8.3.0` AST migration (`#78`).
 
-- **M9 (Kubernetes Provider Pack — `v1.2.0-dev`) — Shipped**:
-  - `PR #85`: `KubernetesManifestCollector` (`src/cloudsentinel/providers/kubernetes/`), `CS-K8S-001`..`CS-K8S-006` checks (`src/cloudsentinel/checks/kubernetes/`), `CIS_K8S` compliance normalization, and `ADR-0012`.
-  - `feat/k8s-remediation-and-cli`: `KubernetesRemediationGenerator` (`KUBERNETES_YAML`), `run_kubernetes_scan()`, `sentinel scan|fix --provider kubernetes --manifests`, and `lab/k8s/workloads.yaml`.
+- **M9 (Kubernetes Provider Pack — `v1.2.0`) — Shipped**:
+  - `#85`: `KubernetesManifestCollector` (`src/cloudsentinel/providers/kubernetes/`), `CS-K8S-001`..`CS-K8S-006` checks (`src/cloudsentinel/checks/kubernetes/`), `CIS_K8S` compliance normalization, and `ADR-0012`.
+  - `#86`: `KubernetesRemediationGenerator` (`KUBERNETES_YAML`), `run_kubernetes_scan()`, `sentinel scan|fix --provider kubernetes --manifests`, and `lab/k8s/{vulnerable,compliant}.yaml`.
+  - `#87`: `build_kubernetes_attack_graph()`, `docs/CHECKS.md` (`41` built-in checks), `HtmlReporter` namespace/region redaction, and Kubernetes red-team suite.
 
 ## In Progress
 - None — AWS (`M1`–`M8`, `v1.1.1`) and Kubernetes (`M9` manifest collector, checks, YAML remediation, and CLI) are green on `main`.
