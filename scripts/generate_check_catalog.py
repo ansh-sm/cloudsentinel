@@ -5,12 +5,20 @@ from __future__ import annotations
 from pathlib import Path
 
 from cloudsentinel.checks.aws import load_all_aws_checks
+from cloudsentinel.checks.kubernetes import load_all_kubernetes_checks
 from cloudsentinel.core.interfaces import CheckPlugin
 
 
 def render_catalog() -> str:
     """Render Markdown table and per-check reference for all built-in checks."""
-    checks = [c for c in load_all_aws_checks(include_plugins=False) if isinstance(c, CheckPlugin)]
+    checks = [
+        c
+        for c in (
+            *load_all_aws_checks(include_plugins=False),
+            *load_all_kubernetes_checks(),
+        )
+        if isinstance(c, CheckPlugin)
+    ]
     lines: list[str] = [
         "# CloudSentinel Built-In Check Catalog",
         "",

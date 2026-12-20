@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **M9 Kubernetes Attack Paths & Catalog (`PR #87`)**: `build_kubernetes_attack_graph()` (`Ingress/Service -> Pod -> Node Break-out / ClusterRoleBinding`) integrated into `AttackGraphBuilder` (Mermaid, interactive SVG HTML, JSON, Neo4j Cypher), refreshed `docs/CHECKS.md` (`41` built-in checks: `35` AWS + `6` Kubernetes), and Kubernetes red-team sanitization/size-guard tests.
 - **M9 Kubernetes Provider Pack (Remediation & CLI)**: `KubernetesRemediationGenerator` (`RemediationFormat.KUBERNETES_YAML`) with YAML-validated patches, blast-radius/rollback notes, `run_kubernetes_scan()` orchestrator, `sentinel scan --provider kubernetes --manifests` & `sentinel fix --provider kubernetes --manifests`, and paired `lab/k8s/workloads.yaml`.
 - **M9 Kubernetes Provider Pack (Collector & Checks)**: Zero-dependency `KubernetesManifestCollector` (`src/cloudsentinel/providers/kubernetes/`) with PyYAML `SafeLoader` exact `file:line` spans, symlink/size safety guards, fail-loud `EvaluationIssue` error tracking, `6` built-in Kubernetes checks (`CS-K8S-001`..`CS-K8S-006`) with `CIS_K8S` compliance mappings, and `ADR-0012`.
 

@@ -1,6 +1,6 @@
 # CloudSentinel Built-In Check Catalog
 
-Auto-generated from Python & YAML rule definitions (`35` built-in checks).
+Auto-generated from Python & YAML rule definitions (`41` built-in checks).
 
 | ID | Service | Severity | Category | Title | MITRE ATT&CK |
 |---|---|---|---|---|---|
@@ -39,6 +39,12 @@ Auto-generated from Python & YAML rule definitions (`35` built-in checks).
 | `CS-AWS-SNS-001` | `sns` | `HIGH` | `exposure` | SNS Topic Policy Permits Public Access | T1530, T1190 |
 | `CS-AWS-SQS-001` | `sqs` | `HIGH` | `exposure` | SQS Queue Policy Permits Public Access | T1530, T1190 |
 | `CS-AWS-VPC-001` | `ec2` | `HIGH` | `network_exposure` | VPC Network ACL Permits Unrestricted Ingress on Sensitive Ports | T1190 |
+| `CS-K8S-001` | `k8s-workload` | `CRITICAL` | `compute` | Kubernetes Container Allows Privileged Mode or Privilege Escalation | T1611, T1068 |
+| `CS-K8S-002` | `k8s-workload` | `HIGH` | `compute` | Kubernetes Workload May Run as Root (UID 0) | T1611 |
+| `CS-K8S-003` | `k8s-workload` | `HIGH` | `compute` | Kubernetes Workload Shares Host Namespace or Mounts hostPath | T1611 |
+| `CS-K8S-004` | `k8s-rbac` | `CRITICAL` | `identity_access` | Kubernetes RBAC Grants Wildcard Privileges or cluster-admin Access | T1078, T1098 |
+| `CS-K8S-005` | `k8s-network` | `HIGH` | `network_exposure` | Kubernetes Service or Ingress Exposes Unencrypted or Unsegmented Traffic | T1190, T1040 |
+| `CS-K8S-006` | `k8s-workload` | `MEDIUM` | `resilience` | Kubernetes Container Lacks Resource Limits or Uses Mutable :latest Image | T1496, T1525 |
 
 ## Detailed Check Reference
 
@@ -341,3 +347,51 @@ Auto-generated from Python & YAML rule definitions (`35` built-in checks).
 - **Required IAM Permissions**: `ec2:DescribeNetworkAcls`
 - **Compliance Mappings**: AWS_FSBP: EC2.21, CIS_AWS_v3: 5.1, ISO_27001: A.8.20, NIST_800_53: AC-4, SC-7, PCI_DSS_v4: 1.2.1, SOC2: CC6.6
 - **Known False-Positive Scenarios**: Default VPC NACL relies on downstream SGs and carries lower priority (MEDIUM confidence).; NACL with zero subnet associations cannot admit traffic (LOW confidence).; Higher-priority (lower rule number) Deny rule already blocks 0.0.0.0/0 (not flagged).
+
+### `CS-K8S-001` — Kubernetes Container Allows Privileged Mode or Privilege Escalation
+
+- **Service / Severity**: `k8s-workload` / `CRITICAL`
+- **Rationale**: Running containers with privileged=true, dangerous Linux capabilities (SYS_ADMIN, NET_ADMIN, ALL), or allowPrivilegeEscalation enabled allows container breakout to the underlying Kubernetes worker node.
+- **Required IAM Permissions**: `filesystem:read`
+- **Compliance Mappings**: CIS_K8S: 5.2.1, 5.2.5, 5.2.8, ISO_27001: A.8.9 (partial), NIST_800_53: AC-6, CM-7, SOC2: CC6.1 (partial)
+- **Known False-Positive Scenarios**: CNI or CSI node DaemonSets in kube-system legitimately requiring NET_ADMIN/SYS_ADMIN (flagged at MEDIUM confidence).; allowPrivilegeEscalation omitted rather than explicitly true with no privileged/caps (flagged at MEDIUM confidence).
+
+### `CS-K8S-002` — Kubernetes Workload May Run as Root (UID 0)
+
+- **Service / Severity**: `k8s-workload` / `HIGH`
+- **Rationale**: Without runAsNonRoot=true (or with runAsUser=0), container processes start as root inside the container namespace, widening impact of kernel or volume-mount bugs.
+- **Required IAM Permissions**: `filesystem:read`
+- **Compliance Mappings**: CIS_K8S: 5.2.6, ISO_27001: A.8.2 (partial), NIST_800_53: AC-6, SOC2: CC6.1 (partial)
+- **Known False-Positive Scenarios**: Container base image specifies a non-root USER directive in its Dockerfile while runAsNonRoot is omitted in YAML (flagged at MEDIUM confidence).
+
+### `CS-K8S-003` — Kubernetes Workload Shares Host Namespace or Mounts hostPath
+
+- **Service / Severity**: `k8s-workload` / `HIGH`
+- **Rationale**: Enabling hostNetwork, hostPID, hostIPC, or mounting hostPath volumes breaks pod isolation and exposes node network sockets, host processes, or node credentials.
+- **Required IAM Permissions**: `filesystem:read`
+- **Compliance Mappings**: CIS_K8S: 5.2.2, 5.2.3, 5.2.4, ISO_27001: A.8.20 (partial), NIST_800_53: SC-7, AC-6, SOC2: CC6.6 (partial)
+- **Known False-Positive Scenarios**: Node monitoring agents or CNI DaemonSets in kube-system (MEDIUM confidence).
+
+### `CS-K8S-004` — Kubernetes RBAC Grants Wildcard Privileges or cluster-admin Access
+
+- **Service / Severity**: `k8s-rbac` / `CRITICAL`
+- **Rationale**: Granting wildcard '*' verbs/resources, escalation verbs (escalate/bind/impersonate), or binding cluster-admin to workload ServiceAccounts allows full cluster takeover.
+- **Required IAM Permissions**: `filesystem:read`
+- **Compliance Mappings**: CIS_K8S: 5.1.1, 5.1.3, ISO_27001: A.8.2 (partial), NIST_800_53: AC-6, SOC2: CC6.3 (partial)
+- **Known False-Positive Scenarios**: Built-in Kubernetes system:* / kubeadm:* control-plane roles (MEDIUM confidence).
+
+### `CS-K8S-005` — Kubernetes Service or Ingress Exposes Unencrypted or Unsegmented Traffic
+
+- **Service / Severity**: `k8s-network` / `HIGH`
+- **Rationale**: Public LoadBalancer/NodePort services and Ingress rules without TLS expose cluster workloads directly to external traffic without transport encryption or NetworkPolicy.
+- **Required IAM Permissions**: `filesystem:read`
+- **Compliance Mappings**: CIS_K8S: 5.3.2, ISO_27001: A.8.20 (partial), NIST_800_53: SC-7, SC-8, SOC2: CC6.6 (partial)
+- **Known False-Positive Scenarios**: Cloud-provider internal load balancer annotations (aws-load-balancer-internal: true) keep traffic inside VPC (MEDIUM confidence).; Ingress TLS terminated at an external WAF/CDN in front of the cluster.
+
+### `CS-K8S-006` — Kubernetes Container Lacks Resource Limits or Uses Mutable :latest Image
+
+- **Service / Severity**: `k8s-workload` / `MEDIUM`
+- **Rationale**: Containers without CPU/memory limits can starve co-located pods on a node (noisy neighbor / DoS), and ':latest' or untagged images break supply-chain immutability.
+- **Required IAM Permissions**: `filesystem:read`
+- **Compliance Mappings**: CIS_K8S: 5.4.1 (partial), ISO_27001: A.8.9 (partial), NIST_800_53: SC-6, CM-2, SOC2: CC7.1 (partial)
+- **Known False-Positive Scenarios**: Namespace LimitRange admission defaults apply CPU/memory limits at deploy time (not visible in a single workload YAML).

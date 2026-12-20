@@ -18,11 +18,13 @@ from cloudsentinel.core.models import (
     Confidence,
     Finding,
     FindingStatus,
+    ProviderType,
     Resource,
     SensitivityLevel,
     Severity,
 )
 from cloudsentinel.core.sanitizers import redact_sensitive_text
+from cloudsentinel.graph.k8s_graph import build_kubernetes_attack_graph
 from cloudsentinel.graph.privesc import (
     _action_matches,
     _collect_effective_allows,
@@ -151,6 +153,9 @@ class AttackGraphBuilder:
         findings: Sequence[Finding] = (),
     ) -> AttackGraphSummary:
         """Build graph vertices/edges from scan resources and extract multi-hop toxic paths."""
+        if any(r.provider == ProviderType.KUBERNETES for r in resources):
+            return build_kubernetes_attack_graph(resources=resources, findings=findings)
+
         g: nx.DiGraph[str] = nx.DiGraph()
         node_map: dict[str, AttackNode] = {}
         edges_list: list[AttackEdge] = []

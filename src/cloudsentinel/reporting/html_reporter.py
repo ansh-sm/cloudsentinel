@@ -61,7 +61,7 @@ class HtmlReporter:
                     "risk_display": f"{f.risk.final_risk:.2f}" if f.risk is not None else "-",
                     "resource_name": redact_sensitive_text(f.resource.name),
                     "resource_service": f.resource.service,
-                    "resource_region": f.resource.region,
+                    "resource_region": redact_sensitive_text(f.resource.region),
                     "evidence_summary": ev_summary,
                     "false_positive_note": (
                         redact_sensitive_text(f.false_positive_note)
