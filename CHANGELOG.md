@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `POST /v1/scan` & `GET /v1/findings/{finding_id}` support for `provider="kubernetes"`, `manifest_path`, and `cluster_name` with strict `allowed_manifest_root` path-traversal/null-byte protection and Kubernetes YAML remediation responses (`Closes #90`).
 - `CS-K8S-007` check (`K8sServiceAccountTokenCheck`) + `KubernetesRemediationGenerator` YAML patch for `automountServiceAccountToken=false`, refreshed `docs/CHECKS.md` (`42` built-in checks), and updated `lab/k8s/compliant.yaml` (`Closes #89`).
 
 ## [1.2.0] - 2026-12-21

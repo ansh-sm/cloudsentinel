@@ -80,10 +80,13 @@ class TriggerScanRequest(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    provider: ProviderType = ProviderType.AWS
     regions: tuple[str, ...] = Field(default=("us-east-1",), min_length=1)
     services: tuple[str, ...] | None = None
     use_aws: bool = False
     endpoint_url: str | None = Field(default="http://127.0.0.1:4566")
+    manifest_path: str | None = Field(default=None, max_length=512)
+    cluster_name: str = Field(default="manifest-cluster", min_length=1, max_length=128)
 
 
 class ScanJobResponse(BaseModel):

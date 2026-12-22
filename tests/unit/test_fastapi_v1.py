@@ -152,3 +152,98 @@ def test_cli_serve_command_guards_auth_and_invokes_uvicorn(tmp_path: Path) -> No
         _, kwargs = mock_run.call_args
         assert kwargs["host"] == "127.0.0.1"
         assert kwargs["port"] == 9090
+
+
+def test_api_v1_kubernetes_scan_and_path_traversal_guard(tmp_path: Path) -> None:
+    manifest_dir = tmp_path / "manifests"
+    manifest_dir.mkdir()
+    outside_file = tmp_path / "outside.yaml"
+    outside_file.write_text(
+        "apiVersion: v1\nkind: Pod\nmetadata:\n  name: outside\n", encoding="utf-8"
+    )
+    vuln_manifest = manifest_dir / "vuln-pod.yaml"
+    vuln_manifest.write_text(
+        """apiVersion: v1
+kind: Pod
+metadata:
+  name: api-priv-pod
+  namespace: prod
+spec:
+  containers:
+    - name: app
+      image: nginx:1.25
+      securityContext:
+        privileged: true
+        runAsUser: 0
+""",
+        encoding="utf-8",
+    )
+
+    api = create_app(
+        db_path=tmp_path / "k8s-api.db",
+        api_key=_API_KEY,
+        allowed_manifest_root=manifest_dir,
+    )
+    client = TestClient(api)
+    headers = {"X-API-Key": _API_KEY}
+
+    # Missing manifest_path -> 400
+    assert (
+        client.post("/v1/scan", json={"provider": "kubernetes"}, headers=headers).status_code == 400
+    )
+    # Path traversal outside allowed_manifest_root -> 400
+    assert (
+        client.post(
+            "/v1/scan",
+            json={"provider": "kubernetes", "manifest_path": "../outside.yaml"},
+            headers=headers,
+        ).status_code
+        == 400
+    )
+    # Null byte -> 400
+    assert (
+        client.post(
+            "/v1/scan",
+            json={"provider": "kubernetes", "manifest_path": "vuln-pod.yaml\x00.yaml"},
+            headers=headers,
+        ).status_code
+        == 400
+    )
+    # Unsupported provider -> 400
+    assert client.post("/v1/scan", json={"provider": "azure"}, headers=headers).status_code == 400
+
+    # Valid Kubernetes scan
+    scan_resp = client.post(
+        "/v1/scan",
+        json={
+            "provider": "kubernetes",
+            "manifest_path": "vuln-pod.yaml",
+            "cluster_name": "api-k8s-cluster",
+        },
+        headers=headers,
+    )
+    assert scan_resp.status_code == 202
+    job_id = scan_resp.json()["job_id"]
+
+    job_status = client.get(f"/v1/scans/{job_id}", headers=headers)
+    assert job_status.status_code == 200
+    assert job_status.json()["status"] == "completed"
+
+    score_resp = client.get("/v1/score", headers=headers)
+    assert score_resp.status_code == 200
+    assert score_resp.json()["score"]["overall"] < 100.0
+
+    paths_resp = client.get("/v1/attack-paths", headers=headers)
+    assert paths_resp.status_code == 200
+
+    findings = client.get("/v1/findings?limit=50", headers=headers).json()["items"]
+    assert any(item["check_id"] == "CS-K8S-001" for item in findings)
+    k8s_finding_id = next(
+        item["finding_id"] for item in findings if item["check_id"] == "CS-K8S-001"
+    )
+    detail = client.get(f"/v1/findings/{k8s_finding_id}", headers=headers)
+    assert detail.status_code == 200
+    remediation = detail.json()["remediation"]
+    assert remediation is not None
+    assert remediation["format"] == "kubernetes_yaml"
+    assert "privileged: false" in remediation["code"]
