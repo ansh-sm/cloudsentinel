@@ -1,5 +1,6 @@
 """Versioned FastAPI application (`/health`, `/v1/*`)."""
 
+import os
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -55,21 +56,20 @@ def _resolve_manifest_path(raw_path: str | None, allowed_root: Path) -> Path:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid manifest_path.",
         )
-    candidate = Path(raw_path)
-    resolved = (
-        candidate.resolve() if candidate.is_absolute() else (allowed_root / candidate).resolve()
-    )
-    if not resolved.is_relative_to(allowed_root):
+    root_real = os.path.realpath(os.fspath(allowed_root))
+    joined = raw_path if os.path.isabs(raw_path) else os.path.join(root_real, raw_path)
+    fullpath = os.path.realpath(joined)
+    if fullpath != root_real and not fullpath.startswith(root_real + os.sep):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="manifest_path must stay inside allowed manifest root.",
         )
-    if not resolved.exists():
+    if not os.path.exists(fullpath):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="manifest_path does not exist.",
         )
-    return resolved
+    return Path(fullpath)
 
 
 def create_app(
