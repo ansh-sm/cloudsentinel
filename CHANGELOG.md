@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Mutation Harness Cache Isolation & `policy_analyzer` Oracles**: Give each AST mutant a unique module path/name in `scripts/mutation_test.py` (preventing `.pyc` mtime cache collisions) and add edge assertions for `Condition: {}`, non-wildcard TLS Deny principals, `NotIpAddress` confidence, and frozen immutability (`tests/unit/test_s3_policy_analyzer.py`), raising mutation score from `82.9%` to **`100.0%` (`41/41` killed)**.
+
 ## [1.7.0] - 2026-12-23
 
 ### Added

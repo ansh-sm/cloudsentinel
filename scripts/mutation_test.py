@@ -24,10 +24,10 @@ class MutationReport:
     surviving_descriptions: tuple[str, ...] = ()
 
 
-def _load_mutated_module(name: str, src_code: str, tmp_dir: Path) -> ModuleType:
-    tmp_file = tmp_dir / f"{name.replace('.', '_')}.py"
+def _load_mutated_module(name: str, src_code: str, tmp_dir: Path, unique_id: int) -> ModuleType:
+    tmp_file = tmp_dir / f"{name.replace('.', '_')}_{unique_id}.py"
     tmp_file.write_text(src_code, encoding="utf-8")
-    spec = importlib.util.spec_from_file_location(f"_mutant_{name}", tmp_file)
+    spec = importlib.util.spec_from_file_location(f"_mutant_{name}_{unique_id}", tmp_file)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Could not load mutant spec for {name}")
     mod = importlib.util.module_from_spec(spec)
@@ -116,13 +116,60 @@ def run_mutation_suite() -> MutationReport:
     del EBSEncryptionCheck, SecurityGroupOpenSensitivePortsCheck, S3PublicAccessCheck
 
     def _test_policy_analyzer(mod: ModuleType) -> bool:
+        from pydantic import ValidationError
+
         pub = mod.analyze_bucket_policy(
             '{"Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"*"}]}'
         )
+        # Kill ConfigDict(frozen=True) -> False mutant
+        frozen_ok = False
+        try:
+            pub.is_public = False  # type: ignore[misc]
+        except ValidationError:
+            frozen_ok = True
+        if not frozen_ok:
+            return False
         priv = mod.analyze_bucket_policy(
             '{"Statement":[{"Effect":"Deny","Principal":"*","Action":"s3:*","Resource":"*"}]}'
         )
-        return bool(pub.is_public is True and priv.is_public is False)
+        empty_cond = mod.analyze_bucket_policy(
+            '{"Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"*","Condition":{}}]}'
+        )
+        acct_allow = mod.analyze_bucket_policy(
+            '{"Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"s3:GetObject","Resource":"*"}]}'
+        )
+        ip_scoped = mod.analyze_bucket_policy(
+            '{"Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"*","Condition":{"IpAddress":{"aws:SourceIp":"203.0.113.0/24"}}}]}'
+        )
+        ip_world = mod.analyze_bucket_policy(
+            '{"Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"*","Condition":{"IpAddress":{"aws:SourceIp":"0.0.0.0/0"}}}]}'
+        )
+        not_ip = mod.analyze_bucket_policy(
+            '{"Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"*","Condition":{"NotIpAddress":{"aws:SourceIp":"203.0.113.0/24"}}}]}'
+        )
+        tls_star = mod.analyze_bucket_policy(
+            '{"Statement":[{"Effect":"Deny","Principal":"*","Action":"s3:*","Resource":"*","Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}'
+        )
+        tls_narrow = mod.analyze_bucket_policy(
+            '{"Statement":[{"Effect":"Deny","Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"s3:*","Resource":"*","Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}'
+        )
+        malformed = mod.analyze_bucket_policy("{bad-json")
+        return bool(
+            pub.is_public is True
+            and pub.enforces_tls is False
+            and priv.is_public is False
+            and priv.enforces_tls is False
+            and malformed.is_public is False
+            and malformed.enforces_tls is False
+            and empty_cond.is_public is True
+            and acct_allow.is_public is False
+            and ip_scoped.is_public is False
+            and ip_world.is_public is True
+            and not_ip.is_public is True
+            and not_ip.confidence == Confidence.HIGH
+            and tls_star.enforces_tls is True
+            and tls_narrow.enforces_tls is False
+        )
 
     def _test_scoring_engine(mod: ModuleType) -> bool:
         eng = mod.RiskEngine()
@@ -272,7 +319,7 @@ def run_mutation_suite() -> MutationReport:
             for desc, mutated_src in _generate_single_site_mutants(source, limit=10):
                 total += 1
                 try:
-                    mod = _load_mutated_module(path.stem, mutated_src, tmp_dir)
+                    mod = _load_mutated_module(path.stem, mutated_src, tmp_dir, total)
                     passed = oracle(mod)
                 except Exception:
                     passed = False
