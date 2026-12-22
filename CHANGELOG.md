@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
 ### Changed
 - Default `ScanScope.services` and `sentinel scan` to complete 15-service AWS coverage (`ALL_AWS_SERVICES`, with `--core-only` opt-out) and display `coverage_pct` / `evaluated_resources` / `unevaluated_resources` next to every score across Console, Markdown, HTML, SARIF, and Dashboard outputs.
 
