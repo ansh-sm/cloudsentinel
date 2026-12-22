@@ -23,7 +23,9 @@ def render_score_panel(console: Console, result: ScanResult) -> None:
     svc_summary = ", ".join(f"{k}={v:.1f}" for k, v in score.by_service.items()) or "none"
     body = (
         f"[bold {color}]Posture Score: {score.overall:.2f}/100 "
-        f"(Grade {score.grade})[/bold {color}]\n"
+        f"(Grade {score.grade})[/bold {color}] | "
+        f"Coverage: {score.coverage_pct:.1f}% "
+        f"({score.evaluated_resources} evaluated, {score.unevaluated_resources} unevaluated)\n"
         f"Target: {_safe(result.target_label)} | Resources Scanned: {result.resources_scanned} | "
         f"Findings: {len(result.findings)} | Unevaluated Resources: {score.unevaluated_resources}\n"
         f"By Service: {_safe(svc_summary)}"

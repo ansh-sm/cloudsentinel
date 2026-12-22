@@ -238,10 +238,22 @@ class RiskEngine:
 
         marginal.sort(key=lambda m: (-m.expected_score_gain, -m.current_risk, m.finding_id))
 
+        uneval_count = count_unevaluated_resources(resources, evaluation_issues)
+        total_res = len(resources)
+        evaluated_count = max(0, total_res - uneval_count)
+        if total_res > 0:
+            coverage_pct = round(max(0.0, min(100.0, 100.0 * evaluated_count / total_res)), 1)
+        elif evaluation_issues:
+            coverage_pct = 0.0
+        else:
+            coverage_pct = 100.0
+
         return PostureScore(
             overall=overall,
             grade=_score_to_grade(overall),
-            unevaluated_resources=count_unevaluated_resources(resources, evaluation_issues),
+            evaluated_resources=evaluated_count,
+            unevaluated_resources=uneval_count,
+            coverage_pct=coverage_pct,
             by_service=by_service,
             by_category=by_category,
             top_fixes=tuple(marginal[:top_k]),

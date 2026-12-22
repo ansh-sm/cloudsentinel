@@ -330,7 +330,9 @@ class PostureScore(BaseModel):
 
     overall: float = Field(ge=0.0, le=100.0)
     grade: str
+    evaluated_resources: int = Field(default=0, ge=0)
     unevaluated_resources: int = Field(default=0, ge=0)
+    coverage_pct: float = Field(default=100.0, ge=0.0, le=100.0)
     by_service: dict[str, float] = Field(default_factory=dict)
     by_category: dict[str, float] = Field(default_factory=dict)
     top_fixes: tuple[MarginalFix, ...] = ()
