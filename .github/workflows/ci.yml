@@ -180,7 +180,7 @@ jobs:
           install -m 0755 linux-amd64/helm "$HOME/.local/bin/helm"
 
           curl -fsSL -o kustomize.tar.gz "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.5.0/kustomize_v5.5.0_linux_amd64.tar.gz"
-          echo "548c9f9b71ec50c3cc9aeac6d89271ffe56e592129bb6347d5dba9050bb719e5  kustomize.tar.gz" | sha256sum -c -
+          echo "6703a3a70a0c47cf0b37694030b54f1175a9dfeb17b3818b623ed58b9dbc2a77  kustomize.tar.gz" | sha256sum -c -
           tar -xzf kustomize.tar.gz kustomize
           install -m 0755 kustomize "$HOME/.local/bin/kustomize"
 
