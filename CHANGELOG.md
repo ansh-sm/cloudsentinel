@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Isolated Sandbox Verified Remediation (`ADR-0015`)**: Add `sentinel fix --verify` (`remediation/sandbox.py`), enforcing fail-closed sandbox guardrails (LocalStack loopback for AWS, `kubeconform` + local `kind`/`minikube`/`k3d` `--dry-run=server` for Kubernetes), cloning fixes into an ephemeral tempdir, and re-scanning only affected resources to prove closure with zero regressions.
+
 ## [1.4.0] - 2026-12-23
 
 ### Added

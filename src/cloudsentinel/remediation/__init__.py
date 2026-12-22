@@ -17,6 +17,16 @@ from cloudsentinel.remediation.safety import (
     SafePatchExecutor,
     SafetyPolicyError,
 )
+from cloudsentinel.remediation.sandbox import (
+    AwsSandboxApplier,
+    SandboxCommandOutput,
+    SandboxCommandRunner,
+    SandboxVerificationResult,
+    assert_sandbox_only_aws,
+    assert_sandbox_only_k8s_context,
+    verify_aws_remediations_in_sandbox,
+    verify_k8s_remediations_in_sandbox,
+)
 from cloudsentinel.remediation.verifier import (
     FindingVerificationRecord,
     VerificationReport,
@@ -25,6 +35,7 @@ from cloudsentinel.remediation.verifier import (
 )
 
 __all__ = [
+    "AwsSandboxApplier",
     "FindingVerificationRecord",
     "GitHubPrClient",
     "GitLabMrClient",
@@ -36,10 +47,17 @@ __all__ = [
     "RemediationPrDraft",
     "SafePatchExecutor",
     "SafetyPolicyError",
+    "SandboxCommandOutput",
+    "SandboxCommandRunner",
+    "SandboxVerificationResult",
     "TerraformRemediationGenerator",
     "VerificationReport",
     "VerificationStatus",
+    "assert_sandbox_only_aws",
+    "assert_sandbox_only_k8s_context",
     "build_remediation_pr_draft",
     "run_preflight_checks",
+    "verify_aws_remediations_in_sandbox",
     "verify_findings",
+    "verify_k8s_remediations_in_sandbox",
 ]

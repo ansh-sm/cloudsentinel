@@ -33,10 +33,15 @@ from cloudsentinel.remediation import (
     RemediationAllowList,
     RemediationAuditLogger,
     SafePatchExecutor,
+    SafetyPolicyError,
     TerraformRemediationGenerator,
     VerificationStatus,
+    assert_sandbox_only_aws,
+    assert_sandbox_only_k8s_context,
     build_remediation_pr_draft,
+    verify_aws_remediations_in_sandbox,
     verify_findings,
+    verify_k8s_remediations_in_sandbox,
 )
 from cloudsentinel.reporting import (
     AsffReporter,
@@ -412,6 +417,23 @@ def fix(
         Path | None,
         typer.Option("--manifests", help="Kubernetes YAML/JSON manifest file or directory."),
     ] = None,
+    verify_sandbox: Annotated[
+        bool,
+        typer.Option(
+            "--verify",
+            help=(
+                "Apply and re-scan fixes inside an isolated sandbox (LocalStack/kubeconform/kind); "
+                "refuses real AWS or production Kubernetes clusters."
+            ),
+        ),
+    ] = False,
+    kube_context: Annotated[
+        str | None,
+        typer.Option(
+            "--kube-context",
+            help="Optional local kind/k3d/minikube context for --verify server-side dry-run.",
+        ),
+    ] = None,
 ) -> None:
     """Generate dry-run Terraform (>=1.5) or Kubernetes YAML fixes for detected findings."""
     if not finding_id and not all_findings:
@@ -421,6 +443,18 @@ def fix(
     console = Console()
     resources_by_uid: dict[str, Resource] = {}
     prov = provider.strip().lower()
+    if verify_sandbox:
+        if aws:
+            typer.echo(
+                "Safety rail blocked --verify: real AWS accounts are refused (sandbox only).",
+                err=True,
+            )
+            raise typer.Exit(code=2)
+        try:
+            assert_sandbox_only_k8s_context(kube_context)
+        except SafetyPolicyError as exc:
+            typer.echo(f"Safety rail blocked --verify: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
     if from_json is not None:
         result = ScanResult.model_validate_json(from_json.read_text(encoding="utf-8"))
     elif prov == "kubernetes":
@@ -430,6 +464,12 @@ def fix(
         result, resources_by_uid = run_kubernetes_scan(manifests)
     else:
         scope = _build_scope(aws=aws, endpoint_url=endpoint_url, regions=region)
+        if verify_sandbox:
+            try:
+                assert_sandbox_only_aws(scope)
+            except SafetyPolicyError as exc:
+                typer.echo(f"Safety rail blocked --verify: {exc}", err=True)
+                raise typer.Exit(code=2) from exc
         try:
             result, resources_by_uid = run_aws_scan(scope)
         except CloudSentinelError as exc:
@@ -535,6 +575,41 @@ def fix(
             pr_preview.parent.mkdir(parents=True, exist_ok=True)
             pr_preview.write_text(draft.body_markdown, encoding="utf-8")
             console.print(f"Wrote dry-run PR preview to {pr_preview}")
+
+    if verify_sandbox:
+        plans_by_fid = {p.finding_id: p for p in generated_plans}
+        try:
+            if prov == "kubernetes":
+                if manifests is None:
+                    typer.echo(
+                        "--manifests <path> is required with --verify --provider kubernetes.",
+                        err=True,
+                    )
+                    raise typer.Exit(code=2)
+                sand_res = verify_k8s_remediations_in_sandbox(
+                    targets,
+                    plans_by_fid,
+                    manifests,
+                    kube_context=kube_context,
+                )
+            else:
+                scope = _build_scope(aws=False, endpoint_url=endpoint_url, regions=region)
+                sand_res = verify_aws_remediations_in_sandbox(targets, plans_by_fid, scope)
+        except SafetyPolicyError as exc:
+            typer.echo(f"Safety rail blocked --verify: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+
+        verdict = "[green]PASSED[/green]" if sand_res.passed else "[red]FAILED[/red]"
+        console.print(
+            f"Sandbox Verification ({sand_res.sandbox_kind}): {verdict} | "
+            f"fixed={sand_res.fixed_count}/{sand_res.target_findings_checked}, "
+            f"still_open={sand_res.still_open_count}, "
+            f"regressions={sand_res.regressions_count}"
+        )
+        for chk in sand_res.validator_checks:
+            console.print(f"  - {chk}")
+        if not sand_res.passed:
+            raise typer.Exit(code=1)
 
 
 @app.command()

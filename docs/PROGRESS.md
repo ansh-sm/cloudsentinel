@@ -60,8 +60,11 @@
   - **B.2 PR 1**: `TerraformPlanCollector` (`src/cloudsentinel/providers/tfplan/`) and `run_tfplan_scan()` supporting `terraform show -json` plans, `(known after apply)` coverage tracking, K8s manifest cross-layer correlation, and `ADR-0014`.
   - **B.2 PR 2**: `sentinel scan --provider tfplan`, `sentinel pr-gate`, `reporting/pr_gate.py` (sticky Markdown PR comments with score delta & fixes, SARIF 2.1.0, configurable risk budgets), and reusable SHA-pinned GitHub Action `.github/actions/cloudsentinel-pr-scan/action.yml`.
 
+- **M12 (`v1.5.0` Verified Remediation) — Shipped**:
+  - **B.3**: `sentinel fix --verify` (`remediation/sandbox.py`, `ADR-0015`), fail-closed sandbox guards (LocalStack/Moto + `kubeconform`/`kind` `--dry-run=server`), ephemeral tempdir patching, and targeted affected-resource re-scan proving finding closure and zero regressions.
+
 ## In Progress
-- Ready for `v1.4.0` tag and **B.3: Verified Remediation (`sentinel fix --verify` in isolated sandboxes)**.
+- Ready for `v1.5.0` tag and **B.4: Measured Accuracy & Scale Benchmarks (`CloudGoat`/`Kubernetes Goat`/`Terraform Goat` precision/recall, mutation testing, 10k-resource CI budget)**.
 
 ## Next (Post-1.2 Roadmap)
 1. Live Kubernetes read-only cluster snapshot / `kubeconfig` collector and Helm/Kustomize rendering hooks.

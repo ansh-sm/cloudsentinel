@@ -18,3 +18,4 @@ Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
 | [ADR-0012](adr/0012-kubernetes-manifest-architecture.md) | Zero-dependency Kubernetes YAML/snapshot collector with line tracking and `CS-K8S-001..006` checks | Accepted |
 | [ADR-0013](adr/0013-cross-layer-k8s-aws-attack-paths.md) | Cross-layer K8s (IRSA / EKS Pod Identity) -> AWS IAM -> Data Sink correlation & chokepoint leverage | Accepted |
 | [ADR-0014](adr/0014-shift-left-tfplan-and-pr-gate.md) | Offline `terraform show -json` plan scanning, `(known after apply)` tracking, and PR regression gate | Accepted |
+| [ADR-0015](adr/0015-sandbox-verified-remediation.md) | Isolated sandbox `sentinel fix --verify` (LocalStack/kind/kubeconform) proving closure and zero regressions | Accepted |
