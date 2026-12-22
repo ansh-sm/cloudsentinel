@@ -12,8 +12,8 @@ from cloudsentinel import __version__
 _SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 
 
-def test_version_is_v170() -> None:
-    assert __version__ == "1.7.0"
+def test_version_is_v180() -> None:
+    assert __version__ == "1.8.0"
 
 
 def test_dockerfile_dockerignore_and_dependabot_hardening() -> None:

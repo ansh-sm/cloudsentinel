@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-23
+
 ### Added
 - **Azure ARM Snapshot Provider Pack MVP (`ADR-0017`, `52` Total Built-In Checks)**: Add zero-dependency `AzureSnapshotCollector` (`src/cloudsentinel/providers/azure/`), `4` Azure checks (`CS-AZ-STORAGE-001`, `CS-AZ-STORAGE-002`, `CS-AZ-NSG-001`, `CS-AZ-KEYVAULT-001`), `CIS_AZURE_v2` compliance framework mapping, `run_azure_scan()` & `sentinel scan --provider azure --snapshot`, paired `lab/azure/{vulnerable,compliant}.json` fixtures, refreshed `docs/CHECKS.md` (`52` checks), and `tests/unit/test_azure_provider_pack.py`.
 
