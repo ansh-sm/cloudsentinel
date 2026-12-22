@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Shift-Left `terraform show -json` Plan Scanner (`ADR-0014`)**: Add `TerraformPlanCollector` (`src/cloudsentinel/providers/tfplan/`) and `run_tfplan_scan()` (`scan_runner.py`) to evaluate planned AWS resources, child modules, companion S3/SG/IAM resources, `(known after apply)` coverage tracking, and cross-layer K8s manifests before `terraform apply`.
+
 ## [1.3.0] - 2026-12-23
 
 ### Changed
