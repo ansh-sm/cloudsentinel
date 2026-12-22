@@ -32,7 +32,7 @@ def test_ast_mutation_score_above_threshold() -> None:
 
     report = run_mutation_suite()
     assert report.total_mutants >= 30
-    assert report.mutation_score_pct >= 80.0
+    assert report.mutation_score_pct >= 95.0
 
 
 def test_10k_scale_benchmark_meets_ci_performance_budget() -> None:

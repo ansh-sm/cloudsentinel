@@ -57,7 +57,7 @@ This document publishes measured CloudSentinel detection accuracy across externa
 Because `mutmut` relies on POSIX `fork`/`fcntl`, CloudSentinel includes a deterministic, cross-platform Python AST single-site mutator (`Eq <-> NotEq` and boolean literal inversion) covering core evaluation and scoring logic:
 
 - **Modules Mutated:** `policy_analyzer.py`, `scoring/engine.py`, `ebs_encryption.py`, `s3_public_access.py`, `ec2_sg_open_ports.py`
-- **Measured Result:** `41` mutants generated, **`34` killed (`82.9%` mutation score)**, `7` survived (minor fallback condition branches in `policy_analyzer.py`).
+- **Measured Result:** `41` mutants generated, **`41` killed (`100.0%` mutation score)**, `0` survived.
 - **Linux `mutmut` Usage:** On Linux hosts, full `mutmut` runs can target `src/cloudsentinel/scoring/engine.py` and `src/cloudsentinel/providers/aws/policy_analyzer.py` via `pytest -m "not integration"`.
 
 ---

@@ -340,3 +340,61 @@ def test_s3_policy_analyzer_handles_none_and_invalid_json() -> None:
     bad = analyze_bucket_policy("{not-valid-json")
     assert bad.is_public is False
     assert bad.parse_error is not None
+
+
+def test_s3_policy_analyzer_edge_flags_and_empty_condition() -> None:
+    empty_cond = analyze_bucket_policy(
+        json.dumps(
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": "*",
+                        "Action": "s3:GetObject",
+                        "Resource": "*",
+                        "Condition": {},
+                    }
+                ],
+            }
+        )
+    )
+    assert empty_cond.is_public is True
+    assert empty_cond.confidence == Confidence.HIGH
+
+    narrow_tls_deny = analyze_bucket_policy(
+        json.dumps(
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Deny",
+                        "Principal": {"AWS": "arn:aws:iam::123456789012:root"},
+                        "Action": "s3:*",
+                        "Resource": "*",
+                        "Condition": {"Bool": {"aws:SecureTransport": "false"}},
+                    }
+                ],
+            }
+        )
+    )
+    assert narrow_tls_deny.is_public is False
+    assert narrow_tls_deny.enforces_tls is False
+
+    star_tls_deny = analyze_bucket_policy(
+        json.dumps(
+            {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Deny",
+                        "Principal": "*",
+                        "Action": "s3:*",
+                        "Resource": "*",
+                        "Condition": {"Bool": {"aws:SecureTransport": "false"}},
+                    }
+                ],
+            }
+        )
+    )
+    assert star_tls_deny.enforces_tls is True
