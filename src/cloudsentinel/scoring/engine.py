@@ -153,6 +153,24 @@ class RiskEngine:
             scored.append(f.model_copy(update={"risk": breakdown}))
         return tuple(scored)
 
+    def _finding_risk(self, finding: Finding) -> float:
+        return (
+            finding.risk.final_risk
+            if finding.risk is not None
+            else float(
+                self.weights["base_severity"][finding.severity.value]
+                * self.weights["confidence"][finding.confidence.value]
+            )
+        )
+
+    def _calc_check_penalty(self, max_r: float, tail_sum: float) -> float:
+        max_penalty = float(self._posture["max_check_penalty"])
+        alpha = float(self._posture["alpha"])
+        beta = float(self._posture["beta"])
+        tail_k = float(self._posture["tail_decay_k"])
+        compressed_tail = 1.0 - math.exp(-tail_sum / tail_k) if tail_sum > 0.0 else 0.0
+        return float(min(max_penalty, alpha * max_r + beta * compressed_tail))
+
     def _compute_domain_score(self, findings: Sequence[Finding]) -> float:
         """Compute bounded 0-100 posture score across active findings."""
         active = [f for f in findings if f.status in _ACTIVE_STATUSES]
@@ -161,30 +179,15 @@ class RiskEngine:
 
         by_check: dict[str, list[float]] = defaultdict(list)
         for f in active:
-            risk_val = (
-                f.risk.final_risk
-                if f.risk is not None
-                else float(
-                    self.weights["base_severity"][f.severity.value]
-                    * self.weights["confidence"][f.confidence.value]
-                )
-            )
-            by_check[f.check_id].append(risk_val)
+            by_check[f.check_id].append(self._finding_risk(f))
 
-        max_penalty = float(self._posture["max_check_penalty"])
-        alpha = float(self._posture["alpha"])
-        beta = float(self._posture["beta"])
-        tail_k = float(self._posture["tail_decay_k"])
         scale = float(self._posture["scale_factor"])
-
         total_penalty = 0.0
         for risks in by_check.values():
             ordered = sorted(risks, reverse=True)
             max_r = ordered[0]
             tail_sum = sum(0.25 * r for r in ordered[1:])
-            compressed_tail = 1.0 - math.exp(-tail_sum / tail_k) if tail_sum > 0.0 else 0.0
-            check_penalty = min(max_penalty, alpha * max_r + beta * compressed_tail)
-            total_penalty += check_penalty
+            total_penalty += self._calc_check_penalty(max_r, tail_sum)
 
         score = 100.0 * math.exp(-total_penalty / scale)
         return round(max(0.0, min(100.0, score)), 2)
@@ -220,16 +223,49 @@ class RiskEngine:
             for cat, cat_findings in sorted(by_category_groups.items())
         }
 
+        # O(F log F) marginal fix calculation using incremental per-check penalty deltas
+        scale = float(self._posture["scale_factor"])
+        risks_by_check: dict[str, list[float]] = defaultdict(list)
+        for f in active:
+            risks_by_check[f.check_id].append(self._finding_risk(f))
+
+        ordered_by_check: dict[str, list[float]] = {}
+        total_by_check: dict[str, float] = {}
+        penalty_by_check: dict[str, float] = {}
+        total_penalty = 0.0
+        for cid, risks in risks_by_check.items():
+            ordered = sorted(risks, reverse=True)
+            ordered_by_check[cid] = ordered
+            total_sum = sum(ordered)
+            total_by_check[cid] = total_sum
+            pen = self._calc_check_penalty(ordered[0], max(0.0, (total_sum - ordered[0]) * 0.25))
+            penalty_by_check[cid] = pen
+            total_penalty += pen
+
         marginal: list[MarginalFix] = []
-        for idx, f in enumerate(active):
-            remaining = [*active[:idx], *active[idx + 1 :]]
-            new_score = self._compute_domain_score(remaining)
+        for f in active:
+            cid = f.check_id
+            r_val = self._finding_risk(f)
+            ordered = ordered_by_check[cid]
+            if len(ordered) <= 1:
+                new_pen = 0.0
+            elif r_val == ordered[0]:
+                new_max = ordered[1]
+                new_tail = max(0.0, (total_by_check[cid] - ordered[0] - new_max) * 0.25)
+                new_pen = self._calc_check_penalty(new_max, new_tail)
+            else:
+                new_max = ordered[0]
+                new_tail = max(0.0, (total_by_check[cid] - ordered[0] - r_val) * 0.25)
+                new_pen = self._calc_check_penalty(new_max, new_tail)
+
+            new_total_pen = max(0.0, total_penalty - penalty_by_check[cid] + new_pen)
+            new_score = round(max(0.0, min(100.0, 100.0 * math.exp(-new_total_pen / scale))), 2)
             gain = round(max(0.0, new_score - overall), 2)
             risk_val = f.risk.final_risk if f.risk is not None else 0.0
             marginal.append(
                 MarginalFix(
                     finding_id=f.finding_id,
-                    check_id=f.check_id,
+                    check_id=cid,
                     resource_name=f.resource.name,
                     current_risk=risk_val,
                     expected_score_gain=gain,

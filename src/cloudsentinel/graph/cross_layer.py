@@ -501,21 +501,31 @@ def extract_cross_layer_paths(
     if _INTERNET_NODE_ID not in g:
         return []
 
-    target_types = {
-        "storage",
-        "secret",
-        "database",
-        "iam_admin",
-        "iam_role",
-        "node_breakout",
-    }
+    has_k8s_aws_bridge = any(
+        e.relation in {"IRSA_ASSUME_ROLE", "EKS_POD_IDENTITY"} for e in edge_lookup.values()
+    )
+    target_types = (
+        {
+            "storage",
+            "secret",
+            "database",
+            "iam_admin",
+            "iam_role",
+            "node_breakout",
+        }
+        if has_k8s_aws_bridge
+        else {"node_breakout"}
+    )
     paths: list[AttackPath] = []
-    target_nodes = [n for n in node_map.values() if n.node_type in target_types]
+    reachable_from_internet: set[str] = nx.descendants(g, _INTERNET_NODE_ID)
+    target_nodes = [
+        n
+        for n in node_map.values()
+        if n.node_type in target_types or (n.node_type.startswith("k8s_clusterrole"))
+    ]
 
     for target in target_nodes:
-        if target.node_id == _INTERNET_NODE_ID or not nx.has_path(
-            g, _INTERNET_NODE_ID, target.node_id
-        ):
+        if target.node_id == _INTERNET_NODE_ID or target.node_id not in reachable_from_internet:
             continue
         for raw_path in nx.all_simple_paths(
             g, source=_INTERNET_NODE_ID, target=target.node_id, cutoff=7

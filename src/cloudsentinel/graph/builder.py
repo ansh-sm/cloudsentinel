@@ -633,20 +633,26 @@ class AttackGraphBuilder:
 
         # 4. Extract toxic combination paths starting from internet
         edge_lookup = {(e.source_id, e.target_id): e for e in edges_list}
+        reachable_from_internet: set[str] = (
+            nx.descendants(g, _INTERNET_NODE_ID) if _INTERNET_NODE_ID in g else set()
+        )
         detected_paths: list[AttackPath] = []
         seen_ids: set[str] = set()
 
         for bucket in buckets:
             target_uid = redact_sensitive_text(bucket.uid)
-            if target_uid not in g or not nx.has_path(g, _INTERNET_NODE_ID, target_uid):
+            if target_uid not in reachable_from_internet:
                 continue
             sensitive = bucket.context.data_sensitivity in {
                 SensitivityLevel.CONFIDENTIAL,
                 SensitivityLevel.RESTRICTED,
             }
-            for raw_path in nx.all_simple_paths(
-                g, source=_INTERNET_NODE_ID, target=target_uid, cutoff=6
-            ):
+            simple_paths = (
+                [[_INTERNET_NODE_ID, target_uid]]
+                if g.in_degree(target_uid) == 1 and (_INTERNET_NODE_ID, target_uid) in edge_lookup
+                else nx.all_simple_paths(g, source=_INTERNET_NODE_ID, target=target_uid, cutoff=6)
+            )
+            for raw_path in simple_paths:
                 path_nodes = tuple(node_map[nid] for nid in raw_path)
                 path_edges = tuple(
                     edge_lookup[(raw_path[i], raw_path[i + 1])] for i in range(len(raw_path) - 1)
@@ -732,7 +738,7 @@ class AttackGraphBuilder:
             ],
         ]:
             t_uid = redact_sensitive_text(target_res.uid)
-            if t_uid not in g or not nx.has_path(g, _INTERNET_NODE_ID, t_uid):
+            if t_uid not in reachable_from_internet:
                 continue
             for raw_path in nx.all_simple_paths(
                 g, source=_INTERNET_NODE_ID, target=t_uid, cutoff=6
@@ -825,8 +831,12 @@ class AttackGraphBuilder:
                     )
 
         # 5. Extract IAM privilege-escalation paths (direct + multi-hop role assumption/PassRole)
+        admin_ancestors: set[str] = (
+            nx.ancestors(g, _ADMIN_SINK_NODE_ID) if _ADMIN_SINK_NODE_ID in g else set()
+        )
         for id_uid, _identity, vectors in privesc_hits:
-            if _ADMIN_SINK_NODE_ID in g and nx.has_path(g, id_uid, _ADMIN_SINK_NODE_ID):
+            id_descendants: set[str] | None = None
+            if id_uid in admin_ancestors:
                 top_v = max(
                     vectors,
                     key=lambda v: {
@@ -871,9 +881,11 @@ class AttackGraphBuilder:
                             )
                         )
 
+            if buckets:
+                id_descendants = nx.descendants(g, id_uid) if id_uid in g else set()
             for bucket in buckets:
                 b_uid = redact_sensitive_text(bucket.uid)
-                if b_uid in g and nx.has_path(g, id_uid, b_uid):
+                if id_descendants is not None and b_uid in id_descendants:
                     for raw_path in nx.all_simple_paths(g, source=id_uid, target=b_uid, cutoff=4):
                         path_edges = tuple(
                             edge_lookup[(raw_path[i], raw_path[i + 1])]
