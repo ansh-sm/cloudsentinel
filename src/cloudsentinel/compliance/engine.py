@@ -23,6 +23,7 @@ from cloudsentinel.core.sanitizers import redact_sensitive_text
 
 FRAMEWORK_DISPLAY_NAMES: dict[str, str] = {
     "CIS_AWS_v3": "CIS AWS Foundations Benchmark v3",
+    "CIS_AZURE_v2": "CIS Microsoft Azure Foundations Benchmark v2",
     "CIS_K8S": "CIS Kubernetes Benchmark v1.9",
     "AWS_FSBP": "AWS Foundational Security Best Practices",
     "NIST_800_53": "NIST SP 800-53 Rev 5",
@@ -35,6 +36,8 @@ _FRAMEWORK_ALIASES: dict[str, str] = {
     "cis": "CIS_AWS_v3",
     "cis_aws": "CIS_AWS_v3",
     "cis_aws_v3": "CIS_AWS_v3",
+    "cis_azure": "CIS_AZURE_v2",
+    "cis_azure_v2": "CIS_AZURE_v2",
     "cis_k8s": "CIS_K8S",
     "aws_fsbp": "AWS_FSBP",
     "fsbp": "AWS_FSBP",

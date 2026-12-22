@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 
 from cloudsentinel import __version__
 from cloudsentinel.checks.aws import load_all_aws_checks
+from cloudsentinel.checks.azure import load_all_azure_checks
 from cloudsentinel.checks.kubernetes import load_all_kubernetes_checks
 from cloudsentinel.checks.registry import evaluate_checks
 from cloudsentinel.compliance import ComplianceEngine
@@ -58,6 +59,7 @@ from cloudsentinel.providers.aws.session import (
     collect_concurrently,
     discover_organization_accounts,
 )
+from cloudsentinel.providers.azure import AzureSnapshotCollector
 from cloudsentinel.providers.kubernetes import KubernetesManifestCollector
 from cloudsentinel.providers.tfplan import TerraformPlanCollector
 from cloudsentinel.scoring import RiskEngine
@@ -296,6 +298,30 @@ def run_kubernetes_scan(
     return _finalize_scan_result(
         provider=ProviderType.KUBERNETES,
         target_label=f"k8s:{cluster_name}",
+        started=started,
+        merged_resources=collection.resources,
+        merged_issues=collection.evaluation_issues,
+        checks=checks,
+        engine=RiskEngine(),
+        suppressions_path=suppressions_path,
+        sensitive_ports=frozenset(),
+    )
+
+
+def run_azure_scan(
+    snapshot_path: Path,
+    *,
+    subscription_id: str = "sub-0000",
+    suppressions_path: Path | None = None,
+    checks_override: Sequence[object] | None = None,
+) -> tuple[ScanResult, dict[str, Resource]]:
+    """Execute a read-only Azure ARM / Resource Graph JSON snapshot scan."""
+    started = datetime.now(UTC)
+    collection = AzureSnapshotCollector(snapshot_path, subscription_id=subscription_id).collect()
+    checks = tuple(checks_override) if checks_override is not None else load_all_azure_checks()
+    return _finalize_scan_result(
+        provider=ProviderType.AZURE,
+        target_label=f"azure:{subscription_id}",
         started=started,
         merged_resources=collection.resources,
         merged_issues=collection.evaluation_issues,
