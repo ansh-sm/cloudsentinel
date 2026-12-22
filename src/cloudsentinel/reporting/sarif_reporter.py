@@ -128,6 +128,8 @@ class SarifReporter:
                         "scan_id": result.scan_id,
                         "posture_score": result.score.overall,
                         "grade": result.score.grade,
+                        "coverage_pct": result.score.coverage_pct,
+                        "evaluated_resources": result.score.evaluated_resources,
                         "unevaluated_resources": result.score.unevaluated_resources,
                         "integrity_hash": result.integrity_hash,
                     },

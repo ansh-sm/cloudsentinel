@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Default `ScanScope.services` and `sentinel scan` to complete 15-service AWS coverage (`ALL_AWS_SERVICES`, with `--core-only` opt-out) and display `coverage_pct` / `evaluated_resources` / `unevaluated_resources` next to every score across Console, Markdown, HTML, SARIF, and Dashboard outputs.
+
 ### Added
 - Governance & contributor security updates: `.github/CODEOWNERS`, first-time contributor + DCO (`git commit -s`) guide in `CONTRIBUTING.md`, GitHub Private Vulnerability Reporting in `SECURITY.md`, and verified `pull_request` least-privilege fork CI safety.
 - Offline Helm (`helm template`) and Kustomize (`kustomize build` / `kubectl kustomize`) local directory rendering in `KubernetesManifestCollector` with zero network calls, symlink/size guards, timeout handling, and fail-loud `EvaluationIssue` reporting (`Closes #97`).

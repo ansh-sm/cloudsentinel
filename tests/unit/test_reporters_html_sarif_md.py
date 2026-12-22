@@ -299,3 +299,79 @@ def test_json_report_redacts_remediation_metadata() -> None:
     assert "123456789012" not in output
     assert fake_key not in output
     assert "********9012" in output
+
+
+def test_complete_scan_default_and_score_coverage_display() -> None:
+    import io
+
+    from rich.console import Console
+
+    from cloudsentinel.cli.main import _build_scope
+    from cloudsentinel.core.config import ALL_AWS_SERVICES, CORE_AWS_SERVICES, ScanScope
+    from cloudsentinel.core.models import EvaluationIssue, EvaluationReason, Resource
+    from cloudsentinel.reporting.console import render_score_panel
+    from cloudsentinel.reporting.html_reporter import HtmlReporter
+    from cloudsentinel.reporting.markdown_reporter import MarkdownReporter
+    from cloudsentinel.reporting.sarif_reporter import SarifReporter
+    from cloudsentinel.scoring.engine import RiskEngine
+
+    assert ScanScope().services == ALL_AWS_SERVICES
+    assert (
+        _build_scope(aws=False, endpoint_url="http://127.0.0.1:4566", regions=None).services
+        == ALL_AWS_SERVICES
+    )
+    assert (
+        _build_scope(
+            aws=False, endpoint_url="http://127.0.0.1:4566", regions=None, all_services=False
+        ).services
+        == CORE_AWS_SERVICES
+    )
+
+    r1 = Resource(
+        uid="aws:123456789012:us-east-1:s3:b1",
+        provider=ProviderType.AWS,
+        account_id="123456789012",
+        region="us-east-1",
+        service="s3",
+        resource_type="aws_s3_bucket",
+        native_id="b1",
+        name="b1",
+    )
+    r2 = Resource(
+        uid="aws:123456789012:us-east-1:iam:u1",
+        provider=ProviderType.AWS,
+        account_id="123456789012",
+        region="us-east-1",
+        service="iam",
+        resource_type="aws_iam_user",
+        native_id="u1",
+        name="u1",
+        attributes={"has_console_access": None, "mfa_enabled": None},
+    )
+    score = RiskEngine().score_posture(
+        (),
+        resources=(r1, r2),
+        evaluation_issues=(
+            EvaluationIssue(
+                collector="iam",
+                reason=EvaluationReason.ACCESS_DENIED,
+                message="denied",
+                resource_uid=r2.uid,
+            ),
+        ),
+    )
+    assert score.evaluated_resources == 1
+    assert score.unevaluated_resources == 1
+    assert score.coverage_pct == 50.0
+
+    result, _ = _sample_scan_result()
+    result_with_cov = result.model_copy(update={"score": score})
+
+    buf = io.StringIO()
+    render_score_panel(Console(file=buf, force_terminal=False), result_with_cov)
+    assert "Coverage: 50.0%" in buf.getvalue()
+    assert "Coverage: 50.0%" in MarkdownReporter().render(result_with_cov)
+    assert "Coverage: 50.0%" in HtmlReporter().render(result_with_cov)
+    sarif_props = json.loads(SarifReporter().render(result_with_cov))["runs"][0]["properties"]
+    assert sarif_props["coverage_pct"] == 50.0
+    assert sarif_props["evaluated_resources"] == 1

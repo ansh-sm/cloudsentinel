@@ -128,6 +128,7 @@
       <div class="stat">
         <div class="stat-label">Posture Score</div>
         <div class="stat-val">{{ "%.2f"|format(score.overall) }}/100 ({{ score.grade }})</div>
+        <div class="meta">Coverage: {{ "%.1f"|format(score.coverage_pct) }}% ({{ score.evaluated_resources }} evaluated)</div>
       </div>
       <div class="stat">
         <div class="stat-label">Resources Scanned</div>

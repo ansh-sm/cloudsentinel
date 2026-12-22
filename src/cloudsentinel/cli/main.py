@@ -75,10 +75,10 @@ def _build_scope(
     external_id: str | None = None,
     checkpoint: Path | None = None,
     services: list[str] | None = None,
-    all_services: bool = False,
+    all_services: bool = True,
 ) -> ScanScope:
     resolved_services = (
-        ALL_AWS_SERVICES if all_services else tuple(services) if services else CORE_AWS_SERVICES
+        tuple(services) if services else ALL_AWS_SERVICES if all_services else CORE_AWS_SERVICES
     )
     return ScanScope(
         regions=tuple(regions) if regions else ("us-east-1",),
@@ -171,13 +171,13 @@ def scan(
     all_services: Annotated[
         bool,
         typer.Option(
-            "--all-services",
+            "--all-services/--core-only",
             help=(
-                "Scan all 15 supported AWS services (RDS, Lambda, Secrets, SNS, SQS, "
-                "ELBv2, ECR, Config, GuardDuty)."
+                "Scan all 15 supported AWS services by default (use --core-only for the 6 "
+                "LocalStack core services)."
             ),
         ),
-    ] = False,
+    ] = True,
     provider: Annotated[
         str,
         typer.Option("--provider", help="Target provider: aws or kubernetes."),

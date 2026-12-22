@@ -37,7 +37,9 @@ class MarkdownReporter:
             "# CloudSentinel Posture Report",
             "",
             f"- **Target**: `{_md_cell(result.target_label)}`",
-            f"- **Posture Score**: **{score.overall:.2f}/100 (Grade {score.grade})**",
+            f"- **Posture Score**: **{score.overall:.2f}/100 (Grade {score.grade})** "
+            f"(Coverage: {score.coverage_pct:.1f}%, "
+            f"{score.evaluated_resources} evaluated / {score.unevaluated_resources} unevaluated)",
             f"- **Resources Scanned**: {result.resources_scanned}",
             f"- **Findings**: {len(result.findings)}",
             f"- **Unevaluated Resources**: {score.unevaluated_resources}",
