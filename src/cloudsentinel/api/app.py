@@ -59,7 +59,7 @@ def _resolve_manifest_path(raw_path: str | None, allowed_root: Path) -> Path:
     root_real = os.path.realpath(os.fspath(allowed_root))
     joined = raw_path if os.path.isabs(raw_path) else os.path.join(root_real, raw_path)
     fullpath = os.path.realpath(joined)
-    if fullpath != root_real and not fullpath.startswith(root_real + os.sep):
+    if not fullpath.startswith(root_real + os.sep):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="manifest_path must stay inside allowed manifest root.",
