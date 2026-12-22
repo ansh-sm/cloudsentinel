@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-23
+
 ### Added
 - **Measured Accuracy, Mutation & 10k+ Scale Suite (`docs/ACCURACY.md`)**: Add clean-room accuracy benchmarks across Kubernetes Goat (`MIT`), TerraGoat (`Apache-2.0`), and CloudGoat (`BSD-3-Clause`), ground-truth precision/recall evaluator (`scripts/evaluate_accuracy.py`), cross-platform Python AST mutation runner (`scripts/mutation_test.py`, `82.9%` kill rate across `41` mutants), and `10,000`-resource CI scale budget (`scripts/benchmark_scale.py`, enforced via `tests/unit/test_accuracy_mutation_and_scale.py`).
 
