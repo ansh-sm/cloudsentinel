@@ -1,0 +1,49 @@
+id: CS-AWS-DYNAMODB-001
+title: DynamoDB Table Point-in-Time Recovery (PITR) Disabled
+provider: aws
+service: dynamodb
+resource_type: aws_dynamodb_table
+category: recovery
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Point-in-Time Recovery protects DynamoDB tables against accidental writes or deletes by
+  maintaining continuous backups with per-second granularity for the last 35 days.
+finding_title: DynamoDB table does not have Point-in-Time Recovery enabled
+source_api: dynamodb:DescribeContinuousBackups
+evidence_summary: PointInTimeRecoveryStatus is not ENABLED on active DynamoDB table.
+references:
+  - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.html
+compliance:
+  AWS_FSBP:
+    - "DynamoDB.2"
+  NIST_800_53:
+    - "CP-9"
+  SOC2:
+    - "A1.2 (partial)"
+  PCI_DSS_v4:
+    - "12.10.1 (partial)"
+  ISO_27001:
+    - "A.8.13"
+mitre_attack:
+  - T1485
+required_permissions:
+  - dynamodb:ListTables
+  - dynamodb:DescribeContinuousBackups
+false_positive_scenarios:
+  - Ephemeral cache or rebuildable scratch tables with scheduled on-demand backups.
+skip_if:
+  any:
+    - field: pitr_evaluated
+      equals: false
+    - field: table_status
+      not_equals: ACTIVE
+when:
+  field: pitr_status
+  not_equals: ENABLED
+false_positive_if:
+  - when:
+      field: tags.Environment
+      in: ["dev", "sandbox", "scratch"]
+    confidence: LOW
+    note: Non-production or scratch DynamoDB table tag; confirm whether PITR cost is warranted.

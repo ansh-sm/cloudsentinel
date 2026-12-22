@@ -1,0 +1,50 @@
+id: CS-AWS-DYNAMODB-002
+title: DynamoDB Table Uses Default AWS-Owned Encryption Instead of Customer-Managed KMS Key
+provider: aws
+service: dynamodb
+resource_type: aws_dynamodb_table
+category: encryption
+severity: LOW
+confidence: MEDIUM
+rationale: >
+  While DynamoDB encrypts all data at rest using AWS-owned keys by default, using a
+  customer-managed KMS key enables explicit key rotation, IAM key policies, and CloudTrail auditability.
+finding_title: DynamoDB table does not use a customer-managed KMS CMK
+source_api: dynamodb:DescribeTable
+evidence_summary: SSEDescription lacks a customer-managed KMSMasterKeyArn.
+references:
+  - https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/EncryptionAtRest.html
+compliance:
+  AWS_FSBP:
+    - "DynamoDB.1 (partial)"
+  NIST_800_53:
+    - "SC-12"
+  PCI_DSS_v4:
+    - "3.5.1 (partial)"
+  ISO_27001:
+    - "A.8.24 (partial)"
+mitre_attack:
+  - T1530
+required_permissions:
+  - dynamodb:ListTables
+  - dynamodb:DescribeTable
+false_positive_scenarios:
+  - AWS-owned default encryption satisfies baseline workloads without CMK key-policy governance requirements.
+skip_if:
+  any:
+    - field: sse_evaluated
+      equals: false
+    - field: table_status
+      not_equals: ACTIVE
+when:
+  any:
+    - field: sse_type
+      not_equals: KMS
+    - field: sse_kms_master_key_arn
+      is_null: true
+false_positive_if:
+  - when:
+      field: sse_type
+      equals: DEFAULT
+    confidence: MEDIUM
+    note: DynamoDB AWS-owned AES-256 encryption is still active; upgrade only if CMK governance is required.

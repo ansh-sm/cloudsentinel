@@ -58,11 +58,11 @@ def _checks_by_id() -> dict[str, object]:
     return {c.metadata.id: c for c in checks}  # type: ignore[attr-defined]
 
 
-def test_total_builtin_checks_is_35_and_all_have_terraform_templates() -> None:
+def test_total_builtin_checks_is_41_and_all_have_terraform_templates() -> None:
     checks = load_all_aws_checks(include_plugins=False)
     ids = [c.metadata.id for c in checks]  # type: ignore[attr-defined]
-    assert len(ids) == 35
-    assert len(set(ids)) == 35
+    assert len(ids) == 41
+    assert len(set(ids)) == 41
 
     gen = TerraformRemediationGenerator()
     for cid in ids:

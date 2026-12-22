@@ -1,0 +1,34 @@
+id: CS-AWS-LOGS-001
+title: CloudWatch Log Group Missing Retention Policy
+provider: aws
+service: logs
+resource_type: aws_cloudwatch_log_group
+category: governance
+severity: LOW
+confidence: HIGH
+rationale: >
+  CloudWatch Log Groups without a retention period retain logs indefinitely, increasing unmonitored
+  sensitive data retention risk and unbounded storage spend.
+finding_title: CloudWatch Log Group has no retention_in_days expiry configured
+source_api: logs:DescribeLogGroups
+evidence_summary: logs:DescribeLogGroups returned no retentionInDays (Never Expire).
+references:
+  - https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html
+compliance:
+  AWS_FSBP:
+    - "CloudWatch.1 (partial)"
+  NIST_800_53:
+    - "AU-11"
+  SOC2:
+    - "CC7.2 (partial)"
+  ISO_27001:
+    - "A.8.15 (partial)"
+mitre_attack:
+  - T1562
+required_permissions:
+  - logs:DescribeLogGroups
+false_positive_scenarios:
+  - Compliance/forensic log groups intentionally configured to Never Expire alongside KMS encryption.
+when:
+  field: retention_in_days
+  is_null: true

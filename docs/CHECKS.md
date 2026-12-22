@@ -1,11 +1,15 @@
 # CloudSentinel Built-In Check Catalog
 
-Auto-generated from Python & YAML rule definitions (`42` built-in checks).
+Auto-generated from Python & YAML rule definitions (`48` built-in checks).
 
 | ID | Service | Severity | Category | Title | MITRE ATT&CK |
 |---|---|---|---|---|---|
+| `CS-AWS-CLOUDFRONT-001` | `cloudfront` | `HIGH` | `encryption` | CloudFront Distribution Permits Unencrypted HTTP Traffic | T1040, T1557 |
+| `CS-AWS-CLOUDFRONT-002` | `cloudfront` | `HIGH` | `encryption` | CloudFront Distribution Allows Legacy TLS (< 1.2) Policy | T1040, T1557 |
 | `CS-AWS-CLOUDTRAIL-001` | `cloudtrail` | `HIGH` | `logging` | CloudTrail Multi-Region Logging or Log Validation Disabled | T1562.008 |
 | `CS-AWS-CONFIG-001` | `config` | `MEDIUM` | `logging` | AWS Config Not Enabled or Not Recording in Region | T1562.008 |
+| `CS-AWS-DYNAMODB-001` | `dynamodb` | `MEDIUM` | `recovery` | DynamoDB Table Point-in-Time Recovery (PITR) Disabled | T1485 |
+| `CS-AWS-DYNAMODB-002` | `dynamodb` | `LOW` | `encryption` | DynamoDB Table Uses Default AWS-Owned Encryption Instead of Customer-Managed KMS Key | T1530 |
 | `CS-AWS-EBS-001` | `ebs` | `MEDIUM` | `data_protection` | EBS volume or snapshot is unencrypted | T1530 |
 | `CS-AWS-EC2-001` | `ec2` | `HIGH` | `network_exposure` | Security group allows unrestricted ingress on sensitive ports | T1190, T1133 |
 | `CS-AWS-EC2-002` | `ec2` | `HIGH` | `compute` | EC2 Instance Metadata Service v1 (IMDSv1) Enabled | T1552.005 |
@@ -26,6 +30,8 @@ Auto-generated from Python & YAML rule definitions (`42` built-in checks).
 | `CS-AWS-KMS-001` | `kms` | `MEDIUM` | `encryption` | Customer-Managed KMS Key Rotation Disabled | T1552 |
 | `CS-AWS-LAMBDA-001` | `lambda` | `HIGH` | `exposure` | Lambda Function URL Allows Unauthenticated Public Access | T1190 |
 | `CS-AWS-LAMBDA-002` | `lambda` | `HIGH` | `identity_access` | Lambda Execution Role Grants Administrative or Privilege-Escalation Rights | T1078.004, T1098 |
+| `CS-AWS-LOGS-001` | `logs` | `LOW` | `governance` | CloudWatch Log Group Missing Retention Policy | T1562 |
+| `CS-AWS-LOGS-002` | `logs` | `MEDIUM` | `encryption` | CloudWatch Log Group Not Encrypted With Customer-Managed KMS Key | T1530 |
 | `CS-AWS-RDS-001` | `rds` | `CRITICAL` | `network_exposure` | RDS DB Instance Is Publicly Accessible | T1190, T1530 |
 | `CS-AWS-RDS-002` | `rds` | `HIGH` | `encryption` | RDS DB Instance Storage Encryption Disabled | T1530 |
 | `CS-AWS-RDS-003` | `rds` | `MEDIUM` | `resilience` | RDS Automated Backups Disabled | T1485 |
@@ -49,6 +55,24 @@ Auto-generated from Python & YAML rule definitions (`42` built-in checks).
 
 ## Detailed Check Reference
 
+### `CS-AWS-CLOUDFRONT-001` — CloudFront Distribution Permits Unencrypted HTTP Traffic
+
+- **Service / Severity**: `cloudfront` / `HIGH`
+- **Rationale**: Configuring a CloudFront cache behavior with ViewerProtocolPolicy set to allow-all exposes viewer requests, cookies, and session tokens to interception over plaintext HTTP.
+
+- **Required IAM Permissions**: `cloudfront:ListDistributions`
+- **Compliance Mappings**: AWS_FSBP: CloudFront.3, ISO_27001: A.8.24, NIST_800_53: SC-8, PCI_DSS_v4: 4.2.1, SOC2: CC6.7
+- **Known False-Positive Scenarios**: Dedicated .well-known/acme-challenge/* path behaviors serving ACME HTTP-01 tokens.
+
+### `CS-AWS-CLOUDFRONT-002` — CloudFront Distribution Allows Legacy TLS (< 1.2) Policy
+
+- **Service / Severity**: `cloudfront` / `HIGH`
+- **Rationale**: Allowing SSLv3, TLS 1.0, or TLS 1.1 on CloudFront viewer certificates exposes edge connections to known protocol downgrade and padding oracle weaknesses.
+
+- **Required IAM Permissions**: `cloudfront:ListDistributions`
+- **Compliance Mappings**: AWS_FSBP: CloudFront.9, ISO_27001: A.8.24, NIST_800_53: SC-8, PCI_DSS_v4: 4.2.1
+- **Known False-Positive Scenarios**: Distribution intentionally serving *.cloudfront.net default TLS without custom ACM certificate.
+
 ### `CS-AWS-CLOUDTRAIL-001` — CloudTrail Multi-Region Logging or Log Validation Disabled
 
 - **Service / Severity**: `cloudtrail` / `HIGH`
@@ -66,6 +90,24 @@ Auto-generated from Python & YAML rule definitions (`42` built-in checks).
 - **Required IAM Permissions**: `config:DescribeConfigurationRecorders`, `config:DescribeConfigurationRecorderStatus`
 - **Compliance Mappings**: AWS_FSBP: Config.1, CIS_AWS_v3: 3.5, ISO_27001: A.8.15 (partial), NIST_800_53: CM-8, AU-6, PCI_DSS_v4: 10.2.1 (partial), SOC2: CC7.1
 - **Known False-Positive Scenarios**: Unused AWS regions where an Organization SCP denies workload creation.
+
+### `CS-AWS-DYNAMODB-001` — DynamoDB Table Point-in-Time Recovery (PITR) Disabled
+
+- **Service / Severity**: `dynamodb` / `MEDIUM`
+- **Rationale**: Point-in-Time Recovery protects DynamoDB tables against accidental writes or deletes by maintaining continuous backups with per-second granularity for the last 35 days.
+
+- **Required IAM Permissions**: `dynamodb:ListTables`, `dynamodb:DescribeContinuousBackups`
+- **Compliance Mappings**: AWS_FSBP: DynamoDB.2, ISO_27001: A.8.13, NIST_800_53: CP-9, PCI_DSS_v4: 12.10.1 (partial), SOC2: A1.2 (partial)
+- **Known False-Positive Scenarios**: Ephemeral cache or rebuildable scratch tables with scheduled on-demand backups.
+
+### `CS-AWS-DYNAMODB-002` — DynamoDB Table Uses Default AWS-Owned Encryption Instead of Customer-Managed KMS Key
+
+- **Service / Severity**: `dynamodb` / `LOW`
+- **Rationale**: While DynamoDB encrypts all data at rest using AWS-owned keys by default, using a customer-managed KMS key enables explicit key rotation, IAM key policies, and CloudTrail auditability.
+
+- **Required IAM Permissions**: `dynamodb:ListTables`, `dynamodb:DescribeTable`
+- **Compliance Mappings**: AWS_FSBP: DynamoDB.1 (partial), ISO_27001: A.8.24 (partial), NIST_800_53: SC-12, PCI_DSS_v4: 3.5.1 (partial)
+- **Known False-Positive Scenarios**: AWS-owned default encryption satisfies baseline workloads without CMK key-policy governance requirements.
 
 ### `CS-AWS-EBS-001` — EBS volume or snapshot is unencrypted
 
@@ -234,6 +276,24 @@ Auto-generated from Python & YAML rule definitions (`42` built-in checks).
 - **Required IAM Permissions**: `lambda:ListFunctions`, `iam:ListRoles`, `iam:GetPolicyVersion`
 - **Compliance Mappings**: AWS_FSBP: Lambda.2 (partial), CIS_AWS_v3: 1.16 (partial), ISO_27001: A.5.15, NIST_800_53: AC-6, PCI_DSS_v4: 7.2.2, SOC2: CC6.3
 - **Known False-Positive Scenarios**: Provisioning automation tagged AdminAutomation=true (MEDIUM confidence).
+
+### `CS-AWS-LOGS-001` — CloudWatch Log Group Missing Retention Policy
+
+- **Service / Severity**: `logs` / `LOW`
+- **Rationale**: CloudWatch Log Groups without a retention period retain logs indefinitely, increasing unmonitored sensitive data retention risk and unbounded storage spend.
+
+- **Required IAM Permissions**: `logs:DescribeLogGroups`
+- **Compliance Mappings**: AWS_FSBP: CloudWatch.1 (partial), ISO_27001: A.8.15 (partial), NIST_800_53: AU-11, SOC2: CC7.2 (partial)
+- **Known False-Positive Scenarios**: Compliance/forensic log groups intentionally configured to Never Expire alongside KMS encryption.
+
+### `CS-AWS-LOGS-002` — CloudWatch Log Group Not Encrypted With Customer-Managed KMS Key
+
+- **Service / Severity**: `logs` / `MEDIUM`
+- **Rationale**: Encrypting CloudWatch Log Groups with a customer-managed KMS CMK protects application traces and audit logs containing tokens or PII with customer-controlled key revocation and CloudTrail auditing.
+
+- **Required IAM Permissions**: `logs:DescribeLogGroups`
+- **Compliance Mappings**: AWS_FSBP: CloudWatch.2 (partial), ISO_27001: A.8.24, NIST_800_53: SC-28, PCI_DSS_v4: 3.5.1 (partial)
+- **Known False-Positive Scenarios**: Ephemeral sandbox/dev logs relying on default AWS service-managed log encryption.
 
 ### `CS-AWS-RDS-001` — RDS DB Instance Is Publicly Accessible
 

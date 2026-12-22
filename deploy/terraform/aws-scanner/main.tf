@@ -112,6 +112,8 @@ data "aws_iam_policy_document" "scanner_permissions" {
       "ec2:DescribeVpcs",
       "config:DescribeConfigurationRecorders",
       "config:DescribeConfigurationRecorderStatus",
+      "cloudfront:ListDistributions",
+      "dynamodb:ListTables",
       "elasticloadbalancing:DescribeLoadBalancers",
       "guardduty:ListDetectors",
       "iam:GetAccountPasswordPolicy",
@@ -121,6 +123,7 @@ data "aws_iam_policy_document" "scanner_permissions" {
       "iam:ListUsers",
       "kms:ListKeys",
       "lambda:ListFunctions",
+      "logs:DescribeLogGroups",
       "organizations:ListAccounts",
       "s3:GetAccountPublicAccessBlock",
       "s3:ListAllMyBuckets",
@@ -175,6 +178,8 @@ data "aws_iam_policy_document" "scanner_permissions" {
     actions = [
       "cloudtrail:DescribeTrails",
       "cloudtrail:GetTrailStatus",
+      "dynamodb:DescribeContinuousBackups",
+      "dynamodb:DescribeTable",
       "ecr:DescribeRepositories",
       "ecr:GetRepositoryPolicy",
       "elasticloadbalancing:DescribeListeners",
@@ -190,6 +195,7 @@ data "aws_iam_policy_document" "scanner_permissions" {
     resources = [
       "arn:aws:kms:*:*:key/*",
       "arn:aws:cloudtrail:*:*:trail/*",
+      "arn:aws:dynamodb:*:*:table/*",
       "arn:aws:ecr:*:*:repository/*",
       "arn:aws:elasticloadbalancing:*:*:loadbalancer/*",
       "arn:aws:elasticloadbalancing:*:*:listener/*",

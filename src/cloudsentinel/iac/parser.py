@@ -163,6 +163,8 @@ def _infer_resolved_id(
         "aws_sqs_queue",
         "aws_lb",
         "aws_alb",
+        "aws_dynamodb_table",
+        "aws_cloudwatch_log_group",
     ):
         for key in ("name", "repository", "arn"):
             val = attrs.get(key)

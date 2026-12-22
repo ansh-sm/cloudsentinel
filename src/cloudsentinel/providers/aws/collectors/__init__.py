@@ -1,5 +1,10 @@
 """AWS read-only resource collectors."""
 
+from cloudsentinel.providers.aws.collectors.cloud_services_m15 import (
+    CloudFrontCollector,
+    CloudWatchLogsCollector,
+    DynamoDBCollector,
+)
 from cloudsentinel.providers.aws.collectors.cloudtrail import CloudTrailCollector
 from cloudsentinel.providers.aws.collectors.ebs import EBSCollector
 from cloudsentinel.providers.aws.collectors.ec2 import EC2Collector
@@ -17,8 +22,11 @@ from cloudsentinel.providers.aws.collectors.s3 import S3Collector
 from cloudsentinel.providers.aws.collectors.secretsmanager import SecretsManagerCollector
 
 __all__ = [
+    "CloudFrontCollector",
     "CloudTrailCollector",
+    "CloudWatchLogsCollector",
     "ConfigCollector",
+    "DynamoDBCollector",
     "EBSCollector",
     "EC2Collector",
     "ECRCollector",

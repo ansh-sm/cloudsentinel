@@ -1,0 +1,34 @@
+id: CS-AWS-LOGS-002
+title: CloudWatch Log Group Not Encrypted With Customer-Managed KMS Key
+provider: aws
+service: logs
+resource_type: aws_cloudwatch_log_group
+category: encryption
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Encrypting CloudWatch Log Groups with a customer-managed KMS CMK protects application traces and
+  audit logs containing tokens or PII with customer-controlled key revocation and CloudTrail auditing.
+finding_title: CloudWatch Log Group is not encrypted with a KMS CMK
+source_api: logs:DescribeLogGroups
+evidence_summary: logs:DescribeLogGroups returned kmsKeyId=null.
+references:
+  - https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/encrypt-log-data-kms.html
+compliance:
+  AWS_FSBP:
+    - "CloudWatch.2 (partial)"
+  NIST_800_53:
+    - "SC-28"
+  PCI_DSS_v4:
+    - "3.5.1 (partial)"
+  ISO_27001:
+    - "A.8.24"
+mitre_attack:
+  - T1530
+required_permissions:
+  - logs:DescribeLogGroups
+false_positive_scenarios:
+  - Ephemeral sandbox/dev logs relying on default AWS service-managed log encryption.
+when:
+  field: kms_key_id
+  is_null: true

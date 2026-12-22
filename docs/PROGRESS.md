@@ -66,6 +66,10 @@
   - **B.4**: Published Goat corpus precision/recall & clean-room benchmark results (`docs/ACCURACY.md`), AST mutation suite (`scripts/mutation_test.py`, `82.9%`), `O(F log F)` scoring + `O(V + E)` attack-graph optimizations, and `10,000`-resource scale benchmark (`0.984s`, `10,161.6 resources/s`).
 - **M14 (`v1.7.0` Read-Only MCP Server & Publishing Prep) — Shipped**:
   - **B.5**: Read-only MCP stdio server (`sentinel mcp serve`, `src/cloudsentinel/mcp/server.py`, `ADR-0016`), STRIDE threat model update (`docs/THREAT_MODEL.md`), opt-in disabled `.github/workflows/publish.yml` (OIDC PyPI + GHCR + Cosign + SBOM + provenance), and `v1.7.0` release.
+- **M15 (`v1.8.0` Check & Provider Expansion) — In Progress**:
+  - Closed remaining `policy_analyzer.py` & `mutation_test.py` AST mutants (`41/41` = `100.0%`).
+  - Added `docs/index.md` & SHA-pinned `.github/workflows/docs.yml` (MkDocs Material build + opt-in Pages).
+  - Expanded AWS to `18` services / `41` AWS checks (`48` total built-in checks with K8s): `DynamoDBCollector`, `CloudFrontCollector`, `CloudWatchLogsCollector`, `6` YAML checks, Checkov-clean (`392/392`) Terraform fixes, and HCL2 AST mappers/patchers.
 
 ## In Progress
 - None — Roadmap Sections A (`A1`–`A4`) and B (`v1.3.0` -> `v1.7.0`) shipped; awaiting maintainer approval for optional PyPI/`ghcr.io` publishing or PR `#101` workflow approval.

@@ -1,0 +1,40 @@
+id: CS-AWS-CLOUDFRONT-001
+title: CloudFront Distribution Permits Unencrypted HTTP Traffic
+provider: aws
+service: cloudfront
+resource_type: aws_cloudfront_distribution
+category: encryption
+severity: HIGH
+confidence: HIGH
+rationale: >
+  Configuring a CloudFront cache behavior with ViewerProtocolPolicy set to allow-all exposes
+  viewer requests, cookies, and session tokens to interception over plaintext HTTP.
+finding_title: CloudFront distribution allows plaintext HTTP viewer traffic (allow-all)
+source_api: cloudfront:ListDistributions
+evidence_summary: ViewerProtocolPolicy contains allow-all on default or custom cache behavior.
+references:
+  - https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-https-viewers-to-cloudfront.html
+compliance:
+  AWS_FSBP:
+    - "CloudFront.3"
+  NIST_800_53:
+    - "SC-8"
+  SOC2:
+    - "CC6.7"
+  PCI_DSS_v4:
+    - "4.2.1"
+  ISO_27001:
+    - "A.8.24"
+mitre_attack:
+  - T1040
+  - T1557
+required_permissions:
+  - cloudfront:ListDistributions
+false_positive_scenarios:
+  - Dedicated .well-known/acme-challenge/* path behaviors serving ACME HTTP-01 tokens.
+skip_if:
+  field: enabled
+  equals: false
+when:
+  field: allows_http
+  equals: true

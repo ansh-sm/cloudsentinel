@@ -409,6 +409,54 @@ class IaCPatchGenerator:
             )
             note = f"Enabled GuardDuty detector in {target.address}"
 
+        elif chk == "CS-AWS-DYNAMODB-001" and target.resource_type == "aws_dynamodb_table":
+            patched_lines = _upsert_subblock_attr(
+                orig_lines,
+                target.start_line,
+                target.end_line,
+                "point_in_time_recovery",
+                "enabled",
+                "true",
+                ["  point_in_time_recovery {", "    enabled = true", "  }"],
+            )
+            note = f"Enabled Point-in-Time Recovery in {target.address}"
+
+        elif chk == "CS-AWS-DYNAMODB-002" and target.resource_type == "aws_dynamodb_table":
+            patched_lines = _upsert_subblock_attr(
+                orig_lines,
+                target.start_line,
+                target.end_line,
+                "server_side_encryption",
+                "enabled",
+                "true",
+                ["  server_side_encryption {", "    enabled = true", "  }"],
+            )
+            note = f"Enabled KMS server-side encryption in {target.address}"
+
+        elif chk == "CS-AWS-LOGS-001" and target.resource_type == "aws_cloudwatch_log_group":
+            patched_lines = _upsert_attribute_in_block(
+                orig_lines, target.start_line, target.end_line, "retention_in_days", "365"
+            )
+            note = f"Set 365-day log retention in {target.address}"
+
+        elif (
+            chk == "CS-AWS-CLOUDFRONT-002" and target.resource_type == "aws_cloudfront_distribution"
+        ):
+            patched_lines = _upsert_subblock_attr(
+                orig_lines,
+                target.start_line,
+                target.end_line,
+                "viewer_certificate",
+                "minimum_protocol_version",
+                '"TLSv1.2_2021"',
+                [
+                    "  viewer_certificate {",
+                    '    minimum_protocol_version = "TLSv1.2_2021"',
+                    "  }",
+                ],
+            )
+            note = f"Set TLSv1.2_2021 minimum protocol version in {target.address}"
+
         if patched_lines is None or patched_lines == orig_lines:
             return None
 
