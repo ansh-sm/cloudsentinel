@@ -337,4 +337,5 @@ def test_publish_workflow_prepared_and_disabled_by_default() -> None:
         assert "confirm_external_publish == true" in cond
     assert "gh-action-pypi-publish@" in raw
     assert "cosign-installer@" in raw
-    assert "ghcr.io" in raw
+    ghcr_steps = data["jobs"]["publish-ghcr"]["steps"]
+    assert any(s.get("with", {}).get("registry") == "ghcr.io" for s in ghcr_steps)
