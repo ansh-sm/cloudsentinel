@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -60,6 +61,20 @@ def _compute_path_id(category: str, node_ids: Sequence[str]) -> str:
     return f"csap-{hashlib.sha256(raw.encode('utf-8')).hexdigest()[:12]}"
 
 
+_OIDC_EKS_RE = re.compile(
+    r"^(?:arn:aws[^:]*:iam::[^:]+:oidc-provider/|https://)oidc\.eks\.[a-z0-9-]+\.amazonaws\.com(?:/|$)",
+    re.I,
+)
+
+
+def _has_exact_service_principal(principal_service: Any, target: str) -> bool:
+    if isinstance(principal_service, str):
+        return principal_service.strip().lower() == target
+    if isinstance(principal_service, list):
+        return any(isinstance(v, str) and v.strip().lower() == target for v in principal_service)
+    return False
+
+
 def _role_matches_arn(role: Resource, role_arn: str) -> bool:
     if not role_arn:
         return False
@@ -107,9 +122,10 @@ def evaluate_sa_role_trust(
             principal = _as_dict(stmt.get("Principal"))
 
             # 1. IRSA: sts:AssumeRoleWithWebIdentity + Federated EKS OIDC
-            federated_vals = [str(v) for v in _as_list(principal.get("Federated"))]
+            federated_vals = [str(v).strip() for v in _as_list(principal.get("Federated"))]
             is_oidc = any(
-                "oidc-provider" in fv or "oidc.eks" in fv or fv == "*" for fv in federated_vals
+                fv == "*" or ":oidc-provider/" in fv or bool(_OIDC_EKS_RE.match(fv))
+                for fv in federated_vals
             )
             if is_oidc and any(
                 a in {"sts:assumerolewithwebidentity", "sts:*", "*"} for a in actions
@@ -150,9 +166,8 @@ def evaluate_sa_role_trust(
                         )
 
             # 2. EKS Pod Identity: Service pods.eks.amazonaws.com + sts:AssumeRole
-            service_vals = [str(v).lower() for v in _as_list(principal.get("Service"))]
             if (
-                "pods.eks.amazonaws.com" in service_vals
+                _has_exact_service_principal(principal.get("Service"), "pods.eks.amazonaws.com")
                 and any(a in {"sts:assumerole", "sts:*", "*"} for a in actions)
                 and explicit_pod_id_arn
                 and _role_matches_arn(role, explicit_pod_id_arn)
