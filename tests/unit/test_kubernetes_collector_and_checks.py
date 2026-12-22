@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 from cloudsentinel.checks.kubernetes import load_all_kubernetes_checks
 from cloudsentinel.checks.registry import evaluate_checks
 from cloudsentinel.core.models import Confidence, EvaluationReason, ProviderType
-from cloudsentinel.providers.kubernetes import KubernetesManifestCollector
+from cloudsentinel.providers.kubernetes import CommandOutput, KubernetesManifestCollector
 from cloudsentinel.scoring import RiskEngine
 
 _VULN_YAML = """apiVersion: apps/v1
@@ -187,3 +188,132 @@ def test_kubernetes_missing_path_fails_loud(tmp_path: Path) -> None:
     assert col.resources == ()
     assert len(col.evaluation_issues) == 1
     assert col.evaluation_issues[0].reason == EvaluationReason.NOT_SUPPORTED
+
+
+def test_kubernetes_helm_chart_offline_render(tmp_path: Path) -> None:
+    chart_dir = tmp_path / "web-chart"
+    (chart_dir / "templates").mkdir(parents=True)
+    (chart_dir / "Chart.yaml").write_text(
+        "apiVersion: v2\nname: web-chart\nversion: 0.1.0\n", encoding="utf-8"
+    )
+    # Raw Go template would fail yaml.SafeLoader if walked directly
+    (chart_dir / "templates" / "deploy.yaml").write_text(
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {{ .Release.Name }}\n",
+        encoding="utf-8",
+    )
+
+    seen_calls: list[tuple[list[str], Path]] = []
+
+    def fake_runner(argv: object, cwd: Path, timeout_s: int) -> CommandOutput:
+        cmd = list(argv)  # type: ignore[arg-type]
+        seen_calls.append((cmd, cwd))
+        return CommandOutput(
+            returncode=0,
+            stdout="""---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-chart-app
+  namespace: prod
+spec:
+  template:
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.25
+          securityContext:
+            privileged: true
+""",
+        )
+
+    col = KubernetesManifestCollector(
+        tmp_path,
+        command_runner=fake_runner,
+        which=lambda tool: f"/usr/bin/{tool}" if tool == "helm" else None,
+    ).collect()
+
+    assert col.evaluation_issues == ()
+    assert len(col.resources) == 1
+    assert col.resources[0].name == "prod/Deployment/web-chart-app"
+    assert seen_calls == [(["/usr/bin/helm", "template", "web-chart", "."], chart_dir)]
+    findings = evaluate_checks(col.resources, load_all_kubernetes_checks())
+    assert any(f.check_id == "CS-K8S-001" for f in findings)
+
+
+def test_kubernetes_kustomize_kubectl_fallback_and_missing_cli_fail_loud(tmp_path: Path) -> None:
+    overlay_dir = tmp_path / "overlay"
+    overlay_dir.mkdir()
+    (overlay_dir / "kustomization.yaml").write_text(
+        "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources: []\n",
+        encoding="utf-8",
+    )
+
+    missing_col = KubernetesManifestCollector(
+        tmp_path,
+        which=lambda _tool: None,
+    ).collect()
+    assert missing_col.resources == ()
+    assert len(missing_col.evaluation_issues) == 1
+    assert missing_col.evaluation_issues[0].reason == EvaluationReason.NOT_SUPPORTED
+    assert "kustomize" in missing_col.evaluation_issues[0].message
+
+    seen_calls: list[list[str]] = []
+
+    def fake_runner(argv: object, _cwd: Path, _timeout_s: int) -> CommandOutput:
+        cmd = list(argv)  # type: ignore[arg-type]
+        seen_calls.append(cmd)
+        return CommandOutput(
+            returncode=0,
+            stdout="""apiVersion: v1
+kind: Pod
+metadata:
+  name: kustomize-pod
+  namespace: staging
+spec:
+  containers:
+    - name: app
+      image: busybox:1.36
+""",
+        )
+
+    ok_col = KubernetesManifestCollector(
+        tmp_path,
+        command_runner=fake_runner,
+        which=lambda tool: "/usr/bin/kubectl" if tool == "kubectl" else None,
+    ).collect()
+    assert ok_col.evaluation_issues == ()
+    assert len(ok_col.resources) == 1
+    assert ok_col.resources[0].name == "staging/Pod/kustomize-pod"
+    assert seen_calls == [["/usr/bin/kubectl", "kustomize", "."]]
+
+
+def test_kubernetes_renderer_error_and_timeout_fail_loud(tmp_path: Path) -> None:
+    chart_dir = tmp_path / "bad-chart"
+    chart_dir.mkdir()
+    (chart_dir / "Chart.yaml").write_text(
+        "apiVersion: v2\nname: bad-chart\nversion: 0.1.0\n", encoding="utf-8"
+    )
+
+    def fail_runner(_argv: object, _cwd: Path, _timeout_s: int) -> CommandOutput:
+        return CommandOutput(returncode=1, stdout="", stderr="Error: 123456789012 template failed")
+
+    err_col = KubernetesManifestCollector(
+        tmp_path,
+        command_runner=fail_runner,
+        which=lambda tool: "/usr/bin/helm" if tool == "helm" else None,
+    ).collect()
+    assert len(err_col.evaluation_issues) == 1
+    assert err_col.evaluation_issues[0].reason == EvaluationReason.API_ERROR
+    assert "123456789012" not in err_col.evaluation_issues[0].message
+
+    def timeout_runner(_argv: object, _cwd: Path, timeout_s: int) -> CommandOutput:
+        raise subprocess.TimeoutExpired(cmd="helm", timeout=timeout_s)
+
+    to_col = KubernetesManifestCollector(
+        tmp_path,
+        command_runner=timeout_runner,
+        which=lambda tool: "/usr/bin/helm" if tool == "helm" else None,
+    ).collect()
+    assert len(to_col.evaluation_issues) == 1
+    assert to_col.evaluation_issues[0].reason == EvaluationReason.API_ERROR
+    assert "timed out" in to_col.evaluation_issues[0].message

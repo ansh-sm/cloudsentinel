@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,13 @@ from cloudsentinel.core.models import (
     Resource,
 )
 from cloudsentinel.core.sanitizers import redact_sensitive_text, sanitize_terminal_text
+from cloudsentinel.providers.kubernetes.renderers import (
+    CommandRunner,
+    is_helm_chart_dir,
+    is_kustomize_dir,
+    render_helm_chart,
+    render_kustomize_dir,
+)
 
 _MAX_MANIFEST_BYTES = 2 * 1024 * 1024  # 2 MiB per manifest file
 _IGNORED_DIRS = frozenset({".git", ".terraform", ".venv", "__pycache__", "node_modules"})
@@ -81,12 +90,59 @@ class KubernetesManifestCollector:
     provider = ProviderType.KUBERNETES
     service = "kubernetes"
 
-    def __init__(self, manifest_path: Path, cluster_name: str = "manifest-cluster") -> None:
+    def __init__(
+        self,
+        manifest_path: Path,
+        cluster_name: str = "manifest-cluster",
+        *,
+        command_runner: CommandRunner | None = None,
+        which: Callable[[str], str | None] | None = None,
+    ) -> None:
         self._manifest_path = manifest_path
         self._cluster_name = cluster_name
+        self._command_runner = command_runner
+        self._which = which or shutil.which
 
     def required_permissions(self) -> tuple[str, ...]:
         return ("filesystem:read",)
+
+    @staticmethod
+    def _parse_yaml_stream(
+        source_label: str,
+        content: str,
+        raw_docs: list[tuple[str, int, int, dict[str, Any]]],
+        issues: list[EvaluationIssue],
+    ) -> None:
+        try:
+            loader = yaml.SafeLoader(content)
+            try:
+                while loader.check_node():
+                    node = loader.get_node()
+                    if node is None:
+                        continue
+                    start_line = int(node.start_mark.line) + 1
+                    end_line = max(start_line, int(node.end_mark.line))
+                    doc = loader.construct_document(node)
+                    if isinstance(doc, dict):
+                        if doc.get("kind") == "List" and isinstance(doc.get("items"), list):
+                            for item in doc["items"]:
+                                if isinstance(item, dict):
+                                    raw_docs.append((source_label, start_line, end_line, item))
+                        else:
+                            raw_docs.append((source_label, start_line, end_line, doc))
+            finally:
+                loader.dispose()
+        except (yaml.YAMLError, OSError, UnicodeDecodeError) as exc:
+            issues.append(
+                EvaluationIssue(
+                    collector="kubernetes.manifests",
+                    reason=EvaluationReason.API_ERROR,
+                    message=(
+                        f"Failed to parse {source_label}: "
+                        f"{redact_sensitive_text(sanitize_terminal_text(str(exc)))}"
+                    ),
+                )
+            )
 
     def collect(self) -> CollectionResult:
         root_resolved = self._manifest_path.resolve()
@@ -106,16 +162,28 @@ class KubernetesManifestCollector:
             )
 
         files: list[Path] = []
+        helm_dirs: list[Path] = []
+        kustomize_dirs: list[Path] = []
         if root_resolved.is_file():
             files = [root_resolved]
             base_dir = root_resolved.parent
         else:
             base_dir = root_resolved
             for dirpath, dirnames, filenames in os.walk(root_resolved, followlinks=False):
+                current_dir = Path(dirpath)
+                sorted_names = sorted(filenames)
+                if is_helm_chart_dir(sorted_names):
+                    helm_dirs.append(current_dir)
+                    dirnames[:] = []
+                    continue
+                if is_kustomize_dir(sorted_names):
+                    kustomize_dirs.append(current_dir)
+                    dirnames[:] = []
+                    continue
                 dirnames[:] = sorted(d for d in dirnames if d not in _IGNORED_DIRS)
-                for fname in sorted(filenames):
+                for fname in sorted_names:
                     if fname.endswith((".yaml", ".yml", ".json")):
-                        files.append(Path(dirpath) / fname)
+                        files.append(current_dir / fname)
 
         raw_docs: list[tuple[str, int, int, dict[str, Any]]] = []
         issues: list[EvaluationIssue] = []
@@ -158,25 +226,7 @@ class KubernetesManifestCollector:
                     )
                     continue
                 content = fpath.read_text(encoding="utf-8")
-                loader = yaml.SafeLoader(content)
-                try:
-                    while loader.check_node():
-                        node = loader.get_node()
-                        if node is None:
-                            continue
-                        start_line = int(node.start_mark.line) + 1
-                        end_line = max(start_line, int(node.end_mark.line))
-                        doc = loader.construct_document(node)
-                        if isinstance(doc, dict):
-                            if doc.get("kind") == "List" and isinstance(doc.get("items"), list):
-                                for item in doc["items"]:
-                                    if isinstance(item, dict):
-                                        raw_docs.append((rel_str, start_line, end_line, item))
-                            else:
-                                raw_docs.append((rel_str, start_line, end_line, doc))
-                finally:
-                    loader.dispose()
-            except (yaml.YAMLError, OSError, UnicodeDecodeError) as exc:
+            except (OSError, UnicodeDecodeError) as exc:
                 issues.append(
                     EvaluationIssue(
                         collector="kubernetes.manifests",
@@ -187,6 +237,30 @@ class KubernetesManifestCollector:
                         ),
                     )
                 )
+                continue
+            self._parse_yaml_stream(rel_str, content, raw_docs, issues)
+
+        for chart_dir in helm_dirs:
+            outcome = render_helm_chart(
+                chart_dir,
+                base_dir,
+                command_runner=self._command_runner,
+                which=self._which,
+            )
+            issues.extend(outcome.issues)
+            for rendered in outcome.rendered:
+                self._parse_yaml_stream(rendered.source_label, rendered.yaml_text, raw_docs, issues)
+
+        for kustomize_dir in kustomize_dirs:
+            outcome = render_kustomize_dir(
+                kustomize_dir,
+                base_dir,
+                command_runner=self._command_runner,
+                which=self._which,
+            )
+            issues.extend(outcome.issues)
+            for rendered in outcome.rendered:
+                self._parse_yaml_stream(rendered.source_label, rendered.yaml_text, raw_docs, issues)
 
         namespaces_with_netpol: set[str] = set()
         for _, _, _, doc in raw_docs:

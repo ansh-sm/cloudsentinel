@@ -50,8 +50,12 @@
   - `#90`: `POST /v1/scan` & `GET /v1/findings/{finding_id}` Kubernetes support with `os.path.realpath` + prefix barrier (`CodeQL`-clean).
   - `#91`: `README.md` `42`-check update and `/lab/k8s` before/after walkthrough.
 
+- **M10 (`v1.3.0`) — In Progress**:
+  - `#97`: Offline Helm (`helm template`) & Kustomize (`kustomize build` / `kubectl kustomize`) local rendering in `KubernetesManifestCollector` (zero network calls, fail-loud `EvaluationIssue`).
+  - Open `good first issue` tickets for community contributors: `#96` (MkDocs K8s guide), `#98` (`CS-K8S-008` `readOnlyRootFilesystem`), `#99` (`CS-K8S-009` drop `ALL` capabilities).
+
 ## In Progress
-- None — AWS (`M1`–`M8`, `v1.1.1`) and Kubernetes (`M9` + `#89`–`#91`) are green on `main`.
+- M10 (`v1.3.0`) offline Kubernetes tooling & community `good first issue` track.
 
 ## Next (Post-1.2 Roadmap)
 1. Live Kubernetes read-only cluster snapshot / `kubeconfig` collector and Helm/Kustomize rendering hooks.
