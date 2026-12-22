@@ -58,6 +58,17 @@
       <h2 id="active-title" style="margin-top:0;font-size:1.05rem;">Interactive Chain Graph</h2>
       <svg id="graph-svg" viewBox="0 0 920 340" role="img" aria-label="Attack path directed graph"></svg>
       <div id="active-priority" class="hint">Select a path on the left to inspect hops and remediation priority.</div>
+      {% if chokepoint_leverage %}
+      <div style="margin-top:1rem;">
+        <h3 style="margin:0 0 0.5rem 0;font-size:0.95rem;">High-Leverage Chokepoints (Fix One Thing, Kill N Paths)</h3>
+        {% for cp in chokepoint_leverage[:5] %}
+          <div class="hint" style="border-left-color:#22c55e;">
+            <strong>{{ cp.label }}</strong> &mdash; breaks <strong>{{ cp.paths_broken }}</strong> path(s) (risk eliminated: {{ "%.1f"|format(cp.total_risk_eliminated) }})<br>
+            <span class="meta">{{ cp.recommended_action }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      {% endif %}
     </div>
   </div>
 </div>

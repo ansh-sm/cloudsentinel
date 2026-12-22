@@ -1,0 +1,33 @@
+# INTENTIONALLY INSECURE — For CloudSentinel Cross-Layer Attack-Path Demo Only
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: storefront-public
+  namespace: payments
+spec:
+  rules:
+    - host: checkout.lab.example.com
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: payments-irsa-sa
+  namespace: payments
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/payments-irsa-role
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout-api
+  namespace: payments
+spec:
+  template:
+    spec:
+      serviceAccountName: payments-irsa-sa
+      containers:
+        - name: api
+          image: ghcr.io/acme/checkout:latest
+          securityContext:
+            privileged: true
+            runAsUser: 0

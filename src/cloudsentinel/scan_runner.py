@@ -299,6 +299,44 @@ def run_kubernetes_scan(
     )
 
 
+def run_cross_layer_scan(
+    scope: ScanScope,
+    manifest_path: Path,
+    *,
+    cluster_name: str = "manifest-cluster",
+    session_manager: AWSSessionManager | None = None,
+    suppressions_path: Path | None = None,
+) -> tuple[ScanResult, dict[str, Resource]]:
+    """Scan both AWS and Kubernetes manifests and correlate cross-layer IRSA/Pod Identity paths."""
+    started = datetime.now(UTC)
+    sm = session_manager or AWSSessionManager(scope)
+    aws_col = _collect_for_session(sm, scope)
+    k8s_col = KubernetesManifestCollector(manifest_path, cluster_name=cluster_name).collect()
+
+    merged_resources = (*aws_col.resources, *k8s_col.resources)
+    merged_issues = (*aws_col.evaluation_issues, *k8s_col.evaluation_issues)
+    aws_checks = load_all_aws_checks(
+        sensitive_ports=frozenset(scope.sensitive_ports),
+        max_key_age_days=scope.max_key_age_days,
+        custom_rules_dirs=scope.custom_rules_dirs,
+    )
+    k8s_checks = load_all_kubernetes_checks()
+    all_checks: tuple[object, ...] = (*aws_checks, *k8s_checks)
+
+    account_label = "localstack" if scope.use_localstack else "aws"
+    return _finalize_scan_result(
+        provider=ProviderType.AWS,
+        target_label=f"{account_label}+k8s:{cluster_name}",
+        started=started,
+        merged_resources=merged_resources,
+        merged_issues=merged_issues,
+        checks=all_checks,
+        engine=RiskEngine(),
+        suppressions_path=suppressions_path,
+        sensitive_ports=frozenset(scope.sensitive_ports),
+    )
+
+
 def _finalize_scan_result(
     *,
     provider: ProviderType,
