@@ -13,6 +13,12 @@ from cloudsentinel.reporting.html_reporter import HtmlReporter
 from cloudsentinel.reporting.json_reporter import JsonReporter
 from cloudsentinel.reporting.markdown_reporter import MarkdownReporter
 from cloudsentinel.reporting.ocsf_reporter import OcsfReporter
+from cloudsentinel.reporting.pr_gate import (
+    PrGateEvaluation,
+    RiskBudget,
+    evaluate_pr_gate,
+    render_pr_comment_markdown,
+)
 from cloudsentinel.reporting.sarif_reporter import SarifReporter
 
 __all__ = [
@@ -24,8 +30,12 @@ __all__ = [
     "JsonReporter",
     "MarkdownReporter",
     "OcsfReporter",
+    "PrGateEvaluation",
+    "RiskBudget",
     "SarifReporter",
+    "evaluate_pr_gate",
     "render_console_report",
+    "render_pr_comment_markdown",
     "render_remediation_plan",
     "render_score_panel",
 ]
