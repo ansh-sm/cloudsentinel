@@ -16,3 +16,4 @@ Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
 | [ADR-0010](adr/0010-dashboard-exporters-and-fargate-deployment.md) | Authenticated zero-CDN Web Dashboard, HTTPS-only dry-run notifiers, and Checkov-clean Fargate module | Accepted |
 | [ADR-0011](adr/0011-expanded-services-and-cypher-graph.md) | Opt-in 15-service scope (`--all-services`), Checkov-clean M8 remediations, and injection-safe Neo4j Cypher export | Accepted |
 | [ADR-0012](adr/0012-kubernetes-manifest-architecture.md) | Zero-dependency Kubernetes YAML/snapshot collector with line tracking and `CS-K8S-001..006` checks | Accepted |
+| [ADR-0013](adr/0013-cross-layer-k8s-aws-attack-paths.md) | Cross-layer K8s (IRSA / EKS Pod Identity) -> AWS IAM -> Data Sink correlation & chokepoint leverage | Accepted |
