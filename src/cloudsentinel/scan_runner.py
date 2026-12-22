@@ -34,8 +34,11 @@ from cloudsentinel.core.models import (
 from cloudsentinel.core.sanitizers import redact_account_id
 from cloudsentinel.graph import AttackGraphBuilder
 from cloudsentinel.providers.aws.collectors import (
+    CloudFrontCollector,
     CloudTrailCollector,
+    CloudWatchLogsCollector,
     ConfigCollector,
+    DynamoDBCollector,
     EBSCollector,
     EC2Collector,
     ECRCollector,
@@ -113,6 +116,9 @@ def _collect_for_session(sm: AWSSessionManager, scope: ScanScope) -> CollectionR
         "ecr": ECRCollector(sm),
         "config": ConfigCollector(sm),
         "guardduty": GuardDutyCollector(sm),
+        "dynamodb": DynamoDBCollector(sm),
+        "cloudfront": CloudFrontCollector(sm),
+        "logs": CloudWatchLogsCollector(sm),
     }
     active_collectors: list[CloudCollector] = [
         collector_map[svc]  # type: ignore[misc]

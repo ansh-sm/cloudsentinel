@@ -28,6 +28,9 @@ ALL_AWS_SERVICES: tuple[str, ...] = (
     "ecr",
     "config",
     "guardduty",
+    "dynamodb",
+    "cloudfront",
+    "logs",
 )
 
 

@@ -1,0 +1,44 @@
+id: CS-AWS-CLOUDFRONT-002
+title: CloudFront Distribution Allows Legacy TLS (< 1.2) Policy
+provider: aws
+service: cloudfront
+resource_type: aws_cloudfront_distribution
+category: encryption
+severity: HIGH
+confidence: HIGH
+rationale: >
+  Allowing SSLv3, TLS 1.0, or TLS 1.1 on CloudFront viewer certificates exposes edge connections to
+  known protocol downgrade and padding oracle weaknesses.
+finding_title: CloudFront distribution uses weak TLS minimum protocol version (< TLSv1.2_2021)
+source_api: cloudfront:ListDistributions
+evidence_summary: ViewerCertificate uses CloudFrontDefaultCertificate or MinimumProtocolVersion below TLSv1.2_2021.
+references:
+  - https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html
+compliance:
+  AWS_FSBP:
+    - "CloudFront.9"
+  NIST_800_53:
+    - "SC-8"
+  PCI_DSS_v4:
+    - "4.2.1"
+  ISO_27001:
+    - "A.8.24"
+mitre_attack:
+  - T1040
+  - T1557
+required_permissions:
+  - cloudfront:ListDistributions
+false_positive_scenarios:
+  - Distribution intentionally serving *.cloudfront.net default TLS without custom ACM certificate.
+skip_if:
+  field: enabled
+  equals: false
+when:
+  field: weak_tls
+  equals: true
+false_positive_if:
+  - when:
+      field: cloudfront_default_certificate
+      equals: true
+    confidence: MEDIUM
+    note: Using CloudFront default certificate (*.cloudfront.net) forces TLSv1; attach a custom ACM cert for TLSv1.2_2021.

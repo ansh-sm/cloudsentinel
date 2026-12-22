@@ -1,4 +1,4 @@
-"""Render all 35 CloudSentinel built-in AWS Terraform remediation templates for CI validation."""
+"""Render all 41 CloudSentinel built-in AWS Terraform remediation templates for CI validation."""
 
 from __future__ import annotations
 
@@ -598,6 +598,90 @@ def main() -> int:
                 "aws_guardduty_detector",
                 "no-guardduty-detector",
                 {"detector_count": 0, "enabled": False},
+            ),
+        ),
+        (
+            by_id["CS-AWS-DYNAMODB-001"],
+            _res(
+                "dynamodb",
+                "aws_dynamodb_table",
+                "demo-ddb-no-pitr",
+                {
+                    "table_name": "demo-ddb-no-pitr",
+                    "table_status": "ACTIVE",
+                    "pitr_evaluated": True,
+                    "pitr_status": "DISABLED",
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-DYNAMODB-002"],
+            _res(
+                "dynamodb",
+                "aws_dynamodb_table",
+                "demo-ddb-default-sse",
+                {
+                    "table_name": "demo-ddb-default-sse",
+                    "table_status": "ACTIVE",
+                    "sse_evaluated": True,
+                    "sse_type": "DEFAULT",
+                    "sse_kms_master_key_arn": None,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-CLOUDFRONT-001"],
+            _res(
+                "cloudfront",
+                "aws_cloudfront_distribution",
+                "E123456HTTP",
+                {
+                    "distribution_id": "E123456HTTP",
+                    "enabled": True,
+                    "allows_http": True,
+                    "weak_tls": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-CLOUDFRONT-002"],
+            _res(
+                "cloudfront",
+                "aws_cloudfront_distribution",
+                "E123456TLS",
+                {
+                    "distribution_id": "E123456TLS",
+                    "enabled": True,
+                    "allows_http": False,
+                    "weak_tls": True,
+                    "cloudfront_default_certificate": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-LOGS-001"],
+            _res(
+                "logs",
+                "aws_cloudwatch_log_group",
+                "/aws/demo/unbounded-logs",
+                {
+                    "log_group_name": "/aws/demo/unbounded-logs",
+                    "retention_in_days": None,
+                    "kms_key_id": "arn:aws:kms:us-east-1:123456789012:key/1",
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-LOGS-002"],
+            _res(
+                "logs",
+                "aws_cloudwatch_log_group",
+                "/aws/demo/unencrypted-logs",
+                {
+                    "log_group_name": "/aws/demo/unencrypted-logs",
+                    "retention_in_days": 365,
+                    "kms_key_id": None,
+                },
             ),
         ),
     ]

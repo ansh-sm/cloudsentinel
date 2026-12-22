@@ -32,6 +32,9 @@ _LIVE_TO_TF_PRIMARY: dict[str, tuple[str, ...]] = {
     "aws_ecr_repository": ("aws_ecr_repository",),
     "aws_network_acl": ("aws_network_acl",),
     "aws_guardduty_detector": ("aws_guardduty_detector",),
+    "aws_dynamodb_table": ("aws_dynamodb_table",),
+    "aws_cloudfront_distribution": ("aws_cloudfront_distribution",),
+    "aws_cloudwatch_log_group": ("aws_cloudwatch_log_group",),
 }
 
 _TRACKED_PRIMARY_TF_TYPES = frozenset(
@@ -53,6 +56,9 @@ _TRACKED_PRIMARY_TF_TYPES = frozenset(
         "aws_alb",
         "aws_ecr_repository",
         "aws_network_acl",
+        "aws_dynamodb_table",
+        "aws_cloudfront_distribution",
+        "aws_cloudwatch_log_group",
     }
 )
 
@@ -82,6 +88,12 @@ _CHECK_COMPANION_TF: dict[str, tuple[str, ...]] = {
     "CS-AWS-ECR-002": ("aws_ecr_repository_policy", "aws_ecr_repository"),
     "CS-AWS-SNS-001": ("aws_sns_topic_policy", "aws_sns_topic"),
     "CS-AWS-SQS-001": ("aws_sqs_queue_policy", "aws_sqs_queue"),
+    "CS-AWS-DYNAMODB-001": ("aws_dynamodb_table",),
+    "CS-AWS-DYNAMODB-002": ("aws_dynamodb_table",),
+    "CS-AWS-CLOUDFRONT-001": ("aws_cloudfront_distribution",),
+    "CS-AWS-CLOUDFRONT-002": ("aws_cloudfront_distribution",),
+    "CS-AWS-LOGS-001": ("aws_cloudwatch_log_group",),
+    "CS-AWS-LOGS-002": ("aws_cloudwatch_log_group",),
 }
 
 _SYNTHETIC_NATIVE_IDS = frozenset(

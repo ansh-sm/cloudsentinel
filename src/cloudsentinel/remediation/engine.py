@@ -59,6 +59,12 @@ _TEMPLATE_BY_CHECK: dict[str, str] = {
     "CS-AWS-ECR-002": "ecr_public_policy.tf.j2",
     "CS-AWS-CONFIG-001": "config_recorder.tf.j2",
     "CS-AWS-GUARDDUTY-001": "guardduty_detector.tf.j2",
+    "CS-AWS-DYNAMODB-001": "dynamodb_hardening.tf.j2",
+    "CS-AWS-DYNAMODB-002": "dynamodb_hardening.tf.j2",
+    "CS-AWS-CLOUDFRONT-001": "cloudfront_hardening.tf.j2",
+    "CS-AWS-CLOUDFRONT-002": "cloudfront_hardening.tf.j2",
+    "CS-AWS-LOGS-001": "logs_hardening.tf.j2",
+    "CS-AWS-LOGS-002": "logs_hardening.tf.j2",
 }
 
 
@@ -784,6 +790,75 @@ class TerraformRemediationGenerator:
                     "CloudTrail, DNS, VPC Flow Logs, and S3 protection (30-day free trial)."
                 ),
                 "Set `enable = false` or delete via `aws guardduty delete-detector`.",
+            )
+
+        if finding.check_id in {"CS-AWS-DYNAMODB-001", "CS-AWS-DYNAMODB-002"}:
+            tname = str(attrs.get("table_name") or resource.name or resource.native_id)
+            if finding.check_id == "CS-AWS-DYNAMODB-001":
+                return (
+                    {**common, "table_name": tname},
+                    (
+                        f"Enabling Point-in-Time Recovery on DynamoDB table '{tname}' incurs "
+                        "continuous backup storage charges (~$0.20/GB-month) with zero downtime."
+                    ),
+                    (
+                        f"Run `aws dynamodb update-continuous-backups --table-name {tname} "
+                        "--point-in-time-recovery-specification PointInTimeRecoveryEnabled=false`."
+                    ),
+                )
+            return (
+                {**common, "table_name": tname},
+                (
+                    f"Switching DynamoDB table '{tname}' to a CMK KMS key requires kms:Decrypt "
+                    "grants on callers' IAM policies before applying."
+                ),
+                (
+                    f"Run `aws dynamodb update-table --table-name {tname} "
+                    "--sse-specification Enabled=false` to revert to AWS-owned encryption."
+                ),
+            )
+
+        if finding.check_id in {"CS-AWS-CLOUDFRONT-001", "CS-AWS-CLOUDFRONT-002"}:
+            dist_id = str(attrs.get("distribution_id") or resource.native_id)
+            if finding.check_id == "CS-AWS-CLOUDFRONT-001":
+                return (
+                    {**common, "distribution_id": dist_id},
+                    (
+                        f"Setting viewer_protocol_policy = 'redirect-to-https' on '{dist_id}' "
+                        "redirects HTTP clients with 301 to HTTPS (exempt ACME challenges)."
+                    ),
+                    'Restore `viewer_protocol_policy = "allow-all"` on affected behavior.',
+                )
+            return (
+                {**common, "distribution_id": dist_id},
+                (
+                    f"Enforcing TLSv1.2_2021 on CloudFront '{dist_id}' disconnects TLS 1.0/1.1 "
+                    "clients and requires a custom ACM certificate in us-east-1."
+                ),
+                "Revert `minimum_protocol_version` in CloudFront viewer_certificate config.",
+            )
+
+        if finding.check_id in {"CS-AWS-LOGS-001", "CS-AWS-LOGS-002"}:
+            lg_name = str(attrs.get("log_group_name") or resource.name or resource.native_id)
+            if finding.check_id == "CS-AWS-LOGS-001":
+                return (
+                    {**common, "log_group_name": lg_name},
+                    (
+                        f"Setting retention_in_days = 365 on '{lg_name}' automatically expires "
+                        "log events older than 1 year; export long-term archive logs to S3 first."
+                    ),
+                    (
+                        f"Run `aws logs delete-retention-policy --log-group-name {lg_name}` "
+                        "to restore Never Expire."
+                    ),
+                )
+            return (
+                {**common, "log_group_name": lg_name},
+                (
+                    f"Attaching a KMS CMK to CloudWatch Log Group '{lg_name}' requires the CMK "
+                    "key policy to grant `logs.<region>.amazonaws.com` Encrypt/Decrypt access."
+                ),
+                f"Run `aws logs disassociate-kms-key --log-group-name {lg_name}`.",
             )
 
         raise RemediationRenderError(
