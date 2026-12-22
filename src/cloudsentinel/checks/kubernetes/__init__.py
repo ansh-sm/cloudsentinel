@@ -2,6 +2,7 @@
 
 from cloudsentinel.checks.kubernetes.checks import (
     K8S_CHECKS,
+    K8sDropAllCapabilitiesCheck,
     K8sHostNamespaceExposureCheck,
     K8sNetworkExposureCheck,
     K8sOverpermissiveRbacCheck,
@@ -14,6 +15,7 @@ from cloudsentinel.checks.kubernetes.checks import (
 
 __all__ = [
     "K8S_CHECKS",
+    "K8sDropAllCapabilitiesCheck",
     "K8sHostNamespaceExposureCheck",
     "K8sNetworkExposureCheck",
     "K8sOverpermissiveRbacCheck",
