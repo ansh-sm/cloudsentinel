@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
 ### Added
 - **Shift-Left PR Gate & Reusable GitHub Action**: Add `sentinel scan --provider tfplan --plan`, `sentinel pr-gate` (with `--max-score-drop`, `--max-new-critical`, `--min-score`, `--sarif-out`, `--comment-out`), `evaluate_pr_gate()` / `render_pr_comment_markdown()` (`reporting/pr_gate.py`), and the SHA-pinned composite GitHub Action `.github/actions/cloudsentinel-pr-scan/action.yml` posting sticky PR comments with score delta, generated fixes, and SARIF upload.
 - **Shift-Left `terraform show -json` Plan Scanner (`ADR-0014`)**: Add `TerraformPlanCollector` (`src/cloudsentinel/providers/tfplan/`) and `run_tfplan_scan()` (`scan_runner.py`) to evaluate planned AWS resources, child modules, companion S3/SG/IAM resources, `(known after apply)` coverage tracking, and cross-layer K8s manifests before `terraform apply`.

@@ -15,10 +15,6 @@ from cloudsentinel.core.models import (
     Severity,
 )
 from cloudsentinel.core.sanitizers import redact_sensitive_text
-from cloudsentinel.remediation import (
-    KubernetesRemediationGenerator,
-    TerraformRemediationGenerator,
-)
 from cloudsentinel.reporting.markdown_reporter import _md_cell, _safe_fence
 
 _ACTIVE_STATUSES = frozenset({FindingStatus.OPEN, FindingStatus.REGRESSED})
@@ -79,6 +75,11 @@ def _synthetic_resource(finding: Finding, resources: dict[str, Resource] | None)
 
 
 def _generate_fix(finding: Finding, resource: Resource) -> RemediationPlan | None:
+    from cloudsentinel.remediation import (
+        KubernetesRemediationGenerator,
+        TerraformRemediationGenerator,
+    )
+
     if finding.resource.provider == ProviderType.KUBERNETES:
         k8s_gen = KubernetesRemediationGenerator()
         if k8s_gen.supports(finding.check_id, RemediationFormat.KUBERNETES_YAML):
