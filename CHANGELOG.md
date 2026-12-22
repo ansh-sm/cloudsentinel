@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **MkDocs Material Landing & Pages CI Workflow**: Add `docs/index.md`, include `ACCURACY.md` / `samples/lab-before-after.md` / `PROGRESS.md` in `mkdocs.yml`, fix the broken `../README.md` nav reference, and add SHA-pinned `.github/workflows/docs.yml` (verified build + opt-in GitHub Pages deployment).
+
 ### Fixed
 - **Mutation Harness Cache Isolation & `policy_analyzer` Oracles**: Give each AST mutant a unique module path/name in `scripts/mutation_test.py` (preventing `.pyc` mtime cache collisions) and add edge assertions for `Condition: {}`, non-wildcard TLS Deny principals, `NotIpAddress` confidence, and frozen immutability (`tests/unit/test_s3_policy_analyzer.py`), raising mutation score from `82.9%` to **`100.0%` (`41/41` killed)**.
 
