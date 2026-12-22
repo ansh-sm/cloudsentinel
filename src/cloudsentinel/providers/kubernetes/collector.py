@@ -32,7 +32,9 @@ from cloudsentinel.providers.kubernetes.renderers import (
 _MAX_MANIFEST_BYTES = 2 * 1024 * 1024  # 2 MiB per manifest file
 _IGNORED_DIRS = frozenset({".git", ".terraform", ".venv", "__pycache__", "node_modules"})
 _WORKLOAD_KINDS = frozenset({"Pod", "Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"})
-_RBAC_KINDS = frozenset({"Role", "ClusterRole", "RoleBinding", "ClusterRoleBinding"})
+_RBAC_KINDS = frozenset(
+    {"Role", "ClusterRole", "RoleBinding", "ClusterRoleBinding", "ServiceAccount"}
+)
 _NETWORK_KINDS = frozenset({"Service", "Ingress", "NetworkPolicy"})
 
 
@@ -306,6 +308,11 @@ class KubernetesManifestCollector:
                     "automount_service_account_token": pod_spec.get(
                         "automountServiceAccountToken", True
                     ),
+                    "service_account_name": str(
+                        pod_spec.get("serviceAccountName")
+                        or pod_spec.get("serviceAccount")
+                        or "default"
+                    ).strip(),
                     "containers": _normalize_containers(pod_spec),
                 }
                 context = ExposureContext(
@@ -315,6 +322,33 @@ class KubernetesManifestCollector:
                         else ExposureLevel.VPC_INTERNAL
                     ),
                     internet_reachable=bool(attrs["host_network"]),
+                )
+            elif kind == "ServiceAccount":
+                service_name = "k8s-rbac"
+                sa_annotations = {str(k): str(v) for k, v in annotations.items()}
+                attrs = {
+                    "kind": kind,
+                    "name": name,
+                    "namespace": namespace,
+                    "file_path": rel_str,
+                    "start_line": start_line,
+                    "end_line": end_line,
+                    "automount_service_account_token": doc.get(
+                        "automountServiceAccountToken", True
+                    ),
+                    "eks_role_arn": sa_annotations.get("eks.amazonaws.com/role-arn", "").strip(),
+                    "eks_pod_identity_role_arn": sa_annotations.get(
+                        "eks.amazonaws.com/pod-identity-role-arn", ""
+                    ).strip(),
+                    "annotations": sa_annotations,
+                }
+                context = ExposureContext(
+                    exposure=ExposureLevel.VPC_INTERNAL,
+                    privilege=(
+                        PrivilegeLevel.WRITE
+                        if (attrs["eks_role_arn"] or attrs["eks_pod_identity_role_arn"])
+                        else PrivilegeLevel.READ
+                    ),
                 )
             elif kind in _RBAC_KINDS:
                 service_name = "k8s-rbac"

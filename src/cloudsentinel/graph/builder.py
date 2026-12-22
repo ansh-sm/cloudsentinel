@@ -24,6 +24,10 @@ from cloudsentinel.core.models import (
     Severity,
 )
 from cloudsentinel.core.sanitizers import redact_sensitive_text
+from cloudsentinel.graph.cross_layer import (
+    extract_cross_layer_paths,
+    populate_kubernetes_and_cross_layer_edges,
+)
 from cloudsentinel.graph.k8s_graph import build_kubernetes_attack_graph
 from cloudsentinel.graph.privesc import (
     _action_matches,
@@ -153,16 +157,28 @@ class AttackGraphBuilder:
         findings: Sequence[Finding] = (),
     ) -> AttackGraphSummary:
         """Build graph vertices/edges from scan resources and extract multi-hop toxic paths."""
-        if any(r.provider == ProviderType.KUBERNETES for r in resources):
+        has_k8s = any(r.provider == ProviderType.KUBERNETES for r in resources)
+        has_aws = any(r.provider == ProviderType.AWS for r in resources)
+        has_irsa_annotation = any(
+            r.provider == ProviderType.KUBERNETES
+            and r.resource_type == "k8s_serviceaccount"
+            and bool(
+                r.attributes.get("eks_role_arn") or r.attributes.get("eks_pod_identity_role_arn")
+            )
+            for r in resources
+        )
+        if has_k8s and not has_aws and not has_irsa_annotation:
             return build_kubernetes_attack_graph(resources=resources, findings=findings)
 
         g: nx.DiGraph[str] = nx.DiGraph()
         node_map: dict[str, AttackNode] = {}
         edges_list: list[AttackEdge] = []
+        edge_confidence: dict[tuple[str, str], Confidence] = {}
 
         def _add_node(node: AttackNode) -> None:
-            node_map[node.node_id] = node
-            g.add_node(node.node_id, node_type=node.node_type, label=node.label)
+            if node.node_id not in node_map:
+                node_map[node.node_id] = node
+                g.add_node(node.node_id, node_type=node.node_type, label=node.label)
 
         def _add_edge(edge: AttackEdge) -> None:
             edges_list.append(edge)
@@ -604,6 +620,17 @@ class AttackGraphBuilder:
                             )
                         )
 
+        if has_k8s:
+            populate_kubernetes_and_cross_layer_edges(
+                g=g,
+                add_node=_add_node,
+                add_edge=_add_edge,
+                edge_confidence=edge_confidence,
+                resources=resources,
+                findings=findings,
+                aws_roles=roles,
+            )
+
         # 4. Extract toxic combination paths starting from internet
         edge_lookup = {(e.source_id, e.target_id): e for e in edges_list}
         detected_paths: list[AttackPath] = []
@@ -881,13 +908,26 @@ class AttackGraphBuilder:
                                 )
                             )
 
+        if has_k8s:
+            detected_paths.extend(
+                extract_cross_layer_paths(
+                    g=g,
+                    node_map=node_map,
+                    edge_lookup=edge_lookup,
+                    edge_confidence=edge_confidence,
+                    seen_ids=seen_ids,
+                )
+            )
+
         detected_paths.sort(key=lambda p: (-p.risk_score, p.path_id))
         return AttackGraphSummary(
             generated_at=datetime.now(UTC),
             node_count=len(node_map),
             edge_count=len(edges_list),
             toxic_combinations_count=sum(
-                1 for p in detected_paths if p.category == "toxic_combination"
+                1
+                for p in detected_paths
+                if p.category in {"toxic_combination", "cross_layer_k8s_aws"}
             ),
             privesc_paths_count=sum(1 for p in detected_paths if p.category == "iam_privesc"),
             nodes=tuple(node_map.values()),
