@@ -47,12 +47,21 @@ from cloudsentinel.reporting import (
     JsonReporter,
     MarkdownReporter,
     OcsfReporter,
+    PrGateEvaluation,
+    RiskBudget,
     SarifReporter,
+    evaluate_pr_gate,
     render_console_report,
+    render_pr_comment_markdown,
     render_remediation_plan,
     render_score_panel,
 )
-from cloudsentinel.scan_runner import run_aws_scan, run_cross_layer_scan, run_kubernetes_scan
+from cloudsentinel.scan_runner import (
+    run_aws_scan,
+    run_cross_layer_scan,
+    run_kubernetes_scan,
+    run_tfplan_scan,
+)
 from cloudsentinel.sdk import PLUGIN_ENTRYPOINT_GROUP, discover_entry_point_plugins
 from cloudsentinel.storage import SQLiteScanRepository, generate_baseline_yaml
 
@@ -180,7 +189,10 @@ def scan(
     ] = True,
     provider: Annotated[
         str,
-        typer.Option("--provider", help="Target provider: aws, kubernetes, or cross-layer."),
+        typer.Option(
+            "--provider",
+            help="Target provider: aws, kubernetes, tfplan, or cross-layer.",
+        ),
     ] = "aws",
     manifests: Annotated[
         Path | None,
@@ -188,6 +200,10 @@ def scan(
             "--manifests",
             help="Kubernetes YAML/JSON manifest file or directory (enables cross-layer with AWS).",
         ),
+    ] = None,
+    plan: Annotated[
+        Path | None,
+        typer.Option("--plan", help="Path to `terraform show -json` output for --provider tfplan."),
     ] = None,
 ) -> None:
     """Run a read-only security posture scan."""
@@ -199,6 +215,15 @@ def scan(
             raise typer.Exit(code=2)
         try:
             result, _ = run_kubernetes_scan(manifests, suppressions_path=baseline)
+        except CloudSentinelError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+    elif prov == "tfplan":
+        if plan is None:
+            typer.echo("--plan <path> is required when --provider tfplan.", err=True)
+            raise typer.Exit(code=2)
+        try:
+            result, _ = run_tfplan_scan(plan, manifest_path=manifests, suppressions_path=baseline)
         except CloudSentinelError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=2) from exc
@@ -234,7 +259,10 @@ def scan(
             raise typer.Exit(code=2) from exc
     else:
         typer.echo(
-            f"Unsupported provider '{provider}'. Use 'aws', 'kubernetes', or 'cross-layer'.",
+            (
+                f"Unsupported provider '{provider}'. "
+                "Use 'aws', 'kubernetes', 'tfplan', or 'cross-layer'."
+            ),
             err=True,
         )
         raise typer.Exit(code=2)
@@ -1113,3 +1141,121 @@ def plugins(
     else:
         typer.echo(f"Unsupported plugins action '{action}'. Use 'list' or 'scaffold'.", err=True)
         raise typer.Exit(code=2)
+
+
+def _run_shift_left_inputs(
+    *,
+    plan: Path | None,
+    manifests: Path | None,
+    cluster_name: str,
+) -> tuple[ScanResult, dict[str, Resource]]:
+    if plan is not None:
+        return run_tfplan_scan(plan, manifest_path=manifests, cluster_name=cluster_name)
+    if manifests is not None:
+        return run_kubernetes_scan(manifests, cluster_name=cluster_name)
+    typer.echo("At least one of --plan or --manifests is required for pr-gate.", err=True)
+    raise typer.Exit(code=2)
+
+
+@app.command("pr-gate")
+def pr_gate(
+    plan: Annotated[
+        Path | None,
+        typer.Option("--plan", help="PR head `terraform show -json` plan path."),
+    ] = None,
+    manifests: Annotated[
+        Path | None,
+        typer.Option("--manifests", help="PR head Kubernetes YAML/Helm/Kustomize path."),
+    ] = None,
+    base_plan: Annotated[
+        Path | None,
+        typer.Option("--base-plan", help="Optional baseline `terraform show -json` plan path."),
+    ] = None,
+    base_manifests: Annotated[
+        Path | None,
+        typer.Option("--base-manifests", help="Optional baseline Kubernetes manifests path."),
+    ] = None,
+    cluster_name: Annotated[
+        str,
+        typer.Option("--cluster-name", help="Cluster name for Kubernetes resource UIDs."),
+    ] = "pr-preview",
+    max_score_drop: Annotated[
+        float,
+        typer.Option("--max-score-drop", help="Maximum allowed score drop before failure."),
+    ] = 0.0,
+    max_new_critical: Annotated[
+        int,
+        typer.Option("--max-new-critical", help="Maximum allowed new CRITICAL findings."),
+    ] = 0,
+    max_new_high: Annotated[
+        int | None,
+        typer.Option("--max-new-high", help="Optional maximum allowed new HIGH findings."),
+    ] = None,
+    min_score: Annotated[
+        float | None,
+        typer.Option("--min-score", help="Optional minimum required score (0-100)."),
+    ] = None,
+    fail_on_regression: Annotated[
+        bool,
+        typer.Option(
+            "--fail-on-regression/--no-fail-on-regression",
+            help="Fail gate on score regression / budget breach.",
+        ),
+    ] = True,
+    fail_exit: Annotated[
+        bool,
+        typer.Option(
+            "--fail-exit/--no-fail-exit",
+            help="Exit with code 1 when the gate fails (use --no-fail-exit in composite actions).",
+        ),
+    ] = True,
+    sarif_out: Annotated[
+        Path | None,
+        typer.Option("--sarif-out", help="Write SARIF 2.1.0 output to this file."),
+    ] = None,
+    comment_out: Annotated[
+        Path | None,
+        typer.Option("--comment-out", help="Write Markdown PR comment to this file."),
+    ] = None,
+    json_out: Annotated[
+        Path | None,
+        typer.Option("--json-out", help="Write structured gate JSON summary to this file."),
+    ] = None,
+) -> None:
+    """Scan IaC plans & K8s manifests pre-apply, render PR comment & SARIF, and enforce budget."""
+    head_res, head_map = _run_shift_left_inputs(
+        plan=plan, manifests=manifests, cluster_name=cluster_name
+    )
+    base_res: ScanResult | None = None
+    if base_plan is not None or base_manifests is not None:
+        base_res, _ = _run_shift_left_inputs(
+            plan=base_plan, manifests=base_manifests, cluster_name=cluster_name
+        )
+
+    ev: PrGateEvaluation = evaluate_pr_gate(
+        head_res,
+        base=base_res,
+        head_resources=head_map,
+        budget=RiskBudget(
+            max_score_drop=max_score_drop,
+            max_new_critical=max_new_critical,
+            max_new_high=max_new_high,
+            min_score=min_score,
+            fail_on_regression=fail_on_regression,
+        ),
+    )
+    comment_md = render_pr_comment_markdown(ev, head_res)
+
+    if sarif_out is not None:
+        sarif_out.parent.mkdir(parents=True, exist_ok=True)
+        sarif_out.write_text(SarifReporter().render(head_res), encoding="utf-8")
+    if comment_out is not None:
+        comment_out.parent.mkdir(parents=True, exist_ok=True)
+        comment_out.write_text(comment_md, encoding="utf-8")
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(ev.model_dump_json(indent=2), encoding="utf-8")
+
+    Console().print(comment_md)
+    if not ev.passed and fail_exit:
+        raise typer.Exit(code=1)

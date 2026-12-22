@@ -1,0 +1,195 @@
+name: "CloudSentinel Shift-Left Scan & PR Gate"
+description: "Scan terraform show -json plans and Kubernetes manifests pre-apply, post a sticky PR comment with score delta and generated fixes, upload SARIF, and fail on risk-budget regression."
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  plan-path:
+    description: "Optional path to `terraform show -json` plan output file."
+    required: false
+    default: ""
+  manifest-path:
+    description: "Optional path to Kubernetes YAML/Helm/Kustomize manifest directory or file."
+    required: false
+    default: ""
+  base-plan-path:
+    description: "Optional baseline `terraform show -json` plan file for score delta & diff."
+    required: false
+    default: ""
+  base-manifest-path:
+    description: "Optional baseline Kubernetes manifest directory or file."
+    required: false
+    default: ""
+  cluster-name:
+    description: "Logical cluster name used in Kubernetes resource UIDs."
+    required: false
+    default: "pr-preview"
+  max-score-drop:
+    description: "Maximum allowed posture score drop before failing."
+    required: false
+    default: "0.0"
+  max-new-critical:
+    description: "Maximum allowed newly introduced CRITICAL findings."
+    required: false
+    default: "0"
+  min-score:
+    description: "Optional minimum required posture score (0-100)."
+    required: false
+    default: ""
+  fail-on-regression:
+    description: "Fail the workflow if the risk budget is exceeded."
+    required: false
+    default: "true"
+  post-comment:
+    description: "Post or update a sticky PR comment with score delta and fixes."
+    required: false
+    default: "true"
+  upload-sarif:
+    description: "Upload SARIF 2.1.0 report to GitHub Code Scanning."
+    required: false
+    default: "true"
+  python-version:
+    description: "Python version used with uv."
+    required: false
+    default: "3.12"
+
+outputs:
+  passed:
+    description: "'true' if the shift-left risk budget passed, 'false' otherwise."
+    value: ${{ steps.gate.outputs.passed }}
+  score:
+    description: "Head posture score (0-100)."
+    value: ${{ steps.gate.outputs.score }}
+  score-delta:
+    description: "Score delta compared to base scan (or 'none')."
+    value: ${{ steps.gate.outputs.score_delta }}
+  sarif-file:
+    description: "Generated SARIF 2.1.0 file path."
+    value: ${{ steps.gate.outputs.sarif_file }}
+  comment-file:
+    description: "Generated Markdown PR comment path."
+    value: ${{ steps.gate.outputs.comment_file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up uv and Python
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        python-version: ${{ inputs.python-version }}
+        enable-cache: true
+
+    - name: Install CloudSentinel action runtime
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        uv pip install --system --no-cache "$ACTION_PATH/../.." || uv sync --frozen
+
+    - name: Run CloudSentinel shift-left gate
+      id: gate
+      shell: bash
+      env:
+        PLAN_PATH: ${{ inputs.plan-path }}
+        MANIFEST_PATH: ${{ inputs.manifest-path }}
+        BASE_PLAN_PATH: ${{ inputs.base-plan-path }}
+        BASE_MANIFEST_PATH: ${{ inputs.base-manifest-path }}
+        CLUSTER_NAME: ${{ inputs.cluster-name }}
+        MAX_SCORE_DROP: ${{ inputs.max-score-drop }}
+        MAX_NEW_CRITICAL: ${{ inputs.max-new-critical }}
+        MIN_SCORE: ${{ inputs.min-score }}
+        FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+      run: |
+        set -euo pipefail
+        SARIF_FILE="${RUNNER_TEMP:-/tmp}/cloudsentinel-shift-left.sarif"
+        COMMENT_FILE="${RUNNER_TEMP:-/tmp}/cloudsentinel-pr-comment.md"
+        JSON_FILE="${RUNNER_TEMP:-/tmp}/cloudsentinel-pr-gate.json"
+
+        ARGS=(
+          pr-gate
+          --cluster-name "$CLUSTER_NAME"
+          --max-score-drop "$MAX_SCORE_DROP"
+          --max-new-critical "$MAX_NEW_CRITICAL"
+          --sarif-out "$SARIF_FILE"
+          --comment-out "$COMMENT_FILE"
+          --json-out "$JSON_FILE"
+          --no-fail-exit
+        )
+        [ -n "$PLAN_PATH" ] && ARGS+=(--plan "$PLAN_PATH")
+        [ -n "$MANIFEST_PATH" ] && ARGS+=(--manifests "$MANIFEST_PATH")
+        [ -n "$BASE_PLAN_PATH" ] && ARGS+=(--base-plan "$BASE_PLAN_PATH")
+        [ -n "$BASE_MANIFEST_PATH" ] && ARGS+=(--base-manifests "$BASE_MANIFEST_PATH")
+        [ -n "$MIN_SCORE" ] && ARGS+=(--min-score "$MIN_SCORE")
+        if [ "$FAIL_ON_REGRESSION" != "true" ]; then
+          ARGS+=(--no-fail-on-regression)
+        fi
+
+        sentinel "${ARGS[@]}"
+
+        python - "$JSON_FILE" "$GITHUB_OUTPUT" "$SARIF_FILE" "$COMMENT_FILE" <<'PY'
+        import json
+        import sys
+        from pathlib import Path
+
+        data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+        out = Path(sys.argv[2])
+        with out.open("a", encoding="utf-8") as fh:
+            fh.write(f"passed={'true' if data['passed'] else 'false'}\n")
+            fh.write(f"score={data['head_score']}\n")
+            delta = data.get("score_delta")
+            fh.write(f"score_delta={'none' if delta is None else delta}\n")
+            fh.write(f"sarif_file={sys.argv[3]}\n")
+            fh.write(f"comment_file={sys.argv[4]}\n")
+        PY
+
+    - name: Post or update PR comment
+      if: ${{ github.event_name == 'pull_request' && inputs.post-comment == 'true' }}
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        COMMENT_FILE: ${{ steps.gate.outputs.comment_file }}
+      with:
+        script: |
+          const fs = require("fs");
+          const body = fs.readFileSync(process.env.COMMENT_FILE, "utf8");
+          const marker = "<!-- cloudsentinel-pr-comment -->";
+          const { owner, repo } = context.repo;
+          const issue_number = context.issue.number;
+          const comments = await github.paginate(github.rest.issues.listComments, {
+            owner,
+            repo,
+            issue_number,
+            per_page: 100,
+          });
+          const existing = comments.find((c) => (c.body || "").includes(marker));
+          if (existing) {
+            await github.rest.issues.updateComment({
+              owner,
+              repo,
+              comment_id: existing.id,
+              body,
+            });
+          } else {
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number,
+              body,
+            });
+          }
+
+    - name: Upload SARIF to GitHub Security
+      if: ${{ inputs.upload-sarif == 'true' && hashFiles(steps.gate.outputs.sarif_file) != '' }}
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ steps.gate.outputs.sarif_file }}
+        category: cloudsentinel-shift-left
+
+    - name: Enforce shift-left risk budget
+      if: ${{ inputs.fail-on-regression == 'true' && steps.gate.outputs.passed != 'true' }}
+      shell: bash
+      run: |
+        echo "::error::CloudSentinel shift-left gate failed risk budget checks. See PR comment and SARIF report."
+        exit 1
