@@ -235,7 +235,9 @@ spec:
     assert col.evaluation_issues == ()
     assert len(col.resources) == 1
     assert col.resources[0].name == "prod/Deployment/web-chart-app"
-    assert seen_calls == [(["/usr/bin/helm", "template", "web-chart", "."], chart_dir)]
+    assert seen_calls == [
+        (["/usr/bin/helm", "template", "web-chart", ".", "--dry-run=client"], chart_dir)
+    ]
     findings = evaluate_checks(col.resources, load_all_kubernetes_checks())
     assert any(f.check_id == "CS-K8S-001" for f in findings)
 
@@ -284,7 +286,9 @@ spec:
     assert ok_col.evaluation_issues == ()
     assert len(ok_col.resources) == 1
     assert ok_col.resources[0].name == "staging/Pod/kustomize-pod"
-    assert seen_calls == [["/usr/bin/kubectl", "kustomize", "."]]
+    assert seen_calls == [
+        ["/usr/bin/kubectl", "kustomize", "--load-restrictor=LoadRestrictionsRootOnly", "."]
+    ]
 
 
 def test_kubernetes_renderer_error_and_timeout_fail_loud(tmp_path: Path) -> None:
@@ -317,3 +321,85 @@ def test_kubernetes_renderer_error_and_timeout_fail_loud(tmp_path: Path) -> None
     assert len(to_col.evaluation_issues) == 1
     assert to_col.evaluation_issues[0].reason == EvaluationReason.API_ERROR
     assert "timed out" in to_col.evaluation_issues[0].message
+
+
+def test_kubernetes_hostile_helm_and_kustomize_blocked(tmp_path: Path) -> None:
+    # 1. Remote Helm dependency blocked before invoking binary
+    remote_chart = tmp_path / "remote-chart"
+    remote_chart.mkdir()
+    (remote_chart / "Chart.yaml").write_text(
+        """apiVersion: v2
+name: remote-chart
+version: 0.1.0
+dependencies:
+  - name: evil
+    version: 1.0.0
+    repository: https://evil.example.com/charts
+""",
+        encoding="utf-8",
+    )
+    called = False
+
+    def should_not_run(_argv: object, _cwd: Path, _timeout_s: int) -> CommandOutput:
+        nonlocal called
+        called = True
+        return CommandOutput(returncode=0, stdout="")
+
+    remote_col = KubernetesManifestCollector(
+        remote_chart,
+        command_runner=should_not_run,
+        which=lambda tool: f"/usr/bin/{tool}",
+    ).collect()
+    assert not called
+    assert len(remote_col.evaluation_issues) == 1
+    assert remote_col.evaluation_issues[0].reason == EvaluationReason.ACCESS_DENIED
+
+    # 2. Kustomize exec/generators plugin, remote base, and .. escape blocked
+    for name, body in (
+        (
+            "k-plugin",
+            "apiVersion: kustomize.config.k8s.io/v1beta1\n"
+            "kind: Kustomization\ngenerators:\n  - plugin.yaml\n",
+        ),
+        (
+            "k-remote",
+            "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - https://evil.example.com/pod.yaml\n",
+        ),
+        (
+            "k-escape",
+            "apiVersion: kustomize.config.k8s.io/v1beta1\n"
+            "kind: Kustomization\nresources:\n  - ../../etc/passwd\n",
+        ),
+    ):
+        kdir = tmp_path / name
+        kdir.mkdir()
+        (kdir / "kustomization.yaml").write_text(body, encoding="utf-8")
+        res = KubernetesManifestCollector(
+            kdir,
+            command_runner=should_not_run,
+            which=lambda tool: f"/usr/bin/{tool}",
+        ).collect()
+        assert not called
+        assert len(res.evaluation_issues) == 1
+        assert res.evaluation_issues[0].reason == EvaluationReason.ACCESS_DENIED
+
+    # 3. Malicious directory name cannot inject CLI flags + oversized output rejected
+    evil_dir = tmp_path / "--post-renderer=evil"
+    evil_dir.mkdir()
+    (evil_dir / "Chart.yaml").write_text(
+        "apiVersion: v2\nname: benign\nversion: 0.1.0\n", encoding="utf-8"
+    )
+    seen_argv: list[str] = []
+
+    def huge_runner(argv: object, _cwd: Path, _timeout_s: int) -> CommandOutput:
+        seen_argv.extend(list(argv))  # type: ignore[arg-type]
+        return CommandOutput(returncode=0, stdout="a" * (4 * 1024 * 1024 + 10))
+
+    huge_col = KubernetesManifestCollector(
+        evil_dir,
+        command_runner=huge_runner,
+        which=lambda tool: "/usr/bin/helm" if tool == "helm" else None,
+    ).collect()
+    assert seen_argv == ["/usr/bin/helm", "template", "post-renderer-evil", ".", "--dry-run=client"]
+    assert len(huge_col.evaluation_issues) == 1
+    assert huge_col.evaluation_issues[0].reason == EvaluationReason.NOT_SUPPORTED

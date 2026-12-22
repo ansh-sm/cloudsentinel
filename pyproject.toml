@@ -94,6 +94,7 @@ testpaths = ["tests"]
 addopts = "-q --strict-markers"
 markers = [
   "integration: marks tests requiring LocalStack",
+  "k8s_binaries: marks tests requiring real helm and kustomize binaries",
   "property: marks hypothesis property-based tests",
   "snapshot: marks Terraform snapshot validation tests",
 ]

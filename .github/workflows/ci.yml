@@ -40,7 +40,7 @@ jobs:
         run: uv run mypy src
 
       - name: Pytest unit suite
-        run: uv run pytest -m "not integration" --cov=cloudsentinel --cov-report=term-missing
+        run: uv run pytest -m "not integration and not k8s_binaries" --cov=cloudsentinel --cov-report=term-missing
 
   terraform-check:
     name: Terraform Validate (>= 1.5)
@@ -154,3 +154,39 @@ jobs:
         with:
           name: cloudsentinel-sbom
           path: /tmp/cs-sbom/sbom.cdx.json
+
+  k8s-binaries:
+    name: K8s Real Binaries (Helm & Kustomize)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install pinned & checksum-verified Helm v3.16.4 and Kustomize v5.5.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin" /tmp/cs-k8s-tools
+          cd /tmp/cs-k8s-tools
+          curl -fsSL -o helm.tar.gz "https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz"
+          echo "fc307327959aa38ed8f9f7e66d45492bb022a66c3e5da6063958254b9767d179  helm.tar.gz" | sha256sum -c -
+          tar -xzf helm.tar.gz linux-amd64/helm
+          install -m 0755 linux-amd64/helm "$HOME/.local/bin/helm"
+
+          curl -fsSL -o kustomize.tar.gz "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.5.0/kustomize_v5.5.0_linux_amd64.tar.gz"
+          echo "6703a3a70a0c47cf0b37694030b54f1175a9dfeb17b3818b623ed58b9dbc2a77  kustomize.tar.gz" | sha256sum -c -
+          tar -xzf kustomize.tar.gz kustomize
+          install -m 0755 kustomize "$HOME/.local/bin/kustomize"
+
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies and run real-binary Kubernetes tests
+        run: |
+          uv sync --extra dev --frozen
+          uv run pytest -m k8s_binaries -v
