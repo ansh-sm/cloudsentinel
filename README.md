@@ -71,7 +71,7 @@ flowchart LR
     Comp --> Out
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCORING.md](docs/SCORING.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), and [docs/DECISIONS.md](docs/DECISIONS.md) for the mathematical model, STRIDE threat model, and ADRs.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCORING.md](docs/SCORING.md), [docs/ACCURACY.md](docs/ACCURACY.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), and [docs/DECISIONS.md](docs/DECISIONS.md) for the mathematical model, Goat benchmarks, STRIDE threat model, and ADRs.
 
 ---
 
@@ -90,7 +90,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCORING.md](docs/SCORING
 ### CLI Surfaces (`sentinel`)
 
 ```text
-sentinel scan | score | fix | verify | drift | diff | baseline | report | compliance | attack-paths | notify | serve | plugins | version
+sentinel scan | score | fix | verify | pr-gate | drift | diff | baseline | report | compliance | attack-paths | notify | serve | mcp serve | plugins | version
 ```
 
 ---

@@ -1334,3 +1334,43 @@ def pr_gate(
     Console().print(comment_md)
     if not ev.passed and fail_exit:
         raise typer.Exit(code=1)
+
+
+mcp_app = typer.Typer(
+    name="mcp",
+    help="Read-only Model Context Protocol (MCP) stdio server.",
+    no_args_is_help=True,
+)
+app.add_typer(mcp_app, name="mcp")
+
+
+@mcp_app.command("serve")
+def mcp_serve(
+    db: Annotated[
+        Path,
+        typer.Option("--db", help="SQLite scan database path for latest scan lookup."),
+    ] = Path("cloudsentinel.db"),
+    from_json: Annotated[
+        Path | None,
+        typer.Option("--from-json", help="Optional exported CloudSentinel JSON report path."),
+    ] = None,
+    scan_id: Annotated[
+        str | None,
+        typer.Option("--scan-id", help="Optional specific scan_id to serve from --db."),
+    ] = None,
+) -> None:
+    """Serve strictly read-only CloudSentinel tools over MCP stdio (JSON-RPC 2.0)."""
+    from cloudsentinel.mcp.server import CloudSentinelMcpServer, load_scan_result_for_mcp
+
+    try:
+        loaded = load_scan_result_for_mcp(
+            db_path=None if from_json is not None else db,
+            from_json=from_json,
+            scan_id=scan_id,
+        )
+    except (FileNotFoundError, LookupError, ValueError) as exc:
+        typer.echo(f"Failed to start read-only MCP server: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    server = CloudSentinelMcpServer(loaded)
+    server.serve_stdio()
