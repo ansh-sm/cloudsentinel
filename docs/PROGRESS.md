@@ -64,9 +64,11 @@
   - **B.3**: `sentinel fix --verify` (`remediation/sandbox.py`, `ADR-0015`), fail-closed sandbox guards (LocalStack/Moto + `kubeconform`/`kind` `--dry-run=server`), ephemeral tempdir patching, and targeted affected-resource re-scan proving finding closure and zero regressions.
 - **M13 (`v1.6.0` Measured Accuracy & 10k+ Scale) — Shipped**:
   - **B.4**: Published Goat corpus precision/recall & clean-room benchmark results (`docs/ACCURACY.md`), AST mutation suite (`scripts/mutation_test.py`, `82.9%`), `O(F log F)` scoring + `O(V + E)` attack-graph optimizations, and `10,000`-resource scale benchmark (`0.984s`, `10,161.6 resources/s`).
+- **M14 (`v1.7.0` Read-Only MCP Server & Publishing Prep) — Ready for PR**:
+  - **B.5**: Read-only MCP stdio server (`sentinel mcp serve`, `src/cloudsentinel/mcp/server.py`, `ADR-0016`), STRIDE threat model update (`docs/THREAT_MODEL.md`), and opt-in disabled `.github/workflows/publish.yml` (OIDC PyPI + GHCR + Cosign + SBOM + provenance).
 
 ## In Progress
-- Release `v1.6.0` and begin **B.5: Read-Only MCP Server (`sentinel mcp serve`) + OIDC/GHCR Publishing Prep (`v1.7.0`)**.
+- Merge B.5 PR and tag `v1.7.0`.
 
 ## Next (Post-1.2 Roadmap)
 1. Live Kubernetes read-only cluster snapshot / `kubeconfig` collector and Helm/Kustomize rendering hooks.

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Read-Only MCP Stdio Server (`sentinel mcp serve`, `ADR-0016`)**: Add `src/cloudsentinel/mcp/server.py` (`CloudSentinelMcpServer`) exposing strictly read-only MCP tools (`get_score`, `list_findings`, `get_fix`, `explain_attack_path`) over JSON-RPC 2.0 stdio (`--db` or `--from-json`), with `readOnlyHint=true`, recursive account/secret/ANSI sanitization (`sanitize_mcp_payload`), prompt-injection newline flattening, size caps, and STRIDE threat model updates in `docs/THREAT_MODEL.md`.
+- **Disabled Distribution Prep (`.github/workflows/publish.yml`)**: Prepare OIDC PyPI Trusted Publishing, `ghcr.io` container push, CycloneDX SBOM, SLSA provenance, and Sigstore Cosign signing behind `workflow_dispatch` + `ENABLE_EXTERNAL_PUBLISH == 'true'` opt-in gates (not enabled until maintainer approval).
+
 ## [1.6.0] - 2026-12-23
 
 ### Added
