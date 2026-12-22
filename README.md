@@ -6,7 +6,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**CloudSentinel** is an open-source, strictly **read-only** AWS Cloud Security Posture Scanner and **Terraform (`>= 1.5`) Remediation Engine** built for startups and DevOps teams who want actionable infrastructure fixes—not noisy spreadsheets.
+**CloudSentinel** is an open-source, strictly **read-only** AWS & Kubernetes Cloud Security Posture Scanner and **Terraform (`>= 1.5`) / Kubernetes YAML Remediation Engine** built for startups and DevOps teams who want actionable infrastructure fixes—not noisy spreadsheets.
 
 > `SCAN -> MODEL RISK -> SCORE 0-100 -> GENERATE THE FIX -> MAP IT TO THE EXACT FILE AND LINE OF INFRASTRUCTURE CODE.`
 
@@ -34,6 +34,23 @@ Or run against LocalStack Docker (`/lab`):
 make lab-up && make scan && make demo
 ```
 
+### Kubernetes Manifest Before/After Demo (`lab/k8s`)
+
+Scan the paired vulnerable + compliant Kubernetes manifests in `lab/k8s/` with zero cluster required:
+
+```bash
+# Vulnerable + compliant lab manifests -> 15.52/100 (Grade F), 7 findings (CS-K8S-001..007)
+uv run sentinel scan --provider kubernetes --manifests lab/k8s
+
+# Generate YAML remediation patches with exact file:line spans and blast-radius notes
+uv run sentinel fix --provider kubernetes --manifests lab/k8s
+
+# Compliant baseline manifests -> 100.00/100 (Grade A), 0 findings
+uv run sentinel scan --provider kubernetes --manifests lab/k8s/compliant.yaml
+```
+
+You can also trigger Kubernetes scans via `POST /v1/scan` (`{"provider": "kubernetes", "manifest_path": "lab/k8s"}`) and retrieve YAML remediations at `GET /v1/findings/{finding_id}`.
+
 ---
 
 ## Architecture
@@ -41,7 +58,8 @@ make lab-up && make scan && make demo
 ```mermaid
 flowchart LR
     AWS["AWS / LocalStack / Organizations STS"] --> Collect["Read-Only Collectors + Standalone S3 Policy Analyzer"]
-    Collect --> Eval["35 Built-In Checks (Python + YAML) + Entry-Point Plugins"]
+    K8S["Kubernetes Manifests (YAML / REST /v1/scan)"] --> Collect
+    Collect --> Eval["42 Built-In Checks (35 AWS + 7 K8s) + Entry-Point Plugins"]
     Eval --> Score["Confidence Risk Engine (0-100 Grade A-F + Top-3 Fixes)"]
     Eval --> Graph["NetworkX Attack-Path & IAM PrivEsc Engine"]
     Eval --> Comp["Compliance Engine (6 Frameworks + SHA-256 Ledger)"]
@@ -57,16 +75,16 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCORING.md](docs/SCORING
 
 ---
 
-## Capabilities at a Glance (`v1.1.0`)
+## Capabilities at a Glance (`v1.2.0+`)
 
 | Area | Implemented Features |
 |---|---|
-| **Read-Only Collectors (`15` AWS Services)** | S3 *(with standalone `policy_analyzer.py` independent of `GetBucketPolicyStatus`)*, IAM, EC2/VPC/NACLs, EBS, KMS, CloudTrail, RDS, Lambda + Function URLs, Secrets Manager, SNS, SQS, ELBv2, ECR, AWS Config, GuardDuty, plus Organizations `sts:AssumeRole` and SHA-256 resumable checkpoints |
-| **35 Built-In Checks + Plugin SDK** | Python + YAML rule engine (`docs/CHECKS.md`), false-positive confidence weighting (`HIGH`/`MEDIUM`/`LOW`), port `80`/`443` excluded by default, and third-party pip plugins via `cloudsentinel.checks` entry points (`docs/PLUGIN_GUIDE.md`) |
+| **Read-Only Collectors (`15` AWS Services + Kubernetes)** | AWS: S3 *(with standalone `policy_analyzer.py` independent of `GetBucketPolicyStatus`)*, IAM, EC2/VPC/NACLs, EBS, KMS, CloudTrail, RDS, Lambda + Function URLs, Secrets Manager, SNS, SQS, ELBv2, ECR, AWS Config, GuardDuty, Organizations `sts:AssumeRole`, and SHA-256 resumable checkpoints. Kubernetes: PyYAML `SafeLoader` manifest collector with exact `file:line` spans and symlink/size guards. |
+| **42 Built-In Checks + Plugin SDK** | `35` AWS checks (Python + YAML rule engine) + `7` Kubernetes checks (`CS-K8S-001`..`CS-K8S-007`) in `docs/CHECKS.md`, false-positive confidence weighting (`HIGH`/`MEDIUM`/`LOW`), port `80`/`443` excluded by default, and third-party pip plugins via `cloudsentinel.checks` entry points (`docs/PLUGIN_GUIDE.md`) |
 | **Risk Scoring (`0-100`)** | `severity * exposure * data_sensitivity * privilege * exploitability` mitigated by compensating controls, hypothesis property-verified invariants, `A-F` grades, and greedy **Top 3 marginal score gain** fix ranking |
-| **Attack Paths & IAM PrivEsc** | Correlates `Internet -> SG/ALB -> EC2 (IMDSv1) -> Role -> S3`, `Internet -> Lambda URL -> Role -> Secret`, `PassRole`/`AttachPolicy`/version-overwrite privilege escalation, exported as JSON, Mermaid, zero-CDN interactive HTML/SVG, and Neo4j Cypher |
-| **Terraform `>= 1.5` Fixes & IaC Diffs** | Parameterized Jinja2 fixes validated with `terraform fmt -check`, `terraform validate`, and Checkov (`0` skips); `STANDALONE_IMPORT` (`import {}`), exact `file:line` unified diffs via `python-hcl2`, live drift detection (`sentinel drift`), GitHub/GitLab PR drafts, and fail-closed `--apply` allow-list rails |
-| **Compliance & Security Feeds** | `CIS_AWS_v3`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001` (with honest `(partial)` tags & SHA-256 evidence ledgers), SARIF 2.1.0, OCSF v1.3.0, AWS Security Hub ASFF, Markdown, zero-CDN HTML, authenticated Web Dashboard, Prometheus `/metrics`, and dry-run Slack/Teams/Jira/GitHub notifiers |
+| **Attack Paths & IAM PrivEsc** | Correlates AWS (`Internet -> SG/ALB -> EC2 (IMDSv1) -> Role -> S3`, `Internet -> Lambda URL -> Role -> Secret`, `PassRole`/`AttachPolicy`) and Kubernetes (`Ingress/Service -> Pod -> Node Break-out / ClusterRoleBinding`) paths as JSON, Mermaid, zero-CDN interactive HTML/SVG, and Neo4j Cypher |
+| **Terraform `>= 1.5` & Kubernetes YAML Fixes** | Parameterized Jinja2 Terraform fixes validated with `terraform fmt -check`, `terraform validate`, and Checkov (`0` skips); `STANDALONE_IMPORT` (`import {}`), exact `file:line` unified diffs via `python-hcl2`, `KubernetesRemediationGenerator` YAML patches, live drift detection (`sentinel drift`), GitHub/GitLab PR drafts, and fail-closed `--apply` allow-list rails |
+| **Compliance & Security Feeds** | `CIS_AWS_v3`, `CIS_K8S`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001` (with honest `(partial)` tags & SHA-256 evidence ledgers), SARIF 2.1.0, OCSF v1.3.0, AWS Security Hub ASFF, Markdown, zero-CDN HTML, authenticated Web Dashboard, Prometheus `/metrics`, and dry-run Slack/Teams/Jira/GitHub notifiers |
 | **Deployment & Supply Chain** | Checkov-clean (`0` skips) ECS Fargate + EventBridge Terraform module (`deploy/terraform/aws-scanner/`), multi-stage non-root `Dockerfile` (`10001:10001`), pinned SHA GitHub Actions, CodeQL, OpenSSF Scorecard, `pip-audit`, CycloneDX SBOM, and SLSA build provenance |
 
 ### CLI Surfaces (`sentinel`)
@@ -89,7 +107,7 @@ We benchmarked CloudSentinel `v1.1.0`, Checkov `3.4.15`, and Prowler `5.55.0` di
 
 ## Known Limitations
 
-- **AWS-first execution today**: Core models and scoring are provider-agnostic (`ADR-0005`), while live built-in collectors currently target AWS.
+- **AWS + Kubernetes manifest execution today**: Core models and scoring are provider-agnostic (`ADR-0005`), with live collectors for AWS (`15` services) and static YAML manifest scanning for Kubernetes (`7` checks). Live `kubeconfig` cluster collection, Helm/Kustomize rendering, and Azure/GCP providers are on the roadmap.
 - **Default scan service scope vs. `--all-services`**: `ScanScope.services` defaults to `CORE_AWS_SERVICES` (`s3`, `iam`, `ec2`, `ebs`, `kms`, `cloudtrail`) for fast zero-cost LocalStack compatibility; pass `--all-services` or `--service <name>` for RDS, Lambda, Secrets Manager, SNS, SQS, ELBv2, ECR, Config, and GuardDuty.
 - **LocalStack Community `3.8.1` emulator gaps**: `s3:GetBucketPolicyStatus`, `s3control:GetPublicAccessBlock`, and `iam:ListMFADeviceTags` are unsupported/limited in Community edition, and RDS/GuardDuty/Config/ELBv2 require Moto or real AWS. CloudSentinel surfaces gaps as structured `EvaluationIssue` records instead of false compliance.
 - **Single-repo / dry-run remediation rails**: `sentinel fix` never mutates live AWS accounts and requires explicit `--apply --allow-check --approved-by --audit-log` gates to patch local Terraform files.
