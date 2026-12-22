@@ -56,8 +56,11 @@
   - `#97`: Offline Helm (`helm template`) & Kustomize (`kustomize build` / `kubectl kustomize`) local rendering in `KubernetesManifestCollector` (zero network calls, fail-loud `EvaluationIssue`).
   - Open `good first issue` tickets for community contributors: `#96` (MkDocs K8s guide), `#98` (`CS-K8S-008` `readOnlyRootFilesystem`), `#99` (`CS-K8S-009` drop `ALL` capabilities).
 
+- **M11 (`v1.4.0` Shift-Left) — In Progress**:
+  - **B.2 PR 1**: `TerraformPlanCollector` (`src/cloudsentinel/providers/tfplan/`) and `run_tfplan_scan()` supporting `terraform show -json` plans, `(known after apply)` coverage tracking, K8s manifest cross-layer correlation, and `ADR-0014`.
+
 ## In Progress
-- M10 (`v1.3.0`) offline Kubernetes tooling & community `good first issue` track.
+- M11 (`v1.4.0`) Shift-Left PR gate CLI & reusable GitHub Action (`B.2`).
 
 ## Next (Post-1.2 Roadmap)
 1. Live Kubernetes read-only cluster snapshot / `kubeconfig` collector and Helm/Kustomize rendering hooks.

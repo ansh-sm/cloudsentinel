@@ -56,6 +56,7 @@ from cloudsentinel.providers.aws.session import (
     discover_organization_accounts,
 )
 from cloudsentinel.providers.kubernetes import KubernetesManifestCollector
+from cloudsentinel.providers.tfplan import TerraformPlanCollector
 from cloudsentinel.scoring import RiskEngine
 from cloudsentinel.storage.baseline import apply_suppressions, load_suppression_entries
 
@@ -334,6 +335,47 @@ def run_cross_layer_scan(
         engine=RiskEngine(),
         suppressions_path=suppressions_path,
         sensitive_ports=frozenset(scope.sensitive_ports),
+    )
+
+
+def run_tfplan_scan(
+    plan_path: Path,
+    *,
+    manifest_path: Path | None = None,
+    cluster_name: str = "manifest-cluster",
+    suppressions_path: Path | None = None,
+    sensitive_ports: tuple[int, ...] = (22, 3389, 3306, 5432, 6379, 27017),
+    custom_rules_dirs: tuple[Path, ...] = (),
+) -> tuple[ScanResult, dict[str, Resource]]:
+    """Scan a `terraform show -json` plan (and optional K8s manifests) before apply."""
+    started = datetime.now(UTC)
+    tf_col = TerraformPlanCollector(plan_path).collect()
+    aws_checks = load_all_aws_checks(
+        sensitive_ports=frozenset(sensitive_ports),
+        custom_rules_dirs=custom_rules_dirs,
+    )
+    if manifest_path is not None:
+        k8s_col = KubernetesManifestCollector(manifest_path, cluster_name=cluster_name).collect()
+        merged_resources = (*tf_col.resources, *k8s_col.resources)
+        merged_issues = (*tf_col.evaluation_issues, *k8s_col.evaluation_issues)
+        checks: tuple[object, ...] = (*aws_checks, *load_all_kubernetes_checks())
+        label = f"tfplan:{plan_path.name}+k8s:{cluster_name}"
+    else:
+        merged_resources = tf_col.resources
+        merged_issues = tf_col.evaluation_issues
+        checks = tuple(aws_checks)
+        label = f"tfplan:{plan_path.name}"
+
+    return _finalize_scan_result(
+        provider=ProviderType.AWS,
+        target_label=label,
+        started=started,
+        merged_resources=merged_resources,
+        merged_issues=merged_issues,
+        checks=checks,
+        engine=RiskEngine(),
+        suppressions_path=suppressions_path,
+        sensitive_ports=frozenset(sensitive_ports),
     )
 
 
