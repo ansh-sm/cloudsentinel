@@ -1,0 +1,48 @@
+[
+  {
+    "id": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/lab-rg/providers/Microsoft.Storage/storageAccounts/cslabokstore",
+    "name": "cslabokstore",
+    "type": "Microsoft.Storage/storageAccounts",
+    "location": "eastus",
+    "properties": {
+      "allowBlobPublicAccess": false,
+      "supportsHttpsTrafficOnly": true,
+      "minimumTlsVersion": "TLS1_2",
+      "networkAcls": {
+        "defaultAction": "Deny"
+      }
+    }
+  },
+  {
+    "id": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/lab-rg/providers/Microsoft.Network/networkSecurityGroups/cs-lab-ok-nsg",
+    "name": "cs-lab-ok-nsg",
+    "type": "Microsoft.Network/networkSecurityGroups",
+    "location": "eastus",
+    "properties": {
+      "securityRules": [
+        {
+          "name": "AllowHTTPS",
+          "properties": {
+            "direction": "Inbound",
+            "access": "Allow",
+            "protocol": "Tcp",
+            "sourceAddressPrefix": "Internet",
+            "destinationPortRange": "443",
+            "priority": 100
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/lab-rg/providers/Microsoft.KeyVault/vaults/cs-lab-ok-kv",
+    "name": "cs-lab-ok-kv",
+    "type": "Microsoft.KeyVault/vaults",
+    "location": "eastus",
+    "properties": {
+      "enableSoftDelete": true,
+      "enablePurgeProtection": true,
+      "publicNetworkAccess": "Disabled"
+    }
+  }
+]

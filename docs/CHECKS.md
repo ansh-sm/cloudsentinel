@@ -1,6 +1,6 @@
 # CloudSentinel Built-In Check Catalog
 
-Auto-generated from Python & YAML rule definitions (`48` built-in checks).
+Auto-generated from Python & YAML rule definitions (`52` built-in checks).
 
 | ID | Service | Severity | Category | Title | MITRE ATT&CK |
 |---|---|---|---|---|---|
@@ -45,6 +45,10 @@ Auto-generated from Python & YAML rule definitions (`48` built-in checks).
 | `CS-AWS-SNS-001` | `sns` | `HIGH` | `exposure` | SNS Topic Policy Permits Public Access | T1530, T1190 |
 | `CS-AWS-SQS-001` | `sqs` | `HIGH` | `exposure` | SQS Queue Policy Permits Public Access | T1530, T1190 |
 | `CS-AWS-VPC-001` | `ec2` | `HIGH` | `network_exposure` | VPC Network ACL Permits Unrestricted Ingress on Sensitive Ports | T1190 |
+| `CS-AZ-KEYVAULT-001` | `keyvault` | `MEDIUM` | `recovery` | Azure Key Vault Missing Soft-Delete or Purge Protection | T1485 |
+| `CS-AZ-NSG-001` | `network` | `HIGH` | `network` | Azure Network Security Group Open to Internet on Sensitive Ports | T1190, T1021 |
+| `CS-AZ-STORAGE-001` | `storage` | `HIGH` | `exposure` | Azure Storage Account Allows Public Blob Access | T1530 |
+| `CS-AZ-STORAGE-002` | `storage` | `HIGH` | `encryption` | Azure Storage Account Allows Plaintext HTTP or Legacy TLS (< 1.2) | T1040, T1557 |
 | `CS-K8S-001` | `k8s-workload` | `CRITICAL` | `compute` | Kubernetes Container Allows Privileged Mode or Privilege Escalation | T1611, T1068 |
 | `CS-K8S-002` | `k8s-workload` | `HIGH` | `compute` | Kubernetes Workload May Run as Root (UID 0) | T1611 |
 | `CS-K8S-003` | `k8s-workload` | `HIGH` | `compute` | Kubernetes Workload Shares Host Namespace or Mounts hostPath | T1611 |
@@ -408,6 +412,38 @@ Auto-generated from Python & YAML rule definitions (`48` built-in checks).
 - **Required IAM Permissions**: `ec2:DescribeNetworkAcls`
 - **Compliance Mappings**: AWS_FSBP: EC2.21, CIS_AWS_v3: 5.1, ISO_27001: A.8.20, NIST_800_53: AC-4, SC-7, PCI_DSS_v4: 1.2.1, SOC2: CC6.6
 - **Known False-Positive Scenarios**: Default VPC NACL relies on downstream SGs and carries lower priority (MEDIUM confidence).; NACL with zero subnet associations cannot admit traffic (LOW confidence).; Higher-priority (lower rule number) Deny rule already blocks 0.0.0.0/0 (not flagged).
+
+### `CS-AZ-KEYVAULT-001` — Azure Key Vault Missing Soft-Delete or Purge Protection
+
+- **Service / Severity**: `keyvault` / `MEDIUM`
+- **Rationale**: Without soft-delete and purge protection, compromised credentials or accidental ops can permanently destroy cryptographic keys, causing irreversible data loss.
+- **Required IAM Permissions**: `Microsoft.KeyVault/vaults/read`
+- **Compliance Mappings**: CIS_AZURE_v2: 8.4, 8.5, ISO_27001: A.8.13, NIST_800_53: CP-9, SC-12, PCI_DSS_v4: 3.5.1 (partial)
+- **Known False-Positive Scenarios**: Ephemeral automated test vaults intentionally destroyed immediately after CI runs.
+
+### `CS-AZ-NSG-001` — Azure Network Security Group Open to Internet on Sensitive Ports
+
+- **Service / Severity**: `network` / `HIGH`
+- **Rationale**: Inbound Allow rules from Internet/* on SSH (22), RDP (3389), databases, or all ports expose management and data planes directly to automated exploitation.
+- **Required IAM Permissions**: `Microsoft.Network/networkSecurityGroups/read`
+- **Compliance Mappings**: CIS_AZURE_v2: 6.1, 6.2, ISO_27001: A.8.20, NIST_800_53: SC-7, AC-17, PCI_DSS_v4: 1.2.1, SOC2: CC6.6
+- **Known False-Positive Scenarios**: HTTP (80) and HTTPS (443) public ingress rules are intentionally excluded by default.
+
+### `CS-AZ-STORAGE-001` — Azure Storage Account Allows Public Blob Access
+
+- **Service / Severity**: `storage` / `HIGH`
+- **Rationale**: Enabling allowBlobPublicAccess allows anonymous unauthenticated HTTP reads of blobs and containers across the Storage Account.
+- **Required IAM Permissions**: `Microsoft.Storage/storageAccounts/read`
+- **Compliance Mappings**: CIS_AZURE_v2: 3.15, ISO_27001: A.8.20, NIST_800_53: AC-3, AC-6, PCI_DSS_v4: 1.3.1 (partial), SOC2: CC6.1
+- **Known False-Positive Scenarios**: Public static-website or CDN asset origin containers intentionally serving public blobs.
+
+### `CS-AZ-STORAGE-002` — Azure Storage Account Allows Plaintext HTTP or Legacy TLS (< 1.2)
+
+- **Service / Severity**: `storage` / `HIGH`
+- **Rationale**: Disabling supportsHttpsTrafficOnly or accepting TLS 1.0/1.1 exposes storage API requests and SAS tokens to downgrade and network interception attacks.
+- **Required IAM Permissions**: `Microsoft.Storage/storageAccounts/read`
+- **Compliance Mappings**: CIS_AZURE_v2: 3.1, 3.16, ISO_27001: A.8.24, NIST_800_53: SC-8, PCI_DSS_v4: 4.2.1
+- **Known False-Positive Scenarios**: Legacy private-endpoint clients locked to TLS 1.1 during migration.
 
 ### `CS-K8S-001` — Kubernetes Container Allows Privileged Mode or Privilege Escalation
 

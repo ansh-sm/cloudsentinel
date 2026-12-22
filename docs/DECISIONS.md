@@ -20,3 +20,4 @@ Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
 | [ADR-0014](adr/0014-shift-left-tfplan-and-pr-gate.md) | Offline `terraform show -json` plan scanning, `(known after apply)` tracking, and PR regression gate | Accepted |
 | [ADR-0015](adr/0015-sandbox-verified-remediation.md) | Isolated sandbox `sentinel fix --verify` (LocalStack/kind/kubeconform) proving closure and zero regressions | Accepted |
 | [ADR-0016](adr/0016-readonly-mcp-server.md) | Strictly read-only JSON-RPC 2.0 MCP stdio server (`sentinel mcp serve`) with untrusted metadata sanitization | Accepted |
+| [ADR-0017](adr/0017-azure-provider-pack.md) | Zero-dependency Azure ARM / Resource Graph snapshot collector & `CS-AZ-*` check pack (`--provider azure`) | Accepted |

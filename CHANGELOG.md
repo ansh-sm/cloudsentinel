@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Azure ARM Snapshot Provider Pack MVP (`ADR-0017`, `52` Total Built-In Checks)**: Add zero-dependency `AzureSnapshotCollector` (`src/cloudsentinel/providers/azure/`), `4` Azure checks (`CS-AZ-STORAGE-001`, `CS-AZ-STORAGE-002`, `CS-AZ-NSG-001`, `CS-AZ-KEYVAULT-001`), `CIS_AZURE_v2` compliance framework mapping, `run_azure_scan()` & `sentinel scan --provider azure --snapshot`, paired `lab/azure/{vulnerable,compliant}.json` fixtures, refreshed `docs/CHECKS.md` (`52` checks), and `tests/unit/test_azure_provider_pack.py`.
+
+### Added
 - **Expanded AWS Collectors, Checks & Hardened Remediations (`18` AWS Services / `41` AWS / `48` Total Built-In Checks)**: Add strictly read-only `DynamoDBCollector`, `CloudFrontCollector`, and `CloudWatchLogsCollector` (`scan_runner.py`, `ALL_AWS_SERVICES`, `docs/iam-policy.json`, `deploy/terraform/aws-scanner`), `6` declarative YAML rules (`CS-AWS-DYNAMODB-001/002`, `CS-AWS-CLOUDFRONT-001/002`, `CS-AWS-LOGS-001/002`), Checkov-clean Terraform `>= 1.5` import remediations, IaC AST patcher rules, refreshed `docs/CHECKS.md`, and Moto + read-only spy tests (`tests/unit/test_m15_collectors_and_checks.py`).
 
 ### Added

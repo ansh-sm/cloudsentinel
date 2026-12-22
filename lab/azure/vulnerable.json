@@ -1,0 +1,48 @@
+[
+  {
+    "id": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/lab-rg/providers/Microsoft.Storage/storageAccounts/cslabvulnstore",
+    "name": "cslabvulnstore",
+    "type": "Microsoft.Storage/storageAccounts",
+    "location": "eastus",
+    "properties": {
+      "allowBlobPublicAccess": true,
+      "supportsHttpsTrafficOnly": false,
+      "minimumTlsVersion": "TLS1_0",
+      "networkAcls": {
+        "defaultAction": "Allow"
+      }
+    }
+  },
+  {
+    "id": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/lab-rg/providers/Microsoft.Network/networkSecurityGroups/cs-lab-vuln-nsg",
+    "name": "cs-lab-vuln-nsg",
+    "type": "Microsoft.Network/networkSecurityGroups",
+    "location": "eastus",
+    "properties": {
+      "securityRules": [
+        {
+          "name": "AllowSSHFromInternet",
+          "properties": {
+            "direction": "Inbound",
+            "access": "Allow",
+            "protocol": "Tcp",
+            "sourceAddressPrefix": "Internet",
+            "destinationPortRange": "22",
+            "priority": 100
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/lab-rg/providers/Microsoft.KeyVault/vaults/cs-lab-vuln-kv",
+    "name": "cs-lab-vuln-kv",
+    "type": "Microsoft.KeyVault/vaults",
+    "location": "eastus",
+    "properties": {
+      "enableSoftDelete": true,
+      "enablePurgeProtection": false,
+      "publicNetworkAccess": "Enabled"
+    }
+  }
+]

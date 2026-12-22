@@ -63,6 +63,7 @@ from cloudsentinel.reporting import (
 )
 from cloudsentinel.scan_runner import (
     run_aws_scan,
+    run_azure_scan,
     run_cross_layer_scan,
     run_kubernetes_scan,
     run_tfplan_scan,
@@ -196,7 +197,7 @@ def scan(
         str,
         typer.Option(
             "--provider",
-            help="Target provider: aws, kubernetes, tfplan, or cross-layer.",
+            help="Target provider: aws, azure, kubernetes, tfplan, or cross-layer.",
         ),
     ] = "aws",
     manifests: Annotated[
@@ -210,6 +211,10 @@ def scan(
         Path | None,
         typer.Option("--plan", help="Path to `terraform show -json` output for --provider tfplan."),
     ] = None,
+    snapshot: Annotated[
+        Path | None,
+        typer.Option("--snapshot", help="Path to Azure ARM/Resource Graph JSON snapshot."),
+    ] = None,
 ) -> None:
     """Run a read-only security posture scan."""
     console = Console()
@@ -220,6 +225,15 @@ def scan(
             raise typer.Exit(code=2)
         try:
             result, _ = run_kubernetes_scan(manifests, suppressions_path=baseline)
+        except CloudSentinelError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+    elif prov == "azure":
+        if snapshot is None:
+            typer.echo("--snapshot <path> is required when --provider azure.", err=True)
+            raise typer.Exit(code=2)
+        try:
+            result, _ = run_azure_scan(snapshot, suppressions_path=baseline)
         except CloudSentinelError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=2) from exc

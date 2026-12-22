@@ -70,6 +70,7 @@
   - Closed remaining `policy_analyzer.py` & `mutation_test.py` AST mutants (`41/41` = `100.0%`).
   - Added `docs/index.md` & SHA-pinned `.github/workflows/docs.yml` (MkDocs Material build + opt-in Pages).
   - Expanded AWS to `18` services / `41` AWS checks (`48` total built-in checks with K8s): `DynamoDBCollector`, `CloudFrontCollector`, `CloudWatchLogsCollector`, `6` YAML checks, Checkov-clean (`392/392`) Terraform fixes, and HCL2 AST mappers/patchers.
+  - Added zero-dependency Azure ARM / Resource Graph snapshot provider pack (`ADR-0017`): `AzureSnapshotCollector`, `4` checks (`CS-AZ-STORAGE-001/002`, `CS-AZ-NSG-001`, `CS-AZ-KEYVAULT-001` -> `52` total built-in checks), `CIS_AZURE_v2` mapping, `sentinel scan --provider azure --snapshot`, and `lab/azure/{vulnerable,compliant}.json`.
 
 ## In Progress
 - None — Roadmap Sections A (`A1`–`A4`) and B (`v1.3.0` -> `v1.7.0`) shipped; awaiting maintainer approval for optional PyPI/`ghcr.io` publishing or PR `#101` workflow approval.
