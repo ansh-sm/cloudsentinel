@@ -65,6 +65,7 @@ def _normalize_containers(pod_spec: dict[str, Any]) -> list[dict[str, Any]]:
             sc = _as_dict(c.get("securityContext"))
             caps = _as_dict(sc.get("capabilities"))
             add_caps = [str(x) for x in _as_list(caps.get("add")) if x]
+            drop_caps = [str(x) for x in _as_list(caps.get("drop")) if x]
             limits = _as_dict(_as_dict(c.get("resources")).get("limits"))
             containers.append(
                 {
@@ -77,6 +78,7 @@ def _normalize_containers(pod_spec: dict[str, Any]) -> list[dict[str, Any]]:
                     "run_as_user": sc.get("runAsUser"),
                     "read_only_root_filesystem": sc.get("readOnlyRootFilesystem"),
                     "capabilities_add": add_caps,
+                    "capabilities_drop": drop_caps,
                     "has_cpu_limit": "cpu" in limits and bool(limits.get("cpu")),
                     "has_memory_limit": "memory" in limits and bool(limits.get("memory")),
                 }

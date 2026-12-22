@@ -1,6 +1,6 @@
 # CloudSentinel Built-In Check Catalog
 
-Auto-generated from Python & YAML rule definitions (`42` built-in checks).
+Auto-generated from Python & YAML rule definitions (`43` built-in checks).
 
 | ID | Service | Severity | Category | Title | MITRE ATT&CK |
 |---|---|---|---|---|---|
@@ -46,6 +46,7 @@ Auto-generated from Python & YAML rule definitions (`42` built-in checks).
 | `CS-K8S-005` | `k8s-network` | `HIGH` | `network_exposure` | Kubernetes Service or Ingress Exposes Unencrypted or Unsegmented Traffic | T1190, T1040 |
 | `CS-K8S-006` | `k8s-workload` | `MEDIUM` | `resilience` | Kubernetes Container Lacks Resource Limits or Uses Mutable :latest Image | T1496, T1525 |
 | `CS-K8S-007` | `k8s-workload` | `MEDIUM` | `identity_access` | Kubernetes Workload Automounts ServiceAccount Token | T1552.001, T1078 |
+| `CS-K8S-009` | `k8s-workload` | `MEDIUM` | `compute` | Kubernetes Container Does Not Drop ALL Linux Capabilities | T1611, T1068 |
 
 ## Detailed Check Reference
 
@@ -404,3 +405,11 @@ Auto-generated from Python & YAML rule definitions (`42` built-in checks).
 - **Required IAM Permissions**: `filesystem:read`
 - **Compliance Mappings**: CIS_K8S: 5.1.6, ISO_27001: A.8.2 (partial), NIST_800_53: AC-6, CM-7, SOC2: CC6.1 (partial)
 - **Known False-Positive Scenarios**: Operators or controllers in kube-system legitimately calling the Kubernetes API (flagged at MEDIUM confidence).; ServiceAccount itself disables automountServiceAccountToken: false at the SA object level (not visible inside the Deployment manifest alone).
+
+### `CS-K8S-009` — Kubernetes Container Does Not Drop ALL Linux Capabilities
+
+- **Service / Severity**: `k8s-workload` / `MEDIUM`
+- **Rationale**: Linux containers inherit a default set of kernel capabilities (such as NET_RAW, CHOWN, and SYS_CHROOT) unless explicitly dropped. Dropping ALL capabilities and adding back only what is strictly required shrinks the kernel attack surface and limits post-exploitation privilege escalation.
+- **Required IAM Permissions**: `filesystem:read`
+- **Compliance Mappings**: CIS_K8S: 5.2.9, ISO_27001: A.8.9 (partial), NIST_800_53: AC-6, CM-7, SOC2: CC6.1 (partial)
+- **Known False-Positive Scenarios**: System DaemonSets or network/storage agents in kube-system that require default kernel capabilities (flagged at MEDIUM confidence).; Cluster-level admission policies (Kyverno/OPA/PSA Restricted) mutating containers to drop ALL capabilities at deploy time (not visible in a single manifest).

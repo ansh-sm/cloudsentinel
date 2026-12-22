@@ -136,6 +136,7 @@ def test_kubernetes_collector_and_checks_vulnerable_vs_compliant(tmp_path: Path)
     assert ("CS-K8S-005", "Ingress/vuln-http-ingress") in ids_by_res
     assert ("CS-K8S-006", "Deployment/vuln-api") in ids_by_res
     assert ("CS-K8S-007", "Deployment/vuln-api") in ids_by_res
+    assert ("CS-K8S-009", "Deployment/vuln-api") in ids_by_res
 
     # Compliant resources must produce zero findings
     compliant_ids = {"Deployment/hardened-api", "Role/reader-role", "Ingress/tls-ingress"}
@@ -317,3 +318,78 @@ def test_kubernetes_renderer_error_and_timeout_fail_loud(tmp_path: Path) -> None
     assert len(to_col.evaluation_issues) == 1
     assert to_col.evaluation_issues[0].reason == EvaluationReason.API_ERROR
     assert "timed out" in to_col.evaluation_issues[0].message
+
+
+def test_k8s_009_drop_all_capabilities_variants(tmp_path: Path) -> None:
+    (tmp_path / "caps.yaml").write_text(
+        """apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-caps-drop
+  namespace: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: partial-drop
+  namespace: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: worker
+          image: app:1.0.0
+          securityContext:
+            capabilities:
+              drop: ["NET_RAW"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drops-all-lower
+  namespace: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          image: app:1.0.0
+          securityContext:
+            capabilities:
+              drop: ["all"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drops-cap-all
+  namespace: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          image: app:1.0.0
+          securityContext:
+            capabilities:
+              drop: ["CAP_ALL"]
+""",
+        encoding="utf-8",
+    )
+    col = KubernetesManifestCollector(tmp_path, cluster_name="caps-test").collect()
+    assert col.evaluation_issues == ()
+    findings = evaluate_checks(col.resources, load_all_kubernetes_checks())
+    flagged = {f.resource.native_id for f in findings if f.check_id == "CS-K8S-009"}
+    assert flagged == {"Deployment/no-caps-drop", "Deployment/partial-drop"}
+    partial = next(
+        f
+        for f in findings
+        if f.check_id == "CS-K8S-009" and f.resource.native_id == "Deployment/partial-drop"
+    )
+    assert partial.metadata.compliance["CIS_K8S"] == ("5.2.9",)
+    assert partial.evidence[0].raw_facts["containers_missing_drop_all"] == ["worker"]
