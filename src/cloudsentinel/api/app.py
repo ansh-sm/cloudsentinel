@@ -25,18 +25,51 @@ from cloudsentinel.compliance import normalize_framework_key
 from cloudsentinel.core.config import ScanScope
 from cloudsentinel.core.models import (
     FindingStatus,
+    ProviderType,
     RemediationFormat,
     Resource,
     ScanResult,
     Severity,
 )
 from cloudsentinel.integrations import render_prometheus_metrics
-from cloudsentinel.remediation import TerraformRemediationGenerator
+from cloudsentinel.remediation import (
+    KubernetesRemediationGenerator,
+    TerraformRemediationGenerator,
+)
 from cloudsentinel.reporting import DashboardReporter
-from cloudsentinel.scan_runner import run_aws_scan
+from cloudsentinel.scan_runner import run_aws_scan, run_kubernetes_scan
 from cloudsentinel.storage import SQLiteScanRepository
 
 ScanRunnerFn = Callable[[ScanScope], tuple[ScanResult, dict[str, Resource]]]
+
+
+def _resolve_manifest_path(raw_path: str | None, allowed_root: Path) -> Path:
+    """Resolve and validate a Kubernetes manifest path within ``allowed_root``."""
+    if raw_path is None or not raw_path.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="manifest_path is required when provider=kubernetes.",
+        )
+    if "\x00" in raw_path:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid manifest_path.",
+        )
+    candidate = Path(raw_path)
+    resolved = (
+        candidate.resolve() if candidate.is_absolute() else (allowed_root / candidate).resolve()
+    )
+    if not resolved.is_relative_to(allowed_root):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="manifest_path must stay inside allowed manifest root.",
+        )
+    if not resolved.exists():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="manifest_path does not exist.",
+        )
+    return resolved
 
 
 def create_app(
@@ -45,16 +78,19 @@ def create_app(
     api_key: str | None = None,
     allow_insecure_no_auth: bool = False,
     scan_runner: ScanRunnerFn | None = None,
+    allowed_manifest_root: Path | None = None,
 ) -> FastAPI:
     """Create the versioned CloudSentinel FastAPI application."""
     repo = SQLiteScanRepository(db_path)
     runner: ScanRunnerFn = scan_runner or run_aws_scan
+    manifest_root = (allowed_manifest_root or Path.cwd()).resolve()
     auth_dep = build_auth_dependency(
         configured_api_key=api_key,
         allow_insecure_no_auth=allow_insecure_no_auth,
     )
     jobs: dict[str, ScanJobResponse] = {}
     generator = TerraformRemediationGenerator()
+    k8s_generator = KubernetesRemediationGenerator()
 
     app = FastAPI(
         title="CloudSentinel API",
@@ -66,6 +102,27 @@ def create_app(
         jobs[job_id] = ScanJobResponse(job_id=job_id, status="running")
         try:
             result, _ = runner(scope)
+            repo.save_scan(result)
+            jobs[job_id] = ScanJobResponse(
+                job_id=job_id,
+                status="completed",
+                scan_id=result.scan_id,
+            )
+        except Exception as exc:
+            jobs[job_id] = ScanJobResponse(
+                job_id=job_id,
+                status="failed",
+                error=type(exc).__name__,
+            )
+
+    def _run_k8s_background_scan(
+        job_id: str,
+        manifest_path: Path,
+        cluster_name: str,
+    ) -> None:
+        jobs[job_id] = ScanJobResponse(job_id=job_id, status="running")
+        try:
+            result, _ = run_kubernetes_scan(manifest_path, cluster_name=cluster_name)
             repo.save_scan(result)
             jobs[job_id] = ScanJobResponse(
                 job_id=job_id,
@@ -160,7 +217,26 @@ def create_app(
             )
 
         remediation = None
-        if generator.supports(finding.check_id, RemediationFormat.TERRAFORM):
+        if finding.resource.provider == ProviderType.KUBERNETES:
+            if k8s_generator.supports(finding.check_id, RemediationFormat.KUBERNETES_YAML):
+                raw_facts = finding.evidence[0].raw_facts if finding.evidence else {}
+                attrs: dict[str, object] = {}
+                for key in ("file_path", "start_line", "end_line", "kind", "name", "namespace"):
+                    if key in raw_facts:
+                        attrs[key] = raw_facts[key]
+                synthetic = Resource(
+                    uid=finding.resource.uid,
+                    provider=finding.resource.provider,
+                    account_id=finding.resource.account_id,
+                    region=finding.resource.region,
+                    service=finding.resource.service,
+                    resource_type=finding.resource.resource_type,
+                    native_id=finding.resource.native_id,
+                    name=finding.resource.name,
+                    attributes=attrs,
+                )
+                remediation = k8s_generator.generate(finding, synthetic)
+        elif generator.supports(finding.check_id, RemediationFormat.TERRAFORM):
             synthetic = Resource(
                 uid=finding.resource.uid,
                 provider=finding.resource.provider,
@@ -204,6 +280,25 @@ def create_app(
         req: TriggerScanRequest,
         background_tasks: BackgroundTasks,
     ) -> ScanJobResponse:
+        if req.provider == ProviderType.KUBERNETES:
+            resolved_manifest = _resolve_manifest_path(req.manifest_path, manifest_root)
+            job_id = f"job-{uuid.uuid4().hex[:12]}"
+            job = ScanJobResponse(job_id=job_id, status="queued")
+            jobs[job_id] = job
+            background_tasks.add_task(
+                _run_k8s_background_scan,
+                job_id,
+                resolved_manifest,
+                req.cluster_name,
+            )
+            return job
+
+        if req.provider != ProviderType.AWS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported provider '{req.provider.value}'.",
+            )
+
         scope = ScanScope(
             regions=req.regions,
             services=req.services or ScanScope().services,
