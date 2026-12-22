@@ -52,7 +52,7 @@
 
 - **M10 (`v1.3.0`) — In Progress**:
   - **Housekeeping (A1–A4)**: Reviewed external PR `#101`, added `.github/CODEOWNERS` + DCO `CONTRIBUTING.md` + private `SECURITY.md`, defaulted `ScanScope` to complete 15-service AWS scans with coverage % shown next to every score, and hardened Helm/Kustomize rendering with SHA256-verified Linux CI real-binary tests.
-  - **B.1 Cross-Layer Attack Paths (`PR 1`)**: Added Kubernetes `ServiceAccount` IRSA/Pod Identity correlation (`cross_layer.py`, `ADR-0013`) and chokepoint "fix one hop, kill N paths" leverage ranking.
+  - **B.1 Cross-Layer Attack Paths**: Added Kubernetes `ServiceAccount` IRSA/Pod Identity correlation (`cross_layer.py`, `ADR-0013`), chokepoint "fix one hop, kill N paths" leverage in JSON/HTML (`AttackGraphReporter`), `run_cross_layer_scan()`, `sentinel scan --provider cross-layer --manifests`, `lab/cross-layer/`, and `scripts/demo_cross_layer.py`.
   - `#97`: Offline Helm (`helm template`) & Kustomize (`kustomize build` / `kubectl kustomize`) local rendering in `KubernetesManifestCollector` (zero network calls, fail-loud `EvaluationIssue`).
   - Open `good first issue` tickets for community contributors: `#96` (MkDocs K8s guide), `#98` (`CS-K8S-008` `readOnlyRootFilesystem`), `#99` (`CS-K8S-009` drop `ALL` capabilities).
 

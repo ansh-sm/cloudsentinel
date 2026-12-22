@@ -12,6 +12,7 @@ from jinja2 import BaseLoader, Environment, StrictUndefined, TemplateNotFound
 
 from cloudsentinel.core.models import AttackGraphSummary, ScanResult
 from cloudsentinel.core.sanitizers import redact_sensitive_text, sanitize_terminal_text
+from cloudsentinel.graph import analyze_attack_path_leverage
 
 
 class _AttackGraphTemplateLoader(BaseLoader):
@@ -72,8 +73,12 @@ class AttackGraphReporter:
                 "nodes": [],
                 "edges": [],
                 "paths": [],
+                "chokepoint_leverage": [],
             }
         raw = graph.model_dump(mode="json")
+        raw["chokepoint_leverage"] = [
+            item.model_dump(mode="json") for item in analyze_attack_path_leverage(graph)
+        ]
         # Redact every string field cleanly via JSON round-trip
         redacted = json.loads(redact_sensitive_text(json.dumps(raw, sort_keys=True)))
         return {

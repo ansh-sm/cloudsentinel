@@ -112,7 +112,9 @@ def evaluate_sa_role_trust(
     """
     expected_sub = f"system:serviceaccount:{namespace}:{sa_name}"
     loc_note = f" (SA defined at {sa_location})" if sa_location else ""
-    trust_doc = role.attributes.get("assume_role_policy")
+    trust_doc = role.attributes.get("assume_role_policy_document") or role.attributes.get(
+        "assume_role_policy"
+    )
 
     if isinstance(trust_doc, dict):
         for stmt in _as_list(trust_doc.get("Statement")):

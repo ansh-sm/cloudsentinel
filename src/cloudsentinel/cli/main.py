@@ -52,7 +52,7 @@ from cloudsentinel.reporting import (
     render_remediation_plan,
     render_score_panel,
 )
-from cloudsentinel.scan_runner import run_aws_scan, run_kubernetes_scan
+from cloudsentinel.scan_runner import run_aws_scan, run_cross_layer_scan, run_kubernetes_scan
 from cloudsentinel.sdk import PLUGIN_ENTRYPOINT_GROUP, discover_entry_point_plugins
 from cloudsentinel.storage import SQLiteScanRepository, generate_baseline_yaml
 
@@ -180,11 +180,14 @@ def scan(
     ] = True,
     provider: Annotated[
         str,
-        typer.Option("--provider", help="Target provider: aws or kubernetes."),
+        typer.Option("--provider", help="Target provider: aws, kubernetes, or cross-layer."),
     ] = "aws",
     manifests: Annotated[
         Path | None,
-        typer.Option("--manifests", help="Kubernetes YAML/JSON manifest file or directory."),
+        typer.Option(
+            "--manifests",
+            help="Kubernetes YAML/JSON manifest file or directory (enables cross-layer with AWS).",
+        ),
     ] = None,
 ) -> None:
     """Run a read-only security posture scan."""
@@ -199,7 +202,10 @@ def scan(
         except CloudSentinelError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=2) from exc
-    elif prov == "aws":
+    elif prov in {"aws", "cross-layer"}:
+        if prov == "cross-layer" and manifests is None:
+            typer.echo("--manifests <path> is required when --provider cross-layer.", err=True)
+            raise typer.Exit(code=2)
         use_real_aws = aws or not localstack
         scope = _build_scope(
             aws=use_real_aws,
@@ -215,12 +221,22 @@ def scan(
             all_services=all_services,
         )
         try:
-            result, _ = run_aws_scan(scope, suppressions_path=baseline)
+            if manifests is not None:
+                result, _ = run_cross_layer_scan(
+                    scope,
+                    manifests,
+                    suppressions_path=baseline,
+                )
+            else:
+                result, _ = run_aws_scan(scope, suppressions_path=baseline)
         except CloudSentinelError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=2) from exc
     else:
-        typer.echo(f"Unsupported provider '{provider}'. Use 'aws' or 'kubernetes'.", err=True)
+        typer.echo(
+            f"Unsupported provider '{provider}'. Use 'aws', 'kubernetes', or 'cross-layer'.",
+            err=True,
+        )
         raise typer.Exit(code=2)
 
     if db is not None:
