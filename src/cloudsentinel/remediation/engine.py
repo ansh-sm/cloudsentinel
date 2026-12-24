@@ -73,7 +73,23 @@ _TEMPLATE_BY_CHECK: dict[str, str] = {
     "CS-AWS-ECS-002": "ecs_task_hardening.tf.j2",
     "CS-AWS-EKS-001": "eks_cluster_hardening.tf.j2",
     "CS-AWS-EKS-002": "eks_cluster_hardening.tf.j2",
+    "CS-AZ-STORAGE-001": "az_storage_hardening.tf.j2",
+    "CS-AZ-STORAGE-002": "az_storage_hardening.tf.j2",
+    "CS-AZ-NSG-001": "az_nsg_open_ports.tf.j2",
+    "CS-AZ-KEYVAULT-001": "az_keyvault_protection.tf.j2",  # gitleaks:allow
+    "CS-GCP-GCS-001": "gcp_gcs_hardening.tf.j2",
+    "CS-GCP-GCS-002": "gcp_gcs_hardening.tf.j2",
+    "CS-GCP-FIREWALL-001": "gcp_firewall_open_ports.tf.j2",
+    "CS-GCP-SQL-001": "gcp_sql_hardening.tf.j2",
 }
+
+
+def _az_resource_group(native_id: str) -> str:
+    parts = [p for p in native_id.split("/") if p]
+    for idx, part in enumerate(parts):
+        if part.lower() == "resourcegroups" and idx + 1 < len(parts):
+            return parts[idx + 1]
+    return "lab-rg"
 
 
 def _rds_log_exports_hcl(engine: str) -> str:
@@ -116,12 +132,13 @@ class TerraformRemediationGenerator:
 
     def supports(self, check_id: str, fmt: RemediationFormat) -> bool:
         """Return True if a Terraform/OpenTofu/CloudFormation/AWS CLI template exists."""
-        return fmt in {
-            RemediationFormat.TERRAFORM,
-            RemediationFormat.OPENTOFU,
-            RemediationFormat.CLOUDFORMATION,
-            RemediationFormat.AWSCLI,
-        } and (check_id in _TEMPLATE_BY_CHECK)
+        if check_id not in _TEMPLATE_BY_CHECK:
+            return False
+        if fmt in {RemediationFormat.TERRAFORM, RemediationFormat.OPENTOFU}:
+            return True
+        if fmt in {RemediationFormat.CLOUDFORMATION, RemediationFormat.AWSCLI}:
+            return check_id.startswith("CS-AWS-")
+        return False
 
     def generate(
         self,
@@ -964,6 +981,103 @@ class TerraformRemediationGenerator:
                     f"Run `aws eks update-cluster-config --name {cluster_name} "
                     '--logging \'{"clusterLogging":[{"types":["audit","authenticator"],'
                     '"enabled":false}]}\'`.'
+                ),
+            )
+
+        if finding.check_id in {"CS-AZ-STORAGE-001", "CS-AZ-STORAGE-002"}:
+            sname = str(resource.name or resource.native_id.split("/")[-1])
+            rg = _az_resource_group(resource.native_id)
+            return (
+                {**common, "storage_name": sname, "resource_group": rg},
+                (
+                    f"Disabling public blob access and enforcing HTTPS/TLS 1.2 + network rules "
+                    f"on Azure Storage Account '{sname}' immediately blocks anonymous blob reads "
+                    "and unencrypted HTTP clients outside approved VNets."
+                ),
+                (
+                    f"Run `az storage account update -n {sname} -g {rg} "
+                    "--allow-blob-public-access true` or relax `--default-action Allow` if "
+                    "legitimate public assets are affected."
+                ),
+            )
+
+        if finding.check_id == "CS-AZ-NSG-001":
+            nsg_name = str(resource.name or resource.native_id.split("/")[-1])
+            rg = _az_resource_group(resource.native_id)
+            return (
+                {**common, "nsg_name": nsg_name, "resource_group": rg},
+                (
+                    f"Restricting inbound NSG '{nsg_name}' management/DB rules from wildcard to "
+                    "trusted CIDR blocks will disconnect internet SSH/RDP clients not routed "
+                    "through Azure Bastion or VPN."
+                ),
+                (
+                    f"Restore the prior NSG rule in resource group '{rg}' via "
+                    "`az network nsg rule update`."
+                ),
+            )
+
+        if finding.check_id == "CS-AZ-KEYVAULT-001":
+            vname = str(resource.name or resource.native_id.split("/")[-1])
+            rg = _az_resource_group(resource.native_id)
+            return (
+                {**common, "vault_name": vname, "resource_group": rg},
+                (
+                    f"Enabling purge protection and RBAC authorization on Key Vault '{vname}' "
+                    "prevents permanent vault deletion for 90 days (irreversible while purge "
+                    "protection is active) and requires Key Vault RBAC roles on callers."
+                ),
+                (
+                    f"Assign `Key Vault Secrets User` / `Crypto User` RBAC roles on '{vname}' "
+                    f"in resource group '{rg}'; note Azure purge protection cannot be disabled "
+                    "once enabled."
+                ),
+            )
+
+        if finding.check_id in {"CS-GCP-GCS-001", "CS-GCP-GCS-002"}:
+            bkt_name = str(attrs.get("bucket_name") or resource.name or resource.native_id)
+            loc = str(attrs.get("location") or "US")
+            return (
+                {**common, "bucket_name": bkt_name, "location": loc},
+                (
+                    f"Enforcing public_access_prevention = 'enforced' and UBLA on GCS bucket "
+                    f"'{bkt_name}' immediately blocks allUsers/allAuthenticatedUsers access and "
+                    "ignores legacy object ACLs (one-way change after 90 days)."
+                ),
+                (
+                    f"Run `gcloud storage buckets update gs://{bkt_name} "
+                    "--public-access-prevention=inherited` during rollback if needed."
+                ),
+            )
+
+        if finding.check_id == "CS-GCP-FIREWALL-001":
+            fw_name = str(attrs.get("firewall_name") or resource.name or resource.native_id)
+            net = str(attrs.get("network") or "default").split("/")[-1]
+            return (
+                {**common, "firewall_name": fw_name, "network": net},
+                (
+                    f"Replacing 0.0.0.0/0 on GCP firewall '{fw_name}' with IAP/corporate CIDRs "
+                    "blocks direct public SSH/RDP/DB connections not proxied through Cloud IAP."
+                ),
+                (
+                    f"Run `gcloud compute firewall-rules update {fw_name} "
+                    "--source-ranges=<ALLOWLIST_CIDR>`."
+                ),
+            )
+
+        if finding.check_id == "CS-GCP-SQL-001":
+            inst_name = str(attrs.get("instance_name") or resource.name or resource.native_id)
+            db_ver = str(attrs.get("database_version") or "POSTGRES_15")
+            return (
+                {**common, "instance_name": inst_name, "database_version": db_ver},
+                (
+                    f"Disabling ipv4_enabled and requiring SSL on Cloud SQL '{inst_name}' moves "
+                    "connectivity onto Private Service Access VPC peering; public-IP clients must "
+                    "repoint to private IP or Cloud SQL Auth Proxy."
+                ),
+                (
+                    f"Run `gcloud sql instances patch {inst_name} --assign-ip` if emergency "
+                    "authorized-network access is required."
                 ),
             )
 

@@ -1,6 +1,6 @@
 # CloudSentinel Built-In Check Catalog
 
-Auto-generated from Python & YAML rule definitions (`56` built-in checks).
+Auto-generated from Python & YAML rule definitions (`60` built-in checks).
 
 | ID | Service | Severity | Category | Title | MITRE ATT&CK |
 |---|---|---|---|---|---|
@@ -53,6 +53,10 @@ Auto-generated from Python & YAML rule definitions (`56` built-in checks).
 | `CS-AZ-NSG-001` | `network` | `HIGH` | `network` | Azure Network Security Group Open to Internet on Sensitive Ports | T1190, T1021 |
 | `CS-AZ-STORAGE-001` | `storage` | `HIGH` | `exposure` | Azure Storage Account Allows Public Blob Access | T1530 |
 | `CS-AZ-STORAGE-002` | `storage` | `HIGH` | `encryption` | Azure Storage Account Allows Plaintext HTTP or Legacy TLS (< 1.2) | T1040, T1557 |
+| `CS-GCP-FIREWALL-001` | `compute` | `HIGH` | `network_exposure` | GCP VPC Firewall Allows Sensitive Ports From Public Internet | T1190 |
+| `CS-GCP-GCS-001` | `storage` | `CRITICAL` | `exposure` | GCS Bucket Publicly Accessible via IAM Policy | T1530 |
+| `CS-GCP-GCS-002` | `storage` | `MEDIUM` | `access_control` | GCS Bucket Lacks Uniform Bucket-Level Access | T1530 |
+| `CS-GCP-SQL-001` | `sql` | `HIGH` | `database_security` | Cloud SQL Instance Uses Open Public IP or Lacks SSL Enforcement | T1190, T1557 |
 | `CS-K8S-001` | `k8s-workload` | `CRITICAL` | `compute` | Kubernetes Container Allows Privileged Mode or Privilege Escalation | T1611, T1068 |
 | `CS-K8S-002` | `k8s-workload` | `HIGH` | `compute` | Kubernetes Workload May Run as Root (UID 0) | T1611 |
 | `CS-K8S-003` | `k8s-workload` | `HIGH` | `compute` | Kubernetes Workload Shares Host Namespace or Mounts hostPath | T1611 |
@@ -484,6 +488,38 @@ Auto-generated from Python & YAML rule definitions (`56` built-in checks).
 - **Required IAM Permissions**: `Microsoft.Storage/storageAccounts/read`
 - **Compliance Mappings**: CIS_AZURE_v2: 3.1, 3.16, ISO_27001: A.8.24, NIST_800_53: SC-8, PCI_DSS_v4: 4.2.1
 - **Known False-Positive Scenarios**: Legacy private-endpoint clients locked to TLS 1.1 during migration.
+
+### `CS-GCP-FIREWALL-001` — GCP VPC Firewall Allows Sensitive Ports From Public Internet
+
+- **Service / Severity**: `compute` / `HIGH`
+- **Rationale**: VPC ingress rules allowing 0.0.0.0/0 or ::/0 to SSH, RDP, database, or all ports expose Compute Engine instances to brute-force and lateral-movement attacks.
+- **Required IAM Permissions**: `compute.firewalls.list`
+- **Compliance Mappings**: CIS_GCP_v2: 3.6, 3.7, ISO_27001: A.8.20, NIST_800_53: SC-7, AC-4, PCI_DSS_v4: 1.3.1 (partial), SOC2: CC6.6
+- **Known False-Positive Scenarios**: HTTPS (443) and HTTP (80) ingress rules on public web/proxy tiers are excluded by default.
+
+### `CS-GCP-GCS-001` — GCS Bucket Publicly Accessible via IAM Policy
+
+- **Service / Severity**: `storage` / `CRITICAL`
+- **Rationale**: Binding allUsers or allAuthenticatedUsers on a Cloud Storage bucket exposes objects anonymously or to any authenticated Google account on the internet.
+- **Required IAM Permissions**: `storage.buckets.get`, `storage.buckets.getIamPolicy`
+- **Compliance Mappings**: CIS_GCP_v2: 5.1, ISO_27001: A.8.20, NIST_800_53: AC-3, AC-6, PCI_DSS_v4: 1.3.1 (partial), SOC2: CC6.1
+- **Known False-Positive Scenarios**: Buckets with publicAccessPrevention='enforced' blocking anonymous policy effects, or deliberately public static website/download asset buckets.
+
+### `CS-GCP-GCS-002` — GCS Bucket Lacks Uniform Bucket-Level Access
+
+- **Service / Severity**: `storage` / `MEDIUM`
+- **Rationale**: Legacy object-level ACLs bypass centralized IAM policies and Org Policy guardrails, increasing risk of accidental per-object public disclosure.
+- **Required IAM Permissions**: `storage.buckets.get`
+- **Compliance Mappings**: CIS_GCP_v2: 5.2, ISO_27001: A.8.3, NIST_800_53: AC-3, CM-6, SOC2: CC6.1
+- **Known False-Positive Scenarios**: Legacy media/object workflows explicitly requiring per-object ACL overrides.
+
+### `CS-GCP-SQL-001` — Cloud SQL Instance Uses Open Public IP or Lacks SSL Enforcement
+
+- **Service / Severity**: `sql` / `HIGH`
+- **Rationale**: Public IPv4 assignment (especially with 0.0.0.0/0 authorizedNetworks) or disabled SSL exposes database authentication and traffic to internet interception.
+- **Required IAM Permissions**: `cloudsql.instances.list`
+- **Compliance Mappings**: CIS_GCP_v2: 6.4, 6.5, 6.6, ISO_27001: A.8.20, A.8.24, NIST_800_53: SC-7, SC-8, PCI_DSS_v4: 1.3.1 (partial), 4.2.1 (partial), SOC2: CC6.6, CC6.7
+- **Known False-Positive Scenarios**: Cloud SQL Auth Proxy with public IPv4 restricted to non-wildcard office/VPN CIDRs and requireSsl=true.
 
 ### `CS-K8S-001` — Kubernetes Container Allows Privileged Mode or Privilege Escalation
 

@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict
 from cloudsentinel import __version__
 from cloudsentinel.checks.aws import load_all_aws_checks
 from cloudsentinel.checks.azure import load_all_azure_checks
+from cloudsentinel.checks.gcp import load_all_gcp_checks
 from cloudsentinel.checks.kubernetes import load_all_kubernetes_checks
 from cloudsentinel.checks.registry import evaluate_checks
 from cloudsentinel.compliance import ComplianceEngine
@@ -62,6 +63,7 @@ from cloudsentinel.providers.aws.session import (
     discover_organization_accounts,
 )
 from cloudsentinel.providers.azure import AzureSnapshotCollector
+from cloudsentinel.providers.gcp import GCPSnapshotCollector
 from cloudsentinel.providers.kubernetes import (
     KubernetesClusterCollector,
     KubernetesManifestCollector,
@@ -363,6 +365,30 @@ def run_azure_scan(
     return _finalize_scan_result(
         provider=ProviderType.AZURE,
         target_label=f"azure:{subscription_id}",
+        started=started,
+        merged_resources=collection.resources,
+        merged_issues=collection.evaluation_issues,
+        checks=checks,
+        engine=RiskEngine(),
+        suppressions_path=suppressions_path,
+        sensitive_ports=frozenset(),
+    )
+
+
+def run_gcp_scan(
+    snapshot_path: Path,
+    *,
+    project_id: str = "demo-project",
+    suppressions_path: Path | None = None,
+    checks_override: Sequence[object] | None = None,
+) -> tuple[ScanResult, dict[str, Resource]]:
+    """Execute a read-only GCP Cloud Asset Inventory JSON snapshot scan."""
+    started = datetime.now(UTC)
+    collection = GCPSnapshotCollector(snapshot_path, project_id=project_id).collect()
+    checks = tuple(checks_override) if checks_override is not None else load_all_gcp_checks()
+    return _finalize_scan_result(
+        provider=ProviderType.GCP,
+        target_label=f"gcp:{project_id}",
         started=started,
         merged_resources=collection.resources,
         merged_issues=collection.evaluation_issues,

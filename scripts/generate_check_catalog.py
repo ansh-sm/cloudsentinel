@@ -6,6 +6,7 @@ from pathlib import Path
 
 from cloudsentinel.checks.aws import load_all_aws_checks
 from cloudsentinel.checks.azure import load_all_azure_checks
+from cloudsentinel.checks.gcp import load_all_gcp_checks
 from cloudsentinel.checks.kubernetes import load_all_kubernetes_checks
 from cloudsentinel.core.interfaces import CheckPlugin
 
@@ -17,6 +18,7 @@ def render_catalog() -> str:
         for c in (
             *load_all_aws_checks(include_plugins=False),
             *load_all_azure_checks(),
+            *load_all_gcp_checks(),
             *load_all_kubernetes_checks(),
         )
         if isinstance(c, CheckPlugin)

@@ -1,0 +1,59 @@
+[
+  {
+    "name": "//storage.googleapis.com/projects/cs-lab-gcp/buckets/cs-lab-ok-gcs",
+    "assetType": "storage.googleapis.com/Bucket",
+    "location": "US",
+    "resource": {
+      "data": {
+        "name": "cs-lab-ok-gcs",
+        "location": "US",
+        "iamConfiguration": {
+          "uniformBucketLevelAccess": {"enabled": true},
+          "publicAccessPrevention": "enforced"
+        }
+      }
+    },
+    "iamPolicy": {
+      "bindings": [
+        {
+          "role": "roles/storage.objectViewer",
+          "members": ["serviceAccount:app@cs-lab-gcp.iam.gserviceaccount.com"]
+        }
+      ]
+    }
+  },
+  {
+    "name": "//compute.googleapis.com/projects/cs-lab-gcp/global/firewalls/cs-lab-ok-https",
+    "assetType": "compute.googleapis.com/Firewall",
+    "resource": {
+      "data": {
+        "name": "cs-lab-ok-https",
+        "network": "default",
+        "direction": "INGRESS",
+        "disabled": false,
+        "sourceRanges": ["0.0.0.0/0"],
+        "allowed": [
+          {"IPProtocol": "tcp", "ports": ["443"]}
+        ]
+      }
+    }
+  },
+  {
+    "name": "//sqladmin.googleapis.com/projects/cs-lab-gcp/instances/cs-lab-ok-sql",
+    "assetType": "sqladmin.googleapis.com/Instance",
+    "resource": {
+      "data": {
+        "name": "cs-lab-ok-sql",
+        "region": "us-central1",
+        "databaseVersion": "POSTGRES_15",
+        "settings": {
+          "ipConfiguration": {
+            "ipv4Enabled": false,
+            "requireSsl": true,
+            "authorizedNetworks": []
+          }
+        }
+      }
+    }
+  }
+]
