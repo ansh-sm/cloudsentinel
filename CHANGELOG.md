@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Real-AWS Test Kit & Publishing Preflight**: Added standalone Checkov-clean read-only IAM role Terraform module (`deploy/terraform/aws-readonly-role/`), `docs/REAL_AWS_TEST_KIT.md` (commands, sanitization, checklist, surprise template), `docs/RELEASING.md`, and TestPyPI-first OIDC Trusted Publishing support in `.github/workflows/publish.yml` (remains disabled until maintainer opt-in).
 - **Safe `k8s-cluster` Bearer Token Input (`--token-env` / `--token-stdin`) & Score Coverage Line**: `resolve_k8s_bearer_token()` allows EKS/GKE/AKS short-lived tokens via `CLOUDSENTINEL_K8S_TOKEN` or stdin while ignoring `user.exec` plugins (never executing commands), documented in `docs/K8S_CLUSTER.md`; `render_score_panel` displays `covers X/Y services, N unevaluated`.
 
 ## [1.9.0] - 2026-12-24
