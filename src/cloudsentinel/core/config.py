@@ -26,6 +26,8 @@ ALL_AWS_SERVICES: tuple[str, ...] = (
     "sqs",
     "elbv2",
     "ecr",
+    "ecs",
+    "eks",
     "config",
     "guardduty",
     "dynamodb",

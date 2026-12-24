@@ -684,6 +684,70 @@ def main() -> int:
                 },
             ),
         ),
+        (
+            by_id["CS-AWS-ECS-001"],
+            _res(
+                "ecs",
+                "aws_ecs_task_definition",
+                "demo-priv-task:1",
+                {
+                    "task_definition_arn": (
+                        "arn:aws:ecs:us-east-1:123456789012:task-definition/demo-priv-task:1"
+                    ),
+                    "family": "demo-priv-task",
+                    "revision": 1,
+                    "container_names": ["api"],
+                    "has_privileged_container": True,
+                    "has_plaintext_secrets": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-ECS-002"],
+            _res(
+                "ecs",
+                "aws_ecs_task_definition",
+                "demo-secret-task:1",
+                {
+                    "task_definition_arn": (
+                        "arn:aws:ecs:us-east-1:123456789012:task-definition/demo-secret-task:1"
+                    ),
+                    "family": "demo-secret-task",
+                    "revision": 1,
+                    "container_names": ["worker"],
+                    "has_privileged_container": False,
+                    "has_plaintext_secrets": True,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-EKS-001"],
+            _res(
+                "eks",
+                "aws_eks_cluster",
+                "demo-public-eks",
+                {
+                    "cluster_name": "demo-public-eks",
+                    "endpoint_public_access": True,
+                    "open_public_access": True,
+                    "audit_and_auth_logging_enabled": True,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-EKS-002"],
+            _res(
+                "eks",
+                "aws_eks_cluster",
+                "demo-unlogged-eks",
+                {
+                    "cluster_name": "demo-unlogged-eks",
+                    "endpoint_public_access": False,
+                    "open_public_access": False,
+                    "audit_and_auth_logging_enabled": False,
+                },
+            ),
+        ),
     ]
 
     lambda_admin_role = _res(

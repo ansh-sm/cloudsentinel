@@ -36,8 +36,8 @@ from cloudsentinel.storage import SQLiteScanRepository
 
 
 def test_all_builtin_checks_use_canonical_compliance_frameworks() -> None:
-    checks = load_all_aws_checks()
-    assert len(checks) == 41
+    checks = load_all_aws_checks(include_plugins=False)
+    assert len(checks) == 45
     allowed = set(FRAMEWORK_DISPLAY_NAMES.keys())
     for chk in checks:
         meta: CheckMetadata = chk.metadata  # type: ignore[attr-defined]

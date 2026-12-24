@@ -1,6 +1,6 @@
 # CloudSentinel Built-In Check Catalog
 
-Auto-generated from Python & YAML rule definitions (`52` built-in checks).
+Auto-generated from Python & YAML rule definitions (`56` built-in checks).
 
 | ID | Service | Severity | Category | Title | MITRE ATT&CK |
 |---|---|---|---|---|---|
@@ -17,6 +17,10 @@ Auto-generated from Python & YAML rule definitions (`52` built-in checks).
 | `CS-AWS-EC2-004` | `ec2` | `HIGH` | `network_exposure` | Running EC2 Instance Has Public IPv4 Exposed via Permissive Security Group | T1190, T1133 |
 | `CS-AWS-ECR-001` | `ecr` | `MEDIUM` | `container_security` | ECR Repository Lacks Tag Immutability or Scan-on-Push | T1525, T1195.002 |
 | `CS-AWS-ECR-002` | `ecr` | `HIGH` | `exposure` | ECR Repository Policy Permits Public Access | T1190, T1530 |
+| `CS-AWS-ECS-001` | `ecs` | `HIGH` | `container_security` | ECS Task Definition Uses Privileged Container | T1611 |
+| `CS-AWS-ECS-002` | `ecs` | `HIGH` | `secrets` | ECS Task Definition Passes Secrets in Plaintext Environment Variables | T1552.001 |
+| `CS-AWS-EKS-001` | `eks` | `HIGH` | `network_exposure` | EKS Cluster API Endpoint Publicly Accessible From 0.0.0.0/0 | T1190 |
+| `CS-AWS-EKS-002` | `eks` | `MEDIUM` | `logging_monitoring` | EKS Control-Plane Audit and Authenticator Logging Disabled | T1562.008 |
 | `CS-AWS-ELB-001` | `elbv2` | `MEDIUM` | `data_protection` | Application Load Balancer HTTP Listener Lacks HTTPS Redirect | T1040 |
 | `CS-AWS-ELB-002` | `elbv2` | `HIGH` | `encryption` | Load Balancer Uses Deprecated TLS Security Policy (< TLS 1.2) | T1040, T1557 |
 | `CS-AWS-GUARDDUTY-001` | `guardduty` | `MEDIUM` | `threat_detection` | Amazon GuardDuty Not Enabled in Region | T1562.001 |
@@ -172,6 +176,42 @@ Auto-generated from Python & YAML rule definitions (`52` built-in checks).
 - **Required IAM Permissions**: `ecr:DescribeRepositories`, `ecr:GetRepositoryPolicy`
 - **Compliance Mappings**: AWS_FSBP: ECR.3 (partial), ISO_27001: A.8.20 (partial), NIST_800_53: AC-3, PCI_DSS_v4: 1.2.1 (partial), SOC2: CC6.6
 - **Known False-Positive Scenarios**: Public open-source container images intentionally distributed via private ECR with policy Conditions.
+
+### `CS-AWS-ECS-001` — ECS Task Definition Uses Privileged Container
+
+- **Service / Severity**: `ecs` / `HIGH`
+- **Rationale**: Containers launched with privileged=true disable Linux kernel isolation and gain near-root capabilities on the underlying ECS container host, enabling container escape if compromised.
+
+- **Required IAM Permissions**: `ecs:ListTaskDefinitions`, `ecs:DescribeTaskDefinition`
+- **Compliance Mappings**: AWS_FSBP: ECS.4, CIS_AWS_v3: 5.1 (partial), ISO_27001: A.8.9, NIST_800_53: AC-6, CM-7, PCI_DSS_v4: 2.2.4 (partial), SOC2: CC6.1
+- **Known False-Positive Scenarios**: Legacy EC2-backed CI build runners or host-level security agents explicitly requiring kernel capabilities.
+
+### `CS-AWS-ECS-002` — ECS Task Definition Passes Secrets in Plaintext Environment Variables
+
+- **Service / Severity**: `ecs` / `HIGH`
+- **Rationale**: Secret-bearing environment variable names placed in containerDefinitions.environment are readable via DescribeTaskDefinition, ECS Console, and CloudTrail metadata rather than injected securely at runtime.
+
+- **Required IAM Permissions**: `ecs:ListTaskDefinitions`, `ecs:DescribeTaskDefinition`
+- **Compliance Mappings**: AWS_FSBP: ECS.11 (partial), ISO_27001: A.8.24, NIST_800_53: IA-5, SC-28, PCI_DSS_v4: 3.5.1 (partial), SOC2: CC6.1
+- **Known False-Positive Scenarios**: Non-sensitive feature flags or secret reference names whose values contain non-secret pointers.
+
+### `CS-AWS-EKS-001` — EKS Cluster API Endpoint Publicly Accessible From 0.0.0.0/0
+
+- **Service / Severity**: `eks` / `HIGH`
+- **Rationale**: Exposing the Kubernetes control-plane API endpoint to 0.0.0.0/0 allows internet attackers to probe cluster APIs, brute-force RBAC/tokens, and exploit Kubernetes API server vulnerabilities.
+
+- **Required IAM Permissions**: `eks:ListClusters`, `eks:DescribeCluster`
+- **Compliance Mappings**: AWS_FSBP: EKS.1, CIS_AWS_v3: 4.1 (partial), ISO_27001: A.8.20, NIST_800_53: AC-3, SC-7, PCI_DSS_v4: 1.3.1 (partial), SOC2: CC6.6
+- **Known False-Positive Scenarios**: Intentionally public GitOps/CI endpoints protected by short-lived OIDC/IAM auth and strict CIDR allowlists.
+
+### `CS-AWS-EKS-002` — EKS Control-Plane Audit and Authenticator Logging Disabled
+
+- **Service / Severity**: `eks` / `MEDIUM`
+- **Rationale**: Without EKS control-plane audit and authenticator logs enabled, Kubernetes API requests, RBAC escalations, and pod exec sessions leave no forensic trail in CloudWatch Logs.
+
+- **Required IAM Permissions**: `eks:ListClusters`, `eks:DescribeCluster`
+- **Compliance Mappings**: AWS_FSBP: EKS.8 (partial), ISO_27001: A.8.15, NIST_800_53: AU-2, AU-12, PCI_DSS_v4: 10.2.1 (partial), SOC2: CC7.2
+- **Known False-Positive Scenarios**: Ephemeral developer test clusters collecting audit telemetry exclusively through in-cluster agents.
 
 ### `CS-AWS-ELB-001` — Application Load Balancer HTTP Listener Lacks HTTPS Redirect
 
@@ -435,7 +475,7 @@ Auto-generated from Python & YAML rule definitions (`52` built-in checks).
 - **Rationale**: Enabling allowBlobPublicAccess allows anonymous unauthenticated HTTP reads of blobs and containers across the Storage Account.
 - **Required IAM Permissions**: `Microsoft.Storage/storageAccounts/read`
 - **Compliance Mappings**: CIS_AZURE_v2: 3.15, ISO_27001: A.8.20, NIST_800_53: AC-3, AC-6, PCI_DSS_v4: 1.3.1 (partial), SOC2: CC6.1
-- **Known False-Positive Scenarios**: Public static-website or CDN asset origin containers intentionally serving public blobs.
+- **Known False-Positive Scenarios**: Public static-website or CDN origin containers intentionally serving public blobs.
 
 ### `CS-AZ-STORAGE-002` — Azure Storage Account Allows Plaintext HTTP or Legacy TLS (< 1.2)
 

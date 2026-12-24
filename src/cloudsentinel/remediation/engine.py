@@ -69,6 +69,10 @@ _TEMPLATE_BY_CHECK: dict[str, str] = {
     "CS-AWS-CLOUDFRONT-002": "cloudfront_hardening.tf.j2",
     "CS-AWS-LOGS-001": "logs_hardening.tf.j2",
     "CS-AWS-LOGS-002": "logs_hardening.tf.j2",
+    "CS-AWS-ECS-001": "ecs_task_hardening.tf.j2",
+    "CS-AWS-ECS-002": "ecs_task_hardening.tf.j2",
+    "CS-AWS-EKS-001": "eks_cluster_hardening.tf.j2",
+    "CS-AWS-EKS-002": "eks_cluster_hardening.tf.j2",
 }
 
 
@@ -894,6 +898,73 @@ class TerraformRemediationGenerator:
                     "key policy to grant `logs.<region>.amazonaws.com` Encrypt/Decrypt access."
                 ),
                 f"Run `aws logs disassociate-kms-key --log-group-name {lg_name}`.",
+            )
+
+        if finding.check_id in {"CS-AWS-ECS-001", "CS-AWS-ECS-002"}:
+            family = str(attrs.get("family") or resource.native_id.split(":")[0])
+            td_arn = str(attrs.get("task_definition_arn") or resource.native_id)
+            cnames = attrs.get("container_names") or []
+            cname = str(cnames[0]) if isinstance(cnames, list) and cnames else "app"
+            ctx_ecs = {
+                **common,
+                "family": family,
+                "task_definition_arn": td_arn,
+                "container_name": cname,
+            }
+            if finding.check_id == "CS-AWS-ECS-001":
+                return (
+                    ctx_ecs,
+                    (
+                        f"Setting privileged = false and readonlyRootFilesystem = true on ECS task"
+                        f" '{family}' drops host-level kernel capabilities; workloads needing"
+                        " host device mounts or runtime /tmp writes will need explicit volumes."
+                    ),
+                    (
+                        f"Roll back ECS service deployment to the previous task definition "
+                        f"revision in family '{family}'."
+                    ),
+                )
+            return (
+                ctx_ecs,
+                (
+                    f"Migrating plaintext secret environment keys in ECS task '{family}' to "
+                    "Secrets Manager valueFrom requires the ECS execution role to allow "
+                    "secretsmanager:GetSecretValue on the referenced secret ARN."
+                ),
+                (
+                    f"Roll back ECS service deployment to the prior task definition revision in "
+                    f"family '{family}'."
+                ),
+            )
+
+        if finding.check_id in {"CS-AWS-EKS-001", "CS-AWS-EKS-002"}:
+            cluster_name = str(attrs.get("cluster_name") or resource.name or resource.native_id)
+            ctx_eks = {**common, "cluster_name": cluster_name}
+            if finding.check_id == "CS-AWS-EKS-001":
+                return (
+                    ctx_eks,
+                    (
+                        f"Disabling endpoint_public_access on EKS cluster '{cluster_name}' cuts "
+                        "off public kubectl/CI access unless traffic routes via VPC VPN/bastion "
+                        "or private GitHub/self-hosted runners."
+                    ),
+                    (
+                        f"Run `aws eks update-cluster-config --name {cluster_name} "
+                        "--resources-vpc-config endpointPublicAccess=true,"
+                        "publicAccessCidrs=<ALLOWLIST_CIDR>/32`."
+                    ),
+                )
+            return (
+                ctx_eks,
+                (
+                    f"Enabling all EKS control-plane logs on '{cluster_name}' emits audit and "
+                    "authenticator streams to CloudWatch Logs (standard CloudWatch ingestion cost)."
+                ),
+                (
+                    f"Run `aws eks update-cluster-config --name {cluster_name} "
+                    '--logging \'{"clusterLogging":[{"types":["audit","authenticator"],'
+                    '"enabled":false}]}\'`.'
+                ),
             )
 
         raise RemediationRenderError(

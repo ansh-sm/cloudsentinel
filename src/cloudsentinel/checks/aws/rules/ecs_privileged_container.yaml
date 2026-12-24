@@ -1,0 +1,48 @@
+id: CS-AWS-ECS-001
+title: ECS Task Definition Uses Privileged Container
+provider: aws
+service: ecs
+resource_type: aws_ecs_task_definition
+category: container_security
+severity: HIGH
+confidence: HIGH
+rationale: >
+  Containers launched with privileged=true disable Linux kernel isolation and gain near-root
+  capabilities on the underlying ECS container host, enabling container escape if compromised.
+finding_title: ECS task definition enables privileged container mode
+source_api: ecs:DescribeTaskDefinition
+evidence_summary: One or more containerDefinitions set privileged=true.
+references:
+  - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html#container_definition_security
+compliance:
+  AWS_FSBP:
+    - "ECS.4"
+  CIS_AWS_v3:
+    - "5.1 (partial)"
+  NIST_800_53:
+    - "AC-6"
+    - "CM-7"
+  SOC2:
+    - "CC6.1"
+  PCI_DSS_v4:
+    - "2.2.4 (partial)"
+  ISO_27001:
+    - "A.8.9"
+mitre_attack:
+  - T1611
+required_permissions:
+  - ecs:ListTaskDefinitions
+  - ecs:DescribeTaskDefinition
+false_positive_scenarios:
+  - Legacy EC2-backed CI build runners or host-level security agents explicitly requiring kernel capabilities.
+when:
+  field: has_privileged_container
+  equals: true
+false_positive_if:
+  - when:
+      field: tags.Environment
+      in:
+        - dev
+        - sandbox
+    confidence: MEDIUM
+    note: Task definition is tagged dev/sandbox; verify privileged container escape impact before production promotion.

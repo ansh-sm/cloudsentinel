@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **ECS & EKS Read-Only Collectors & Checks (`20` AWS Services / `45` AWS / `56` Total Built-In Checks)**: Add strictly read-only `ECSCollector` & `EKSCollector` (`src/cloudsentinel/providers/aws/collectors/ecs_eks.py`, never persisting secret env values), `4` declarative YAML rules (`CS-AWS-ECS-001`, `CS-AWS-ECS-002`, `CS-AWS-EKS-001`, `CS-AWS-EKS-002`), Checkov-clean Terraform `>= 1.5` (`ecs_task_hardening.tf.j2`, `eks_cluster_hardening.tf.j2`) + CloudFormation + AWS CLI remediations, IaC AST patcher rules (`aws_eks_cluster`), least-privilege `docs/iam-policy.json` & `deploy/terraform/aws-scanner` updates, refreshed `docs/CHECKS.md`, and Moto/spy/mock unit tests (`tests/unit/test_m16_ecs_eks.py`).
 - **Multi-Format Remediation (`AWSCLI` & `CLOUDFORMATION`)**: Add `render_awscli_remediation` (shlex-quoted AWS CLI v2 one-liners with dry-run headers) and `render_cloudformation_remediation` (YAML-validated CloudFormation templates) in `src/cloudsentinel/remediation/formats.py`, wired across `TerraformRemediationGenerator`, `sentinel fix --format awscli|cloudformation`, and MCP `get_fix`.
 
 ## [1.8.0] - 2026-12-23

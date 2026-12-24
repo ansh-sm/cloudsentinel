@@ -457,6 +457,33 @@ class IaCPatchGenerator:
             )
             note = f"Set TLSv1.2_2021 minimum protocol version in {target.address}"
 
+        elif chk == "CS-AWS-EKS-001" and target.resource_type == "aws_eks_cluster":
+            patched_lines = _upsert_subblock_attr(
+                orig_lines,
+                target.start_line,
+                target.end_line,
+                "vpc_config",
+                "endpoint_public_access",
+                "false",
+                [
+                    "  vpc_config {",
+                    "    endpoint_private_access = true",
+                    "    endpoint_public_access  = false",
+                    "  }",
+                ],
+            )
+            note = f"Disabled public EKS API endpoint in {target.address}"
+
+        elif chk == "CS-AWS-EKS-002" and target.resource_type == "aws_eks_cluster":
+            patched_lines = _upsert_attribute_in_block(
+                orig_lines,
+                target.start_line,
+                target.end_line,
+                "enabled_cluster_log_types",
+                '["api", "audit", "authenticator", "controllerManager", "scheduler"]',
+            )
+            note = f"Enabled full EKS control-plane logging in {target.address}"
+
         if patched_lines is None or patched_lines == orig_lines:
             return None
 
