@@ -1,4 +1,4 @@
-# Prepared external distribution workflow for PyPI (OIDC Trusted Publishing) and GHCR (Cosign + SBOM + SLSA).
+# Prepared external distribution workflow for TestPyPI / PyPI (OIDC Trusted Publishing) and GHCR (Cosign + SBOM + SLSA).
 # Explicitly DISABLED by default: requires manual workflow_dispatch + confirm_external_publish=true
 # AND repository variable ENABLE_EXTERNAL_PUBLISH == 'true'.
 
@@ -8,10 +8,18 @@ on:
   workflow_dispatch:
     inputs:
       confirm_external_publish:
-        description: "Confirm publishing to PyPI / GHCR (requires vars.ENABLE_EXTERNAL_PUBLISH == 'true')"
+        description: "Confirm publishing to TestPyPI / PyPI / GHCR (requires vars.ENABLE_EXTERNAL_PUBLISH == 'true')"
         required: true
         type: boolean
         default: false
+      target_repository:
+        description: "Package index target (always test on testpypi first)"
+        required: true
+        type: choice
+        default: "testpypi"
+        options:
+          - "testpypi"
+          - "pypi"
       release_ref:
         description: "Git ref/tag to build and publish"
         required: false
@@ -21,11 +29,10 @@ on:
 permissions: {}
 
 jobs:
-  publish-pypi:
-    name: PyPI OIDC Trusted Publish + Sigstore + SBOM
+  build-and-sign:
+    name: Build Wheel, sdist, Twine Check, SBOM & Cosign
     if: ${{ inputs.confirm_external_publish == true && vars.ENABLE_EXTERNAL_PUBLISH == 'true' }}
     runs-on: ubuntu-latest
-    environment: pypi
     permissions:
       contents: read
       id-token: write
@@ -42,12 +49,13 @@ jobs:
           python-version: "3.12"
           enable-cache: true
 
-      - name: Build wheel, sdist, and CycloneDX SBOM
+      - name: Build distributions, verify metadata, and generate CycloneDX SBOM
         shell: bash
         run: |
           uv build
+          uvx --from twine@6.2.0 twine check dist/*
           uv export --no-dev --no-emit-project --format requirements-txt -o /tmp/requirements.txt
-          uvx --from cyclonedx-bom cyclonedx-py requirements /tmp/requirements.txt --of json -o dist/cloudsentinel-sbom.cdx.json
+          uvx --from cyclonedx-bom@7.2.2 cyclonedx-py requirements /tmp/requirements.txt --of json -o dist/cloudsentinel-sbom.cdx.json
 
       - name: Install Sigstore Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -63,6 +71,47 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: "dist/*"
+
+      - name: Upload signed distributions for publish jobs
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d196a05b # v7.0.1
+        with:
+          name: signed-dist
+          path: dist/
+
+  publish-testpypi:
+    name: TestPyPI OIDC Trusted Publish
+    needs: build-and-sign
+    if: ${{ inputs.confirm_external_publish == true && vars.ENABLE_EXTERNAL_PUBLISH == 'true' && inputs.target_repository == 'testpypi' }}
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download signed distributions
+        uses: actions/download-artifact@3e5f45b2cfb9172054b408a570e851ac6bf336cc # v8.0.1
+        with:
+          name: signed-dist
+          path: dist/
+
+      - name: Publish to TestPyPI via OIDC Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish-pypi:
+    name: PyPI OIDC Trusted Publish
+    needs: build-and-sign
+    if: ${{ inputs.confirm_external_publish == true && vars.ENABLE_EXTERNAL_PUBLISH == 'true' && inputs.target_repository == 'pypi' }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download signed distributions
+        uses: actions/download-artifact@3e5f45b2cfb9172054b408a570e851ac6bf336cc # v8.0.1
+        with:
+          name: signed-dist
+          path: dist/
 
       - name: Publish to PyPI via OIDC Trusted Publishing
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
@@ -97,21 +146,32 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=tag
+            type=semver,pattern={{version}}
+            type=sha
 
       - name: Build and push multi-arch container image
         id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        uses: docker/build-push-action@a8880290eb8ec2e235c04954791093524317bb2d # v7.1.0
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          provenance: true
-          sbom: true
 
       - name: Install Sigstore Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
-      - name: Sign GHCR container digest with Cosign
+      - name: Sign container digest with Cosign
         shell: bash
-        run: cosign sign --yes "ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}"
+        run: |
+          cosign sign --yes "ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}"
+
+      - name: Attest container SLSA provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
