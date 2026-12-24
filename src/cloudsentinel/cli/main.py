@@ -65,6 +65,7 @@ from cloudsentinel.scan_runner import (
     run_aws_scan,
     run_azure_scan,
     run_cross_layer_scan,
+    run_k8s_cluster_scan,
     run_kubernetes_scan,
     run_tfplan_scan,
 )
@@ -197,7 +198,7 @@ def scan(
         str,
         typer.Option(
             "--provider",
-            help="Target provider: aws, azure, kubernetes, tfplan, or cross-layer.",
+            help="Target provider: aws, azure, kubernetes, k8s-cluster, tfplan, or cross-layer.",
         ),
     ] = "aws",
     manifests: Annotated[
@@ -206,6 +207,21 @@ def scan(
             "--manifests",
             help="Kubernetes YAML/JSON manifest file or directory (enables cross-layer with AWS).",
         ),
+    ] = None,
+    kubeconfig: Annotated[
+        Path | None,
+        typer.Option(
+            "--kubeconfig",
+            help="Path to kubeconfig YAML for read-only live --provider k8s-cluster scans.",
+        ),
+    ] = None,
+    kube_context: Annotated[
+        str | None,
+        typer.Option("--kube-context", help="Kubeconfig context name for k8s-cluster scans."),
+    ] = None,
+    namespace: Annotated[
+        str | None,
+        typer.Option("--namespace", help="Optional Kubernetes namespace filter for k8s-cluster."),
     ] = None,
     plan: Annotated[
         Path | None,
@@ -225,6 +241,20 @@ def scan(
             raise typer.Exit(code=2)
         try:
             result, _ = run_kubernetes_scan(manifests, suppressions_path=baseline)
+        except CloudSentinelError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+    elif prov == "k8s-cluster":
+        if kubeconfig is None:
+            typer.echo("--kubeconfig <path> is required when --provider k8s-cluster.", err=True)
+            raise typer.Exit(code=2)
+        try:
+            result, _ = run_k8s_cluster_scan(
+                kubeconfig,
+                context_name=kube_context,
+                namespace=namespace,
+                suppressions_path=baseline,
+            )
         except CloudSentinelError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=2) from exc
@@ -280,7 +310,7 @@ def scan(
         typer.echo(
             (
                 f"Unsupported provider '{provider}'. "
-                "Use 'aws', 'kubernetes', 'tfplan', or 'cross-layer'."
+                "Use 'aws', 'azure', 'kubernetes', 'k8s-cluster', 'tfplan', or 'cross-layer'."
             ),
             err=True,
         )

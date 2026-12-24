@@ -62,7 +62,10 @@ from cloudsentinel.providers.aws.session import (
     discover_organization_accounts,
 )
 from cloudsentinel.providers.azure import AzureSnapshotCollector
-from cloudsentinel.providers.kubernetes import KubernetesManifestCollector
+from cloudsentinel.providers.kubernetes import (
+    KubernetesClusterCollector,
+    KubernetesManifestCollector,
+)
 from cloudsentinel.providers.tfplan import TerraformPlanCollector
 from cloudsentinel.scoring import RiskEngine
 from cloudsentinel.storage.baseline import apply_suppressions, load_suppression_entries
@@ -302,6 +305,40 @@ def run_kubernetes_scan(
     return _finalize_scan_result(
         provider=ProviderType.KUBERNETES,
         target_label=f"k8s:{cluster_name}",
+        started=started,
+        merged_resources=collection.resources,
+        merged_issues=collection.evaluation_issues,
+        checks=checks,
+        engine=RiskEngine(),
+        suppressions_path=suppressions_path,
+        sensitive_ports=frozenset(),
+    )
+
+
+def run_k8s_cluster_scan(
+    kubeconfig_path: Path,
+    *,
+    context_name: str | None = None,
+    namespace: str | None = None,
+    cluster_name: str | None = None,
+    suppressions_path: Path | None = None,
+    checks_override: Sequence[object] | None = None,
+    http_get: object | None = None,
+) -> tuple[ScanResult, dict[str, Resource]]:
+    """Execute a strictly read-only live Kubernetes API scan using kubeconfig."""
+    started = datetime.now(UTC)
+    collection = KubernetesClusterCollector(
+        kubeconfig_path,
+        context_name=context_name,
+        namespace=namespace,
+        cluster_name=cluster_name,
+        http_get=http_get,  # type: ignore[arg-type]
+    ).collect()
+    checks = tuple(checks_override) if checks_override is not None else load_all_kubernetes_checks()
+    label_cluster = cluster_name or context_name or "live-cluster"
+    return _finalize_scan_result(
+        provider=ProviderType.KUBERNETES,
+        target_label=f"k8s-cluster:{label_cluster}",
         started=started,
         merged_resources=collection.resources,
         merged_issues=collection.evaluation_issues,
