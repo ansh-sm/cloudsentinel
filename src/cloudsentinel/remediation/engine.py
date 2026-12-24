@@ -21,6 +21,10 @@ from cloudsentinel.core.models import (
 from cloudsentinel.core.sanitizers import sanitize_hcl_string, sanitize_tf_identifier
 from cloudsentinel.iac.models import IacIndexResult
 from cloudsentinel.iac.patcher import IaCPatchGenerator
+from cloudsentinel.remediation.formats import (
+    render_awscli_remediation,
+    render_cloudformation_remediation,
+)
 from cloudsentinel.remediation.preflight import run_preflight_checks
 
 _TEMPLATE_BY_CHECK: dict[str, str] = {
@@ -107,10 +111,13 @@ class TerraformRemediationGenerator:
         self._env.filters["tf_id"] = lambda v: sanitize_tf_identifier(str(v))
 
     def supports(self, check_id: str, fmt: RemediationFormat) -> bool:
-        """Return True if a Terraform template exists for check_id."""
-        return fmt in {RemediationFormat.TERRAFORM, RemediationFormat.OPENTOFU} and (
-            check_id in _TEMPLATE_BY_CHECK
-        )
+        """Return True if a Terraform/OpenTofu/CloudFormation/AWS CLI template exists."""
+        return fmt in {
+            RemediationFormat.TERRAFORM,
+            RemediationFormat.OPENTOFU,
+            RemediationFormat.CLOUDFORMATION,
+            RemediationFormat.AWSCLI,
+        } and (check_id in _TEMPLATE_BY_CHECK)
 
     def generate(
         self,
@@ -119,7 +126,7 @@ class TerraformRemediationGenerator:
         fmt: RemediationFormat = RemediationFormat.TERRAFORM,
         iac_index: IaCIndex | None = None,
     ) -> RemediationPlan:
-        """Render a parameterized Terraform fix (or IaC line-level patch when indexed)."""
+        """Render a parameterized fix (Terraform, OpenTofu, CloudFormation, or AWS CLI)."""
         if not self.supports(finding.check_id, fmt):
             raise RemediationRenderError(
                 f"No remediation template for check={finding.check_id} format={fmt.value}"
@@ -127,6 +134,34 @@ class TerraformRemediationGenerator:
 
         ctx, blast_radius, rollback_hint = self._build_context(finding, resource)
         preflights = run_preflight_checks(finding.check_id, resource)
+
+        if fmt == RemediationFormat.AWSCLI:
+            return RemediationPlan(
+                finding_id=finding.finding_id,
+                check_id=finding.check_id,
+                format=fmt,
+                mode=RemediationMode.CLI,
+                code=render_awscli_remediation(finding.check_id, ctx),
+                import_block=None,
+                source_location=None,
+                blast_radius=blast_radius,
+                rollback_hint=rollback_hint,
+                preflight_checks=preflights,
+            )
+
+        if fmt == RemediationFormat.CLOUDFORMATION:
+            return RemediationPlan(
+                finding_id=finding.finding_id,
+                check_id=finding.check_id,
+                format=fmt,
+                mode=RemediationMode.STANDALONE_IMPORT,
+                code=render_cloudformation_remediation(finding.check_id, ctx),
+                import_block=None,
+                source_location=None,
+                blast_radius=blast_radius,
+                rollback_hint=rollback_hint,
+                preflight_checks=preflights,
+            )
 
         raw_index = getattr(iac_index, "index", None)
         if isinstance(raw_index, IacIndexResult):

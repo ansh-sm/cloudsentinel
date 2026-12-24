@@ -448,6 +448,13 @@ def fix(
             help="Optional local kind/k3d/minikube context for --verify server-side dry-run.",
         ),
     ] = None,
+    fix_format: Annotated[
+        str,
+        typer.Option(
+            "--format",
+            help="Remediation format: terraform, opentofu, cloudformation, awscli, k8s_yaml.",
+        ),
+    ] = "terraform",
 ) -> None:
     """Generate dry-run Terraform (>=1.5) or Kubernetes YAML fixes for detected findings."""
     if not finding_id and not all_findings:
@@ -523,13 +530,18 @@ def fix(
 
     generator = TerraformRemediationGenerator()
     k8s_generator = KubernetesRemediationGenerator()
+    try:
+        requested_fmt = RemediationFormat(fix_format.strip().lower())
+    except ValueError as exc:
+        typer.echo(f"Invalid --format {fix_format!r}.", err=True)
+        raise typer.Exit(code=2) from exc
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
 
     generated_plans: list[RemediationPlan] = []
     for f in targets:
         is_k8s = k8s_generator.supports(f.check_id, RemediationFormat.KUBERNETES_YAML)
-        if not is_k8s and not generator.supports(f.check_id, RemediationFormat.TERRAFORM):
+        if not is_k8s and not generator.supports(f.check_id, requested_fmt):
             continue
         resource: Resource | None = resources_by_uid.get(f.resource.uid)
         if resource is None:
@@ -546,7 +558,7 @@ def fix(
         if is_k8s:
             plan = k8s_generator.generate(f, resource)
         else:
-            plan = generator.generate(f, resource, iac_index=iac_index)
+            plan = generator.generate(f, resource, fmt=requested_fmt, iac_index=iac_index)
         generated_plans.append(plan)
         render_remediation_plan(console, plan)
         if iac_index is not None and iac_dir is not None:
@@ -569,8 +581,13 @@ def fix(
                     typer.echo(f"Safety rail blocked --apply: {exc}", err=True)
                     raise typer.Exit(code=2) from exc
         if out_dir is not None:
-            if plan.format == RemediationFormat.KUBERNETES_YAML:
+            if plan.format in {
+                RemediationFormat.KUBERNETES_YAML,
+                RemediationFormat.CLOUDFORMATION,
+            }:
                 suffix = ".yaml"
+            elif plan.format == RemediationFormat.AWSCLI:
+                suffix = ".sh"
             elif plan.source_location and plan.source_location.unified_diff:
                 suffix = ".patch"
             else:

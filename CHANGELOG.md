@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Multi-Format Remediation (`AWSCLI` & `CLOUDFORMATION`)**: Add `render_awscli_remediation` (shlex-quoted AWS CLI v2 one-liners with dry-run headers) and `render_cloudformation_remediation` (YAML-validated CloudFormation templates) in `src/cloudsentinel/remediation/formats.py`, wired across `TerraformRemediationGenerator`, `sentinel fix --format awscli|cloudformation`, and MCP `get_fix`.
+
 ## [1.8.0] - 2026-12-23
 
 ### Added

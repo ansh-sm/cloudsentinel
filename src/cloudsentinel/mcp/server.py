@@ -230,6 +230,11 @@ class CloudSentinelMcpServer:
                     "type": "object",
                     "properties": {
                         "finding_id": {"type": "string", "minLength": 1},
+                        "format": {
+                            "type": "string",
+                            "enum": ["terraform", "opentofu", "cloudformation", "awscli"],
+                            "default": "terraform",
+                        },
                     },
                     "required": ["finding_id"],
                     "additionalProperties": False,
@@ -322,6 +327,8 @@ class CloudSentinelMcpServer:
         finding_id = str(args.get("finding_id", "")).strip()
         if not finding_id:
             raise ValueError("finding_id is required.")
+        fmt_raw = str(args.get("format", "terraform")).strip().lower()
+        target_fmt = RemediationFormat(fmt_raw)
         finding = next((f for f in self._scan.findings if f.finding_id == finding_id), None)
         if finding is None:
             raise LookupError(f"Finding '{finding_id}' not found in loaded scan.")
@@ -347,7 +354,7 @@ class CloudSentinelMcpServer:
                     attributes=attrs,
                 )
                 remediation = self._k8s_gen.generate(finding, synthetic)
-        elif self._tf_gen.supports(finding.check_id, RemediationFormat.TERRAFORM):
+        elif self._tf_gen.supports(finding.check_id, target_fmt):
             synthetic = Resource(
                 uid=finding.resource.uid,
                 provider=finding.resource.provider,
@@ -359,7 +366,7 @@ class CloudSentinelMcpServer:
                 name=finding.resource.name,
                 attributes=raw_facts,
             )
-            remediation = self._tf_gen.generate(finding, synthetic)
+            remediation = self._tf_gen.generate(finding, synthetic, fmt=target_fmt)
 
         return {
             "scan_id": self._scan.scan_id,
