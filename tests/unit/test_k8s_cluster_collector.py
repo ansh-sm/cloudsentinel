@@ -246,3 +246,72 @@ def test_cli_scan_k8s_cluster_requires_kubeconfig_and_scans_mocked(
     payload = json.loads(res.stdout)
     assert payload["provider"] == "kubernetes"
     assert payload["score"]["overall"] == 100.0
+
+
+def test_k8s_cluster_token_env_and_stdin_override_exec_safely(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    exec_kc = _write_kubeconfig(
+        tmp_path / "eks-exec.yaml",
+        exec_cfg={"apiVersion": "client.authentication.k8s.io/v1beta1", "command": "aws"},
+    )
+    seen_headers: list[str] = []
+
+    def fake_get(url: str, headers: dict[str, str], ssl_ctx: Any) -> tuple[int, dict[str, Any]]:
+        del url, ssl_ctx
+        seen_headers.append(headers.get("Authorization", ""))
+        return 200, {"metadata": {}, "items": []}
+
+    monkeypatch.setattr(
+        "cloudsentinel.providers.kubernetes.cluster_collector._default_http_get",
+        fake_get,
+    )
+    runner = CliRunner()
+
+    # 1. Explicit --token-env overrides exec safely without executing `aws`
+    monkeypatch.setenv("CUSTOM_EKS_TOK", "Bearer eks-short-lived-val")
+    res_env = runner.invoke(
+        app,
+        [
+            "scan",
+            "--provider",
+            "k8s-cluster",
+            "--kubeconfig",
+            str(exec_kc),
+            "--token-env",
+            "CUSTOM_EKS_TOK",
+            "--format",
+            "json",
+        ],
+    )
+    assert res_env.exit_code == 0, res_env.output
+    assert seen_headers and all(h == "Bearer eks-short-lived-val" for h in seen_headers)
+    assert "eks-short-lived-val" not in res_env.stdout
+
+    # 2. --token-stdin reads token from stdin and never persists it
+    seen_headers.clear()
+    res_stdin = runner.invoke(
+        app,
+        [
+            "scan",
+            "--provider",
+            "k8s-cluster",
+            "--kubeconfig",
+            str(exec_kc),
+            "--token-stdin",
+            "--format",
+            "json",
+        ],
+        input="stdin-short-lived-val\n",
+    )
+    assert res_stdin.exit_code == 0, res_stdin.output
+    assert seen_headers and all(h == "Bearer stdin-short-lived-val" for h in seen_headers)
+    assert "stdin-short-lived-val" not in res_stdin.stdout
+
+    # 3. Empty --token-stdin fails closed with exit code 2
+    res_empty = runner.invoke(
+        app,
+        ["scan", "--provider", "k8s-cluster", "--kubeconfig", str(exec_kc), "--token-stdin"],
+        input="   \n",
+    )
+    assert res_empty.exit_code == 2

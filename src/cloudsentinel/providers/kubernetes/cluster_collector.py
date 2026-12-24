@@ -6,16 +6,18 @@ import base64
 import json
 import os
 import ssl
+import sys
 import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import yaml
 
+from cloudsentinel.core.exceptions import ProviderConnectionError
 from cloudsentinel.core.models import (
     CollectionResult,
     EvaluationIssue,
@@ -27,9 +29,42 @@ from cloudsentinel.providers.kubernetes.collector import normalize_k8s_objects
 
 _MAX_KUBECONFIG_BYTES = 2 * 1024 * 1024  # 2 MiB cap
 _MAX_API_RESPONSE_BYTES = 10 * 1024 * 1024  # 10 MiB cap per paginated API response
+_MAX_BEARER_TOKEN_BYTES = 16 * 1024  # 16 KiB cap for OIDC/JWT bearer tokens
 _REQUEST_TIMEOUT_SEC = 10.0
 
 HttpGetFn = Callable[[str, dict[str, str], ssl.SSLContext | None], tuple[int, dict[str, Any]]]
+
+
+def resolve_k8s_bearer_token(
+    *,
+    token_env: str = "CLOUDSENTINEL_K8S_TOKEN",  # noqa: S107
+    token_stdin: bool = False,
+    stdin_stream: TextIO | None = None,
+) -> str | None:
+    """Read a short-lived Kubernetes bearer token from stdin or an environment variable."""
+    raw_token = ""
+    if token_stdin:
+        stream = stdin_stream or sys.stdin
+        raw_token = stream.read(_MAX_BEARER_TOKEN_BYTES + 1)
+        if len(raw_token) > _MAX_BEARER_TOKEN_BYTES:
+            raise ProviderConnectionError(
+                f"Bearer token from stdin exceeds {_MAX_BEARER_TOKEN_BYTES} bytes."
+            )
+        raw_token = raw_token.strip()
+        if not raw_token:
+            raise ProviderConnectionError("No bearer token received on stdin (--token-stdin).")
+    elif token_env:
+        raw_token = os.environ.get(token_env, "").strip()
+        if len(raw_token) > _MAX_BEARER_TOKEN_BYTES:
+            raise ProviderConnectionError(
+                f"Bearer token in env var '{token_env}' exceeds {_MAX_BEARER_TOKEN_BYTES} bytes."
+            )
+
+    if not raw_token:
+        return None
+    if raw_token.lower().startswith("bearer "):
+        raw_token = raw_token[7:].strip()
+    return raw_token or None
 
 
 class _KubeApiHttpError(Exception):
@@ -92,6 +127,7 @@ class KubernetesClusterCollector:
         context_name: str | None = None,
         namespace: str | None = None,
         cluster_name: str | None = None,
+        bearer_token: str | None = None,
         http_get: HttpGetFn | None = None,
         allow_insecure_localhost: bool = False,
     ) -> None:
@@ -99,6 +135,10 @@ class KubernetesClusterCollector:
         self._context_name = context_name
         self._namespace = namespace.strip() if namespace else None
         self._cluster_name_override = cluster_name
+        clean_tok = (bearer_token or "").strip()
+        if clean_tok.lower().startswith("bearer "):
+            clean_tok = clean_tok[7:].strip()
+        self._bearer_token = clean_tok or None
         self._http_get = http_get or _default_http_get
         self._allow_insecure_localhost = allow_insecure_localhost
 
@@ -170,10 +210,13 @@ class KubernetesClusterCollector:
     def _issue(
         self, reason: EvaluationReason, msg: str, *, uid: str | None = None
     ) -> EvaluationIssue:
+        cleaned = msg
+        if self._bearer_token:
+            cleaned = cleaned.replace(self._bearer_token, "***REDACTED***")
         return EvaluationIssue(
             collector="kubernetes.cluster",
             reason=reason,
-            message=redact_sensitive_text(sanitize_terminal_text(msg)),
+            message=redact_sensitive_text(sanitize_terminal_text(cleaned)),
             resource_uid=uid,
         )
 
@@ -267,15 +310,18 @@ class KubernetesClusterCollector:
                 ),
             )
 
-        # Fail closed against arbitrary command execution via untrusted kubeconfig `exec` plugins.
-        if isinstance(user_cfg, dict) and user_cfg.get("exec"):
+        # Fail closed against arbitrary command execution via untrusted kubeconfig `exec` plugins
+        # unless the caller explicitly supplies a short-lived static bearer token (env/stdin),
+        # in which case `user.exec` is ignored completely and never executed.
+        if self._bearer_token is None and isinstance(user_cfg, dict) and user_cfg.get("exec"):
             return CollectionResult(
                 resources=(),
                 evaluation_issues=(
                     self._issue(
                         EvaluationReason.NOT_SUPPORTED,
                         "Refused kubeconfig `user.exec` plugin for read-only safety; "
-                        "supply a static token or client cert context.",
+                        "pass a short-lived token via CLOUDSENTINEL_K8S_TOKEN / --token-stdin "
+                        "or use a static token/client-cert context.",
                     ),
                 ),
             )
@@ -293,7 +339,9 @@ class KubernetesClusterCollector:
             )
 
         headers: dict[str, str] = {"Accept": "application/json"}
-        if isinstance(user_cfg, dict):
+        if self._bearer_token:
+            headers["Authorization"] = f"Bearer {self._bearer_token}"
+        elif isinstance(user_cfg, dict):
             token = str(user_cfg.get("token") or "").strip()
             token_file = str(user_cfg.get("tokenFile") or "").strip()
             if token_file and not token:

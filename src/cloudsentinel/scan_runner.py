@@ -323,6 +323,7 @@ def run_k8s_cluster_scan(
     context_name: str | None = None,
     namespace: str | None = None,
     cluster_name: str | None = None,
+    bearer_token: str | None = None,
     suppressions_path: Path | None = None,
     checks_override: Sequence[object] | None = None,
     http_get: object | None = None,
@@ -334,6 +335,7 @@ def run_k8s_cluster_scan(
         context_name=context_name,
         namespace=namespace,
         cluster_name=cluster_name,
+        bearer_token=bearer_token,
         http_get=http_get,  # type: ignore[arg-type]
     ).collect()
     checks = tuple(checks_override) if checks_override is not None else load_all_kubernetes_checks()

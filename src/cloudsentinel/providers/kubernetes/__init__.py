@@ -1,6 +1,9 @@
 """Kubernetes manifest and snapshot collectors."""
 
-from cloudsentinel.providers.kubernetes.cluster_collector import KubernetesClusterCollector
+from cloudsentinel.providers.kubernetes.cluster_collector import (
+    KubernetesClusterCollector,
+    resolve_k8s_bearer_token,
+)
 from cloudsentinel.providers.kubernetes.collector import (
     KubernetesManifestCollector,
     normalize_k8s_objects,
@@ -13,4 +16,5 @@ __all__ = [
     "KubernetesClusterCollector",
     "KubernetesManifestCollector",
     "normalize_k8s_objects",
+    "resolve_k8s_bearer_token",
 ]
