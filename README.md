@@ -58,13 +58,14 @@ You can also trigger Kubernetes scans via `POST /v1/scan` (`{"provider": "kubern
 ```mermaid
 flowchart LR
     AWS["AWS / LocalStack / Organizations STS"] --> Collect["Read-Only Collectors + Standalone S3 Policy Analyzer"]
-    K8S["Kubernetes Manifests (YAML / REST /v1/scan)"] --> Collect
-    Collect --> Eval["42 Built-In Checks (35 AWS + 7 K8s) + Entry-Point Plugins"]
+    K8S["Kubernetes (Manifests / Helm / Kustomize / Live API)"] --> Collect
+    MULTI["Azure & GCP Asset Snapshots (ARM / gcloud)"] --> Collect
+    Collect --> Eval["60 Built-In Checks (45 AWS + 7 K8s + 4 Azure + 4 GCP) + Plugins"]
     Eval --> Score["Confidence Risk Engine (0-100 Grade A-F + Top-3 Fixes)"]
     Eval --> Graph["NetworkX Attack-Path & IAM PrivEsc Engine"]
-    Eval --> Comp["Compliance Engine (6 Frameworks + SHA-256 Ledger)"]
+    Eval --> Comp["Compliance Engine (7+ Frameworks + SHA-256 Ledger)"]
     Eval --> IaC["HCL2 AST Mapper & Live Drift Detector"]
-    IaC --> Fix["Terraform >=1.5 Import Blocks & Unified Diff Patcher (Dry-Run)"]
+    IaC --> Fix["Terraform/OpenTofu >=1.5, CFN, AWS CLI & K8s YAML Fixes (Dry-Run)"]
     Fix --> Verify["Targeted Re-Scan Verification Loop + Audit JSONL"]
     Score --> Out["CLI | FastAPI /v1 | Web Dashboard | SARIF | OCSF | ASFF | Cypher | Prometheus | Slack/Jira"]
     Graph --> Out
@@ -75,16 +76,16 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCORING.md](docs/SCORING
 
 ---
 
-## Capabilities at a Glance (`v1.2.0+`)
+## Capabilities at a Glance (`v1.9.0+`)
 
 | Area | Implemented Features |
 |---|---|
-| **Read-Only Collectors (`18` AWS Services + Azure + Kubernetes)** | AWS: S3 *(with standalone `policy_analyzer.py` independent of `GetBucketPolicyStatus`)*, IAM, EC2/VPC/NACLs, EBS, KMS, CloudTrail, RDS, Lambda + Function URLs, Secrets Manager, SNS, SQS, ELBv2, ECR, Config, GuardDuty, DynamoDB, CloudFront, CloudWatch Logs, Organizations `sts:AssumeRole`, and SHA-256 resumable checkpoints. Azure: ARM / Resource Graph JSON snapshot collector (`--provider azure --snapshot`). Kubernetes: PyYAML `SafeLoader`, offline Helm/Kustomize, and IRSA/Pod Identity correlation. |
-| **52 Built-In Checks + Plugin SDK** | `41` AWS checks (Python + YAML rule engine) + `4` Azure checks (`CS-AZ-*`) + `7` Kubernetes checks (`CS-K8S-001`..`CS-K8S-007`) in `docs/CHECKS.md`, false-positive confidence weighting (`HIGH`/`MEDIUM`/`LOW`), port `80`/`443` excluded by default, and third-party pip plugins via `cloudsentinel.checks` entry points (`docs/PLUGIN_GUIDE.md`) |
+| **Read-Only Collectors (`20` AWS Services + Azure + GCP + Kubernetes)** | AWS: S3 *(standalone `policy_analyzer.py` independent of `GetBucketPolicyStatus`)*, IAM, EC2/VPC/NACLs, EBS, KMS, CloudTrail, RDS, Lambda + Function URLs, Secrets Manager, SNS, SQS, ELBv2, ECR, ECS, EKS, Config, GuardDuty, DynamoDB, CloudFront, CloudWatch Logs, Organizations `sts:AssumeRole`, and SHA-256 resumable checkpoints. Azure & GCP: zero-dependency ARM / Cloud Asset JSON snapshot collectors (`--provider azure`, `--provider gcp`). Kubernetes: PyYAML `SafeLoader`, offline Helm/Kustomize, strictly `GET`-only live cluster API via `--provider k8s-cluster --kubeconfig`, and cross-layer IRSA/Pod Identity correlation. |
+| **60 Built-In Checks + Plugin SDK** | `45` AWS checks (Python + YAML rule engine) + `7` Kubernetes checks (`CS-K8S-001`..`007`) + `4` Azure checks (`CS-AZ-*`) + `4` GCP checks (`CS-GCP-*`) in `docs/CHECKS.md`, false-positive confidence weighting (`HIGH`/`MEDIUM`/`LOW`), port `80`/`443` excluded by default, and third-party pip plugins via `cloudsentinel.checks` entry points (`docs/PLUGIN_GUIDE.md`) |
 | **Risk Scoring (`0-100`)** | `severity * exposure * data_sensitivity * privilege * exploitability` mitigated by compensating controls, hypothesis property-verified invariants, `A-F` grades, and greedy **Top 3 marginal score gain** fix ranking |
 | **Attack Paths & IAM PrivEsc** | Correlates AWS (`Internet -> SG/ALB -> EC2 (IMDSv1) -> Role -> S3`, `Internet -> Lambda URL -> Role -> Secret`, `PassRole`/`AttachPolicy`) and Kubernetes (`Ingress/Service -> Pod -> Node Break-out / ClusterRoleBinding`) paths as JSON, Mermaid, zero-CDN interactive HTML/SVG, and Neo4j Cypher |
-| **Terraform `>= 1.5` & Kubernetes YAML Fixes** | Parameterized Jinja2 Terraform fixes validated with `terraform fmt -check`, `terraform validate`, and Checkov (`0` skips); `STANDALONE_IMPORT` (`import {}`), exact `file:line` unified diffs via `python-hcl2`, `KubernetesRemediationGenerator` YAML patches, live drift detection (`sentinel drift`), GitHub/GitLab PR drafts, and fail-closed `--apply` allow-list rails |
-| **Compliance & Security Feeds** | `CIS_AWS_v3`, `CIS_K8S`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001` (with honest `(partial)` tags & SHA-256 evidence ledgers), SARIF 2.1.0, OCSF v1.3.0, AWS Security Hub ASFF, Markdown, zero-CDN HTML, authenticated Web Dashboard, Prometheus `/metrics`, and dry-run Slack/Teams/Jira/GitHub notifiers |
+| **Multi-Format Remediations (`Terraform >= 1.5`, `OpenTofu`, `CFN`, `AWS CLI`, `K8s YAML`)** | Parameterized Jinja2 Terraform fixes across AWS, Azure (`azurerm_*`), and GCP (`google_*`) validated with `terraform fmt -check`, `terraform validate`, and Checkov (`0` skips); `STANDALONE_IMPORT` (`import {}`), exact `file:line` unified diffs via `python-hcl2`, CloudFormation YAML & POSIX-quoted AWS CLI v2 one-liners, `KubernetesRemediationGenerator` YAML patches, live drift detection (`sentinel drift`), GitHub/GitLab PR drafts, and fail-closed `--apply` allow-list rails |
+| **Compliance & Security Feeds** | `CIS_AWS_v3`, `CIS_AZURE_v2`, `CIS_GCP_v2`, `CIS_K8S`, `AWS_FSBP`, `NIST_800_53`, `SOC2`, `PCI_DSS_v4`, `ISO_27001` (with honest `(partial)` tags & SHA-256 evidence ledgers), SARIF 2.1.0, OCSF v1.3.0, AWS Security Hub ASFF, Markdown, zero-CDN HTML, authenticated Web Dashboard, Prometheus `/metrics`, read-only MCP stdio server (`sentinel mcp serve`), and dry-run Slack/Teams/Jira/GitHub notifiers |
 | **Deployment & Supply Chain** | Checkov-clean (`0` skips) ECS Fargate + EventBridge Terraform module (`deploy/terraform/aws-scanner/`), multi-stage non-root `Dockerfile` (`10001:10001`), pinned SHA GitHub Actions, CodeQL, OpenSSF Scorecard, `pip-audit`, CycloneDX SBOM, and SLSA build provenance |
 
 ### CLI Surfaces (`sentinel`)
@@ -107,10 +108,9 @@ We benchmarked CloudSentinel `v1.1.0`, Checkov `3.4.15`, and Prowler `5.55.0` di
 
 ## Known Limitations
 
-- **AWS + Kubernetes manifest execution today**: Core models and scoring are provider-agnostic (`ADR-0005`), with live collectors for AWS (`15` services) and static YAML manifest scanning for Kubernetes (`7` checks). Live `kubeconfig` cluster collection, Helm/Kustomize rendering, and Azure/GCP providers are on the roadmap.
-- **Default scan service scope vs. `--all-services`**: `ScanScope.services` defaults to `CORE_AWS_SERVICES` (`s3`, `iam`, `ec2`, `ebs`, `kms`, `cloudtrail`) for fast zero-cost LocalStack compatibility; pass `--all-services` or `--service <name>` for RDS, Lambda, Secrets Manager, SNS, SQS, ELBv2, ECR, Config, and GuardDuty.
-- **LocalStack Community `3.8.1` emulator gaps**: `s3:GetBucketPolicyStatus`, `s3control:GetPublicAccessBlock`, and `iam:ListMFADeviceTags` are unsupported/limited in Community edition, and RDS/GuardDuty/Config/ELBv2 require Moto or real AWS. CloudSentinel surfaces gaps as structured `EvaluationIssue` records instead of false compliance.
-- **Single-repo / dry-run remediation rails**: `sentinel fix` never mutates live AWS accounts and requires explicit `--apply --allow-check --approved-by --audit-log` gates to patch local Terraform files.
+- **Azure & GCP snapshot mode + live K8s auth**: AWS supports live API scanning across `20` services (`S3` through `ECS`/`EKS`), while Azure and GCP operate on offline JSON exports (`--snapshot`) to avoid heavy SDK trees, and `--provider k8s-cluster` intentionally blocks kubeconfig `user.exec` plugins / TLS bypasses (`ADR-0018`, `ADR-0019`).
+- **LocalStack Community `3.8.1` emulator gaps**: `s3:GetBucketPolicyStatus`, `s3control:GetPublicAccessBlock`, `iam:ListMFADeviceTags`, and Pro services (RDS/GuardDuty/Config/ELBv2/EKS) are limited or unavailable in Community edition. CloudSentinel surfaces gaps as structured `EvaluationIssue` records instead of false compliance.
+- **Single-repo / dry-run remediation rails**: `sentinel fix` never mutates live cloud accounts and requires explicit `--apply --allow-check --approved-by --audit-log` gates to patch local Terraform files.
 
 See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for full details.
 

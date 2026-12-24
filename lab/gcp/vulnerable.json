@@ -1,0 +1,59 @@
+[
+  {
+    "name": "//storage.googleapis.com/projects/cs-lab-gcp/buckets/cs-lab-vuln-gcs",
+    "assetType": "storage.googleapis.com/Bucket",
+    "location": "US",
+    "resource": {
+      "data": {
+        "name": "cs-lab-vuln-gcs",
+        "location": "US",
+        "iamConfiguration": {
+          "uniformBucketLevelAccess": {"enabled": false},
+          "publicAccessPrevention": "inherited"
+        }
+      }
+    },
+    "iamPolicy": {
+      "bindings": [
+        {
+          "role": "roles/storage.objectViewer",
+          "members": ["allUsers"]
+        }
+      ]
+    }
+  },
+  {
+    "name": "//compute.googleapis.com/projects/cs-lab-gcp/global/firewalls/cs-lab-vuln-ssh",
+    "assetType": "compute.googleapis.com/Firewall",
+    "resource": {
+      "data": {
+        "name": "cs-lab-vuln-ssh",
+        "network": "default",
+        "direction": "INGRESS",
+        "disabled": false,
+        "sourceRanges": ["0.0.0.0/0"],
+        "allowed": [
+          {"IPProtocol": "tcp", "ports": ["22"]}
+        ]
+      }
+    }
+  },
+  {
+    "name": "//sqladmin.googleapis.com/projects/cs-lab-gcp/instances/cs-lab-vuln-sql",
+    "assetType": "sqladmin.googleapis.com/Instance",
+    "resource": {
+      "data": {
+        "name": "cs-lab-vuln-sql",
+        "region": "us-central1",
+        "databaseVersion": "POSTGRES_15",
+        "settings": {
+          "ipConfiguration": {
+            "ipv4Enabled": true,
+            "requireSsl": false,
+            "authorizedNetworks": [{"value": "0.0.0.0/0"}]
+          }
+        }
+      }
+    }
+  }
+]

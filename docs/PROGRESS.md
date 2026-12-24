@@ -72,12 +72,18 @@
   - Expanded AWS to `18` services / `41` AWS checks (`48` total built-in checks with K8s): `DynamoDBCollector`, `CloudFrontCollector`, `CloudWatchLogsCollector`, `6` YAML checks, Checkov-clean (`392/392`) Terraform fixes, and HCL2 AST mappers/patchers.
   - Added zero-dependency Azure ARM / Resource Graph snapshot provider pack (`ADR-0017`): `AzureSnapshotCollector`, `4` checks (`CS-AZ-STORAGE-001/002`, `CS-AZ-NSG-001`, `CS-AZ-KEYVAULT-001` -> `52` total built-in checks), `CIS_AZURE_v2` mapping, `sentinel scan --provider azure --snapshot`, and `lab/azure/{vulnerable,compliant}.json`.
 
-## In Progress
-- None — Roadmap Sections A (`A1`–`A4`) and B (`v1.3.0` -> `v1.7.0`) shipped; awaiting maintainer approval for optional PyPI/`ghcr.io` publishing or PR `#101` workflow approval.
+- **M16–M17 (`v1.9.0`) — In Verification / Release Prep**:
+  - Multi-format remediations (`AWSCLI` & `CLOUDFORMATION`) across `sentinel fix` and MCP `get_fix`.
+  - Read-only `ECSCollector` & `EKSCollector` + `4` checks (`CS-AWS-ECS-001/002`, `CS-AWS-EKS-001/002`, `20` AWS services / `45` AWS checks).
+  - Zero-dependency HTTPS `GET`-only live Kubernetes cluster collector (`--provider k8s-cluster`, `ADR-0018`).
+  - Zero-dependency GCP Asset Inventory snapshot pack (`CS-GCP-*`, `CIS_GCP_v2`, `lab/gcp/`) + Azure/GCP Terraform `>= 1.5` remediations (`ADR-0019`, `60` total built-in checks).
 
-## Next (Post-1.2 Roadmap)
-1. Live Kubernetes read-only cluster snapshot / `kubeconfig` collector and Helm/Kustomize rendering hooks.
-2. Optional Azure/GCP provider packs building on provider-agnostic `core/` contracts (`ADR-0005`).
+## In Progress
+- Completing CI validation and preparing `v1.9.0` milestone release.
+
+## Next
+1. Tag and publish `v1.9.0` GitHub Release (with automated provenance, wheel/sdist, and CycloneDX SBOM).
+2. Await maintainer approval before enabling opt-in external publishing (`publish.yml`) or external fork workflow runs (`#101`).
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop (`29.10.1`) is available when running local LocalStack or container benchmarks.

@@ -22,3 +22,4 @@ Index of non-obvious or hard-to-reverse technical decisions in CloudSentinel.
 | [ADR-0016](adr/0016-readonly-mcp-server.md) | Strictly read-only JSON-RPC 2.0 MCP stdio server (`sentinel mcp serve`) with untrusted metadata sanitization | Accepted |
 | [ADR-0017](adr/0017-azure-provider-pack.md) | Zero-dependency Azure ARM / Resource Graph snapshot collector & `CS-AZ-*` check pack (`--provider azure`) | Accepted |
 | [ADR-0018](adr/0018-live-kubernetes-cluster-collector.md) | Zero-dependency strictly read-only (`GET`-only) live Kubernetes API collector (`--provider k8s-cluster`), blocking `exec` plugins & TLS bypasses | Accepted |
+| [ADR-0019](adr/0019-gcp-provider-pack-and-multicloud-remediations.md) | Zero-dependency GCP Asset Inventory snapshot collector (`CS-GCP-*`, `CIS_GCP_v2`) and Checkov-clean Azure/GCP Terraform `>= 1.5` fixes | Accepted |
