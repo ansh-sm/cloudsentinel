@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import ssl
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -163,7 +164,11 @@ def test_k8s_cluster_collector_pagination_findings_and_token_safety(tmp_path: Pa
     assert not result.evaluation_issues
     assert len(resources) == 5
     assert any("continue=page2" in u for u in requested_urls)
-    assert all(u.startswith("https://k8s-api.example.internal:6443/") for u in requested_urls)
+    assert all(
+        urllib.parse.urlparse(u).scheme == "https"
+        and urllib.parse.urlparse(u).netloc == "k8s-api.example.internal:6443"
+        for u in requested_urls
+    )
     assert all("/namespaces/prod/" in u or "clusterrole" in u for u in requested_urls)
     assert all(a == "Bearer k8s-synthetic-fixture-val" for a in seen_auth)
 
