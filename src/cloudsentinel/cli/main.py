@@ -28,6 +28,7 @@ from cloudsentinel.integrations import (
     TeamsNotifier,
     WebhookNotifier,
 )
+from cloudsentinel.providers.kubernetes import resolve_k8s_bearer_token
 from cloudsentinel.remediation import (
     KubernetesRemediationGenerator,
     RemediationAllowList,
@@ -190,7 +191,7 @@ def scan(
         typer.Option(
             "--all-services/--core-only",
             help=(
-                "Scan all 15 supported AWS services by default (use --core-only for the 6 "
+                "Scan all 20 supported AWS services by default (use --core-only for the 6 "
                 "LocalStack core services)."
             ),
         ),
@@ -226,6 +227,20 @@ def scan(
         str | None,
         typer.Option("--namespace", help="Optional Kubernetes namespace filter for k8s-cluster."),
     ] = None,
+    token_env: Annotated[
+        str,
+        typer.Option(
+            "--token-env",
+            help="Environment variable holding a short-lived Kubernetes bearer token.",
+        ),
+    ] = "CLOUDSENTINEL_K8S_TOKEN",  # noqa: S107
+    token_stdin: Annotated[
+        bool,
+        typer.Option(
+            "--token-stdin",
+            help="Read a short-lived Kubernetes bearer token from stdin (never executes plugins).",
+        ),
+    ] = False,
     plan: Annotated[
         Path | None,
         typer.Option("--plan", help="Path to `terraform show -json` output for --provider tfplan."),
@@ -252,10 +267,15 @@ def scan(
             typer.echo("--kubeconfig <path> is required when --provider k8s-cluster.", err=True)
             raise typer.Exit(code=2)
         try:
+            bearer_token = resolve_k8s_bearer_token(
+                token_env=token_env,
+                token_stdin=token_stdin,
+            )
             result, _ = run_k8s_cluster_scan(
                 kubeconfig,
                 context_name=kube_context,
                 namespace=namespace,
+                bearer_token=bearer_token,
                 suppressions_path=baseline,
             )
         except CloudSentinelError as exc:

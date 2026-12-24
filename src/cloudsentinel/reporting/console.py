@@ -8,7 +8,13 @@ from rich.panel import Panel
 from rich.syntax import Syntax
 from rich.table import Table
 
-from cloudsentinel.core.models import RemediationMode, RemediationPlan, ScanResult
+from cloudsentinel.core.config import ALL_AWS_SERVICES
+from cloudsentinel.core.models import (
+    ProviderType,
+    RemediationMode,
+    RemediationPlan,
+    ScanResult,
+)
 from cloudsentinel.core.sanitizers import sanitize_terminal_text
 
 
@@ -21,13 +27,21 @@ def render_score_panel(console: Console, result: ScanResult) -> None:
     score = result.score
     color = "green" if score.overall >= 80 else "yellow" if score.overall >= 60 else "red"
     svc_summary = ", ".join(f"{k}={v:.1f}" for k, v in score.by_service.items()) or "none"
+    total_services = (
+        len(ALL_AWS_SERVICES)
+        if result.provider == ProviderType.AWS
+        else max(len(score.by_service), 1)
+    )
+    covered_services = len(score.by_service)
     body = (
         f"[bold {color}]Posture Score: {score.overall:.2f}/100 "
         f"(Grade {score.grade})[/bold {color}] | "
         f"Coverage: {score.coverage_pct:.1f}% "
-        f"({score.evaluated_resources} evaluated, {score.unevaluated_resources} unevaluated)\n"
+        f"(covers {covered_services}/{total_services} services, "
+        f"{score.unevaluated_resources} unevaluated)\n"
         f"Target: {_safe(result.target_label)} | Resources Scanned: {result.resources_scanned} | "
-        f"Findings: {len(result.findings)} | Unevaluated Resources: {score.unevaluated_resources}\n"
+        f"Findings: {len(result.findings)} | Evaluated: {score.evaluated_resources} | "
+        f"Unevaluated: {score.unevaluated_resources}\n"
         f"By Service: {_safe(svc_summary)}"
     )
     console.print(Panel(body, title="CloudSentinel Posture Summary", expand=False))
