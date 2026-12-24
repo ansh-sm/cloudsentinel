@@ -8,6 +8,7 @@ from cloudsentinel.providers.aws.collectors.cloud_services_m15 import (
 from cloudsentinel.providers.aws.collectors.cloudtrail import CloudTrailCollector
 from cloudsentinel.providers.aws.collectors.ebs import EBSCollector
 from cloudsentinel.providers.aws.collectors.ec2 import EC2Collector
+from cloudsentinel.providers.aws.collectors.ecs_eks import ECSCollector, EKSCollector
 from cloudsentinel.providers.aws.collectors.elb_ecr import ECRCollector, ELBv2Collector
 from cloudsentinel.providers.aws.collectors.iam import IAMCollector
 from cloudsentinel.providers.aws.collectors.kms import KMSCollector
@@ -30,6 +31,8 @@ __all__ = [
     "EBSCollector",
     "EC2Collector",
     "ECRCollector",
+    "ECSCollector",
+    "EKSCollector",
     "ELBv2Collector",
     "GuardDutyCollector",
     "IAMCollector",

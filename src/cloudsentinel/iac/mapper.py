@@ -35,6 +35,8 @@ _LIVE_TO_TF_PRIMARY: dict[str, tuple[str, ...]] = {
     "aws_dynamodb_table": ("aws_dynamodb_table",),
     "aws_cloudfront_distribution": ("aws_cloudfront_distribution",),
     "aws_cloudwatch_log_group": ("aws_cloudwatch_log_group",),
+    "aws_ecs_task_definition": ("aws_ecs_task_definition",),
+    "aws_eks_cluster": ("aws_eks_cluster",),
 }
 
 _TRACKED_PRIMARY_TF_TYPES = frozenset(
@@ -59,6 +61,8 @@ _TRACKED_PRIMARY_TF_TYPES = frozenset(
         "aws_dynamodb_table",
         "aws_cloudfront_distribution",
         "aws_cloudwatch_log_group",
+        "aws_ecs_task_definition",
+        "aws_eks_cluster",
     }
 )
 
@@ -94,6 +98,10 @@ _CHECK_COMPANION_TF: dict[str, tuple[str, ...]] = {
     "CS-AWS-CLOUDFRONT-002": ("aws_cloudfront_distribution",),
     "CS-AWS-LOGS-001": ("aws_cloudwatch_log_group",),
     "CS-AWS-LOGS-002": ("aws_cloudwatch_log_group",),
+    "CS-AWS-ECS-001": ("aws_ecs_task_definition",),
+    "CS-AWS-ECS-002": ("aws_ecs_task_definition",),
+    "CS-AWS-EKS-001": ("aws_eks_cluster",),
+    "CS-AWS-EKS-002": ("aws_eks_cluster",),
 }
 
 _SYNTHETIC_NATIVE_IDS = frozenset(

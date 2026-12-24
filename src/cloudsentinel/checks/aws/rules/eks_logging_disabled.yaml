@@ -1,0 +1,46 @@
+id: CS-AWS-EKS-002
+title: EKS Control-Plane Audit and Authenticator Logging Disabled
+provider: aws
+service: eks
+resource_type: aws_eks_cluster
+category: logging_monitoring
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Without EKS control-plane audit and authenticator logs enabled, Kubernetes API requests,
+  RBAC escalations, and pod exec sessions leave no forensic trail in CloudWatch Logs.
+finding_title: EKS cluster lacks required control-plane audit/authenticator logging
+source_api: eks:DescribeCluster
+evidence_summary: eks:DescribeCluster clusterLogging omits audit and/or authenticator log types.
+references:
+  - https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html
+compliance:
+  AWS_FSBP:
+    - "EKS.8 (partial)"
+  NIST_800_53:
+    - "AU-2"
+    - "AU-12"
+  SOC2:
+    - "CC7.2"
+  PCI_DSS_v4:
+    - "10.2.1 (partial)"
+  ISO_27001:
+    - "A.8.15"
+mitre_attack:
+  - T1562.008
+required_permissions:
+  - eks:ListClusters
+  - eks:DescribeCluster
+false_positive_scenarios:
+  - Ephemeral developer test clusters collecting audit telemetry exclusively through in-cluster agents.
+when:
+  field: audit_and_auth_logging_enabled
+  equals: false
+false_positive_if:
+  - when:
+      field: tags.Environment
+      in:
+        - dev
+        - sandbox
+    confidence: MEDIUM
+    note: Cluster is tagged dev/sandbox; enable audit and authenticator logging for staging and production clusters.

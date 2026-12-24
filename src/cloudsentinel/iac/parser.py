@@ -165,8 +165,14 @@ def _infer_resolved_id(
         "aws_alb",
         "aws_dynamodb_table",
         "aws_cloudwatch_log_group",
+        "aws_eks_cluster",
     ):
         for key in ("name", "repository", "arn"):
+            val = attrs.get(key)
+            if isinstance(val, str) and val.strip() and "${" not in val:
+                return val.strip()
+    elif resource_type == "aws_ecs_task_definition":
+        for key in ("family", "arn"):
             val = attrs.get(key)
             if isinstance(val, str) and val.strip() and "${" not in val:
                 return val.strip()
