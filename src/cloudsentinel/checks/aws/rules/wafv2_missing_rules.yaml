@@ -1,0 +1,42 @@
+id: CS-AWS-WAF-001
+title: AWS WAFv2 WebACL Has No Rules or Zero Associated Endpoints
+provider: aws
+service: wafv2
+resource_type: aws_wafv2_web_acl
+category: network_exposure
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  An AWS WAFv2 WebACL with zero rules or no ALB/API Gateway associations provides no active
+  layer-7 filtering against OWASP Top 10 exploit traffic.
+finding_title: WAFv2 WebACL has empty rule set or no associated resources
+source_api: wafv2:GetWebACL
+evidence_summary: WAFv2 WebACL rules_count == 0 or associated_resource_arns is empty.
+references:
+  - https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html
+compliance:
+  AWS_FSBP:
+    - "WAF.1 (partial)"
+  NIST_800_53:
+    - "SC-7"
+    - "SI-3"
+  SOC2:
+    - "CC6.6"
+  PCI_DSS_v4:
+    - "6.4.2 (partial)"
+  ISO_27001:
+    - "A.8.20"
+mitre_attack:
+  - T1190
+required_permissions:
+  - wafv2:ListWebACLs
+  - wafv2:GetWebACL
+  - wafv2:ListResourcesForWebACL
+false_positive_scenarios:
+  - Staging WebACLs pre-provisioned ahead of an ALB cutover.
+when:
+  any:
+    - field: rules_count
+      equals: 0
+    - field: has_associations
+      equals: false

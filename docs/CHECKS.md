@@ -1,9 +1,10 @@
 # CloudSentinel Built-In Check Catalog
 
-Auto-generated from Python & YAML rule definitions (`60` built-in checks).
+Auto-generated from Python & YAML rule definitions (`65` built-in checks).
 
 | ID | Service | Severity | Category | Title | MITRE ATT&CK |
 |---|---|---|---|---|---|
+| `CS-AWS-APIGW-001` | `apigateway` | `HIGH` | `network_exposure` | Public API Gateway Stage Lacks WAFv2 Protection or Access Logging | T1190 |
 | `CS-AWS-CLOUDFRONT-001` | `cloudfront` | `HIGH` | `encryption` | CloudFront Distribution Permits Unencrypted HTTP Traffic | T1040, T1557 |
 | `CS-AWS-CLOUDFRONT-002` | `cloudfront` | `HIGH` | `encryption` | CloudFront Distribution Allows Legacy TLS (< 1.2) Policy | T1040, T1557 |
 | `CS-AWS-CLOUDTRAIL-001` | `cloudtrail` | `HIGH` | `logging` | CloudTrail Multi-Region Logging or Log Validation Disabled | T1562.008 |
@@ -36,10 +37,12 @@ Auto-generated from Python & YAML rule definitions (`60` built-in checks).
 | `CS-AWS-LAMBDA-002` | `lambda` | `HIGH` | `identity_access` | Lambda Execution Role Grants Administrative or Privilege-Escalation Rights | T1078.004, T1098 |
 | `CS-AWS-LOGS-001` | `logs` | `LOW` | `governance` | CloudWatch Log Group Missing Retention Policy | T1562 |
 | `CS-AWS-LOGS-002` | `logs` | `MEDIUM` | `encryption` | CloudWatch Log Group Not Encrypted With Customer-Managed KMS Key | T1530 |
+| `CS-AWS-ORG-001` | `organizations` | `MEDIUM` | `governance` | AWS Organizations Lacks Custom Preventive SCP Deny Guardrails | T1078.004 |
 | `CS-AWS-RDS-001` | `rds` | `CRITICAL` | `network_exposure` | RDS DB Instance Is Publicly Accessible | T1190, T1530 |
 | `CS-AWS-RDS-002` | `rds` | `HIGH` | `encryption` | RDS DB Instance Storage Encryption Disabled | T1530 |
 | `CS-AWS-RDS-003` | `rds` | `MEDIUM` | `resilience` | RDS Automated Backups Disabled | T1485 |
 | `CS-AWS-RDS-004` | `rds` | `MEDIUM` | `resilience` | RDS Deletion Protection Disabled | T1485 |
+| `CS-AWS-ROUTE53-001` | `route53` | `MEDIUM` | `network_exposure` | Route 53 Public CNAME Points to External Service Target (Subdomain Takeover Risk) | T1584.001 |
 | `CS-AWS-S3-001` | `s3` | `CRITICAL` | `data_exposure` | S3 bucket allows public access | T1530 |
 | `CS-AWS-S3-002` | `s3` | `MEDIUM` | `encryption` | S3 Bucket Default Server-Side Encryption Disabled | T1530 |
 | `CS-AWS-S3-003` | `s3` | `LOW` | `resilience` | S3 Bucket Versioning Disabled | T1485 |
@@ -48,7 +51,9 @@ Auto-generated from Python & YAML rule definitions (`60` built-in checks).
 | `CS-AWS-SECRETS-001` | `secretsmanager` | `MEDIUM` | `secrets` | Secrets Manager Automatic Rotation Disabled | T1552.001 |
 | `CS-AWS-SNS-001` | `sns` | `HIGH` | `exposure` | SNS Topic Policy Permits Public Access | T1530, T1190 |
 | `CS-AWS-SQS-001` | `sqs` | `HIGH` | `exposure` | SQS Queue Policy Permits Public Access | T1530, T1190 |
+| `CS-AWS-SSM-001` | `ssm` | `HIGH` | `secrets` | Secret-Named SSM Parameter Stored as Plaintext String | T1552.001 |
 | `CS-AWS-VPC-001` | `ec2` | `HIGH` | `network_exposure` | VPC Network ACL Permits Unrestricted Ingress on Sensitive Ports | T1190 |
+| `CS-AWS-WAF-001` | `wafv2` | `MEDIUM` | `network_exposure` | AWS WAFv2 WebACL Has No Rules or Zero Associated Endpoints | T1190 |
 | `CS-AZ-KEYVAULT-001` | `keyvault` | `MEDIUM` | `recovery` | Azure Key Vault Missing Soft-Delete or Purge Protection | T1485 |
 | `CS-AZ-NSG-001` | `network` | `HIGH` | `network` | Azure Network Security Group Open to Internet on Sensitive Ports | T1190, T1021 |
 | `CS-AZ-STORAGE-001` | `storage` | `HIGH` | `exposure` | Azure Storage Account Allows Public Blob Access | T1530 |
@@ -66,6 +71,15 @@ Auto-generated from Python & YAML rule definitions (`60` built-in checks).
 | `CS-K8S-007` | `k8s-workload` | `MEDIUM` | `identity_access` | Kubernetes Workload Automounts ServiceAccount Token | T1552.001, T1078 |
 
 ## Detailed Check Reference
+
+### `CS-AWS-APIGW-001` — Public API Gateway Stage Lacks WAFv2 Protection or Access Logging
+
+- **Service / Severity**: `apigateway` / `HIGH`
+- **Rationale**: Public API Gateway REST stages without an attached AWS WAFv2 WebACL or access logging leave endpoints exposed to automated scraping, injection payloads, and blind incident investigations.
+
+- **Required IAM Permissions**: `apigateway:GET`
+- **Compliance Mappings**: AWS_FSBP: APIGateway.1, APIGateway.2, ISO_27001: A.8.20, NIST_800_53: AU-12, SC-7, PCI_DSS_v4: 6.4.2 (partial), SOC2: CC6.6, CC7.2
+- **Known False-Positive Scenarios**: APIs fronted by a CloudFront distribution with edge WAFv2 and CloudFront access logs.
 
 ### `CS-AWS-CLOUDFRONT-001` — CloudFront Distribution Permits Unencrypted HTTP Traffic
 
@@ -343,6 +357,15 @@ Auto-generated from Python & YAML rule definitions (`60` built-in checks).
 - **Compliance Mappings**: AWS_FSBP: CloudWatch.2 (partial), ISO_27001: A.8.24, NIST_800_53: SC-28, PCI_DSS_v4: 3.5.1 (partial)
 - **Known False-Positive Scenarios**: Ephemeral sandbox/dev logs relying on default AWS service-managed log encryption.
 
+### `CS-AWS-ORG-001` — AWS Organizations Lacks Custom Preventive SCP Deny Guardrails
+
+- **Service / Severity**: `organizations` / `MEDIUM`
+- **Rationale**: Relying solely on the AWS-managed FullAWSAccess Service Control Policy provides no organization-wide preventive guardrails against disabling CloudTrail, root API usage, or public S3 exposure.
+
+- **Required IAM Permissions**: `organizations:ListPolicies`, `organizations:DescribePolicy`, `organizations:ListTargetsForPolicy`
+- **Compliance Mappings**: CIS_AWS_v3: 1.20 (partial), ISO_27001: A.5.15, NIST_800_53: AC-3, CM-7, SOC2: CC6.1 (partial)
+- **Known False-Positive Scenarios**: Accounts whose preventive controls are enforced exclusively via conditional SCPs or IAM permission boundaries.
+
 ### `CS-AWS-RDS-001` — RDS DB Instance Is Publicly Accessible
 
 - **Service / Severity**: `rds` / `CRITICAL`
@@ -377,6 +400,15 @@ Auto-generated from Python & YAML rule definitions (`60` built-in checks).
 - **Required IAM Permissions**: `rds:DescribeDBInstances`
 - **Compliance Mappings**: AWS_FSBP: RDS.7, ISO_27001: A.8.13 (partial), NIST_800_53: CP-9 (partial), SOC2: A1.2 (partial)
 - **Known False-Positive Scenarios**: Temporary preview-environment databases meant to tear down automatically on PR close.
+
+### `CS-AWS-ROUTE53-001` — Route 53 Public CNAME Points to External Service Target (Subdomain Takeover Risk)
+
+- **Service / Severity**: `route53` / `MEDIUM`
+- **Rationale**: Public Route 53 CNAME records targeting third-party hosting or S3 website endpoints can lead to subdomain takeover if the downstream resource is deleted or unclaimed.
+
+- **Required IAM Permissions**: `route53:ListHostedZones`, `route53:ListResourceRecordSets`
+- **Compliance Mappings**: ISO_27001: A.8.20, NIST_800_53: CM-8, SC-20, SOC2: CC6.6 (partial)
+- **Known False-Positive Scenarios**: Actively claimed CloudFront, ELB, or SaaS custom domain targets (flagged at MEDIUM confidence because offline scanning performs zero external DNS/HTTP probing).
 
 ### `CS-AWS-S3-001` — S3 bucket allows public access
 
@@ -449,6 +481,15 @@ Auto-generated from Python & YAML rule definitions (`60` built-in checks).
 - **Compliance Mappings**: AWS_FSBP: SQS.2 (partial), ISO_27001: A.8.20 (partial), NIST_800_53: AC-3, PCI_DSS_v4: 1.2.1 (partial), SOC2: CC6.6
 - **Known False-Positive Scenarios**: Queues using Condition blocks evaluated conservatively at MEDIUM confidence.
 
+### `CS-AWS-SSM-001` — Secret-Named SSM Parameter Stored as Plaintext String
+
+- **Service / Severity**: `ssm` / `HIGH`
+- **Rationale**: SSM Parameter Store entries named with secret/password/token patterns stored as Type=String are unencrypted in plaintext metadata and visible to any principal with ssm:GetParameter.
+
+- **Required IAM Permissions**: `ssm:DescribeParameters`
+- **Compliance Mappings**: AWS_FSBP: SSM.4 (partial), ISO_27001: A.8.24, NIST_800_53: IA-5, SC-28, PCI_DSS_v4: 3.5.1 (partial), SOC2: CC6.1
+- **Known False-Positive Scenarios**: Non-sensitive configuration keys whose name happens to contain 'token' (e.g. token_ttl_seconds).
+
 ### `CS-AWS-VPC-001` — VPC Network ACL Permits Unrestricted Ingress on Sensitive Ports
 
 - **Service / Severity**: `ec2` / `HIGH`
@@ -456,6 +497,15 @@ Auto-generated from Python & YAML rule definitions (`60` built-in checks).
 - **Required IAM Permissions**: `ec2:DescribeNetworkAcls`
 - **Compliance Mappings**: AWS_FSBP: EC2.21, CIS_AWS_v3: 5.1, ISO_27001: A.8.20, NIST_800_53: AC-4, SC-7, PCI_DSS_v4: 1.2.1, SOC2: CC6.6
 - **Known False-Positive Scenarios**: Default VPC NACL relies on downstream SGs and carries lower priority (MEDIUM confidence).; NACL with zero subnet associations cannot admit traffic (LOW confidence).; Higher-priority (lower rule number) Deny rule already blocks 0.0.0.0/0 (not flagged).
+
+### `CS-AWS-WAF-001` — AWS WAFv2 WebACL Has No Rules or Zero Associated Endpoints
+
+- **Service / Severity**: `wafv2` / `MEDIUM`
+- **Rationale**: An AWS WAFv2 WebACL with zero rules or no ALB/API Gateway associations provides no active layer-7 filtering against OWASP Top 10 exploit traffic.
+
+- **Required IAM Permissions**: `wafv2:ListWebACLs`, `wafv2:GetWebACL`, `wafv2:ListResourcesForWebACL`
+- **Compliance Mappings**: AWS_FSBP: WAF.1 (partial), ISO_27001: A.8.20, NIST_800_53: SC-7, SI-3, PCI_DSS_v4: 6.4.2 (partial), SOC2: CC6.6
+- **Known False-Positive Scenarios**: Staging WebACLs pre-provisioned ahead of an ALB cutover.
 
 ### `CS-AZ-KEYVAULT-001` — Azure Key Vault Missing Soft-Delete or Purge Protection
 

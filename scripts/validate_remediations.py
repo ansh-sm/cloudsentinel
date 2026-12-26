@@ -748,6 +748,74 @@ def main() -> int:
                 },
             ),
         ),
+        (
+            by_id["CS-AWS-APIGW-001"],
+            _res(
+                "apigateway",
+                "aws_api_gateway_stage",
+                "abc123/prod",
+                {
+                    "api_id": "abc123",
+                    "api_name": "demo-api",
+                    "stage_name": "prod",
+                    "is_public": True,
+                    "has_waf": False,
+                    "access_logging_enabled": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-WAF-001"],
+            _res(
+                "wafv2",
+                "aws_wafv2_web_acl",
+                "waf-123",
+                {
+                    "web_acl_id": "waf-123",
+                    "web_acl_name": "demo-waf",
+                    "rules_count": 0,
+                    "has_associations": False,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-ROUTE53-001"],
+            _res(
+                "route53",
+                "aws_route53_record",
+                "Z123/app.example.com/CNAME",
+                {
+                    "zone_id": "Z123",
+                    "record_name": "app.example.com",
+                    "potential_dangling_target": True,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-SSM-001"],
+            _res(
+                "ssm",
+                "aws_ssm_parameter",
+                "/prod/db/password",
+                {
+                    "parameter_name": "/prod/db/password",
+                    "parameter_type": "String",
+                    "plaintext_secret_string": True,
+                },
+            ),
+        ),
+        (
+            by_id["CS-AWS-ORG-001"],
+            _res(
+                "organizations",
+                "aws_organizations_scp_posture",
+                "org-scp-posture",
+                {
+                    "scp_evaluated": True,
+                    "has_unconditional_deny_guardrails": False,
+                },
+            ),
+        ),
     ]
 
     lambda_admin_role = _res(

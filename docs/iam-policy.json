@@ -75,7 +75,17 @@
         "dynamodb:DescribeTable",
         "dynamodb:DescribeContinuousBackups",
         "cloudfront:ListDistributions",
-        "logs:DescribeLogGroups"
+        "logs:DescribeLogGroups",
+        "apigateway:GET",
+        "wafv2:ListWebACLs",
+        "wafv2:GetWebACL",
+        "wafv2:ListResourcesForWebACL",
+        "route53:ListHostedZones",
+        "route53:ListResourceRecordSets",
+        "ssm:DescribeParameters",
+        "organizations:ListPolicies",
+        "organizations:DescribePolicy",
+        "organizations:ListTargetsForPolicy"
       ],
       "Resource": "*"
     },

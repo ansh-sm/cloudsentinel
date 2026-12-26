@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **v1.10 AWS Depth — Perimeter (`API Gateway`, `WAFv2`, `Route 53`), Metadata-Only `SSM`, & Honest `Organizations` SCPs (`25` AWS Services / `50` AWS / `65` Total Built-In Checks, `ADR-0020`)**:
+  - Added strictly metadata-only `APIGatewayCollector`, `WAFv2Collector`, `Route53Collector`, `SSMCollector` (never calls `ssm:GetParameter` / `WithDecryption`), and fail-loud `OrganizationsSCPCollector` (surfaces `EvaluationIssue` on standalone accounts, `AccessDenied`, or conditional SCPs without guessing).
+  - Added `5` YAML checks (`CS-AWS-APIGW-001`, `CS-AWS-WAF-001`, `CS-AWS-ROUTE53-001`, `CS-AWS-SSM-001`, `CS-AWS-ORG-001`), Checkov-clean Terraform `>= 1.5` + CloudFormation + AWS CLI remediations, perimeter attack-path edges (`Route53 -> APIGW/ALB`), least-privilege `docs/iam-policy.json` & `deploy/terraform/aws-scanner` updates with per-permission rationale (`ADR-0020`), refreshed `docs/CHECKS.md` (`65` checks), and `tests/unit/test_v110_perimeter_ssm_scp.py`.
 - **Real-AWS Test Kit & Publishing Preflight**: Added standalone Checkov-clean read-only IAM role Terraform module (`deploy/terraform/aws-readonly-role/`), `docs/REAL_AWS_TEST_KIT.md` (commands, sanitization, checklist, surprise template), `docs/RELEASING.md`, and TestPyPI-first OIDC Trusted Publishing support in `.github/workflows/publish.yml` (remains disabled until maintainer opt-in).
 - **Safe `k8s-cluster` Bearer Token Input (`--token-env` / `--token-stdin`) & Score Coverage Line**: `resolve_k8s_bearer_token()` allows EKS/GKE/AKS short-lived tokens via `CLOUDSENTINEL_K8S_TOKEN` or stdin while ignoring `user.exec` plugins (never executing commands), documented in `docs/K8S_CLUSTER.md`; `render_score_panel` displays `covers X/Y services, N unevaluated`.
 

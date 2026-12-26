@@ -55,7 +55,7 @@ def _moto_scope(*, custom_rules_dirs: tuple[Path, ...] = ()) -> ScanScope:
 
 def test_yaml_rule_engine_loading_validation_and_custom_dir(tmp_path: Path) -> None:
     builtin = load_builtin_yaml_rules()
-    assert len(builtin) == 30
+    assert len(builtin) == 35
     assert {c.metadata.id for c in builtin} >= {
         "CS-AWS-S3-002",
         "CS-AWS-S3-003",

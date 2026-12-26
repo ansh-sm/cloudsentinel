@@ -36,6 +36,7 @@ from cloudsentinel.core.models import (
 from cloudsentinel.core.sanitizers import redact_account_id
 from cloudsentinel.graph import AttackGraphBuilder
 from cloudsentinel.providers.aws.collectors import (
+    APIGatewayCollector,
     CloudFrontCollector,
     CloudTrailCollector,
     CloudWatchLogsCollector,
@@ -51,11 +52,15 @@ from cloudsentinel.providers.aws.collectors import (
     IAMCollector,
     KMSCollector,
     LambdaCollector,
+    OrganizationsSCPCollector,
     RDSCollector,
+    Route53Collector,
     S3Collector,
     SecretsManagerCollector,
     SNSCollector,
     SQSCollector,
+    SSMCollector,
+    WAFv2Collector,
 )
 from cloudsentinel.providers.aws.session import (
     AWSSessionManager,
@@ -130,6 +135,11 @@ def _collect_for_session(sm: AWSSessionManager, scope: ScanScope) -> CollectionR
         "dynamodb": DynamoDBCollector(sm),
         "cloudfront": CloudFrontCollector(sm),
         "logs": CloudWatchLogsCollector(sm),
+        "apigateway": APIGatewayCollector(sm),
+        "wafv2": WAFv2Collector(sm),
+        "route53": Route53Collector(sm),
+        "ssm": SSMCollector(sm),
+        "organizations": OrganizationsSCPCollector(sm),
     }
     active_collectors: list[CloudCollector] = [
         collector_map[svc]  # type: ignore[misc]

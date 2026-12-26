@@ -14,6 +14,13 @@ from cloudsentinel.providers.aws.collectors.iam import IAMCollector
 from cloudsentinel.providers.aws.collectors.kms import KMSCollector
 from cloudsentinel.providers.aws.collectors.lambda_func import LambdaCollector
 from cloudsentinel.providers.aws.collectors.messaging import SNSCollector, SQSCollector
+from cloudsentinel.providers.aws.collectors.perimeter_ssm_scp import (
+    APIGatewayCollector,
+    OrganizationsSCPCollector,
+    Route53Collector,
+    SSMCollector,
+    WAFv2Collector,
+)
 from cloudsentinel.providers.aws.collectors.posture_services import (
     ConfigCollector,
     GuardDutyCollector,
@@ -23,6 +30,7 @@ from cloudsentinel.providers.aws.collectors.s3 import S3Collector
 from cloudsentinel.providers.aws.collectors.secretsmanager import SecretsManagerCollector
 
 __all__ = [
+    "APIGatewayCollector",
     "CloudFrontCollector",
     "CloudTrailCollector",
     "CloudWatchLogsCollector",
@@ -38,9 +46,13 @@ __all__ = [
     "IAMCollector",
     "KMSCollector",
     "LambdaCollector",
+    "OrganizationsSCPCollector",
     "RDSCollector",
+    "Route53Collector",
     "S3Collector",
     "SNSCollector",
     "SQSCollector",
+    "SSMCollector",
     "SecretsManagerCollector",
+    "WAFv2Collector",
 ]
