@@ -127,12 +127,16 @@ data "aws_iam_policy_document" "scanner_permissions" {
       "lambda:ListFunctions",
       "logs:DescribeLogGroups",
       "organizations:ListAccounts",
+      "organizations:ListPolicies",
+      "route53:ListHostedZones",
       "s3:GetAccountPublicAccessBlock",
       "s3:ListAllMyBuckets",
       "secretsmanager:ListSecrets",
       "sns:ListTopics",
       "sqs:ListQueues",
+      "ssm:DescribeParameters",
       "sts:GetCallerIdentity",
+      "wafv2:ListWebACLs",
     ]
     resources = ["*"]
   }
@@ -178,6 +182,7 @@ data "aws_iam_policy_document" "scanner_permissions" {
     sid    = "CloudSentinelResourceScopedKMSAndCloudTrail"
     effect = "Allow"
     actions = [
+      "apigateway:GET",
       "cloudtrail:DescribeTrails",
       "cloudtrail:GetTrailStatus",
       "dynamodb:DescribeContinuousBackups",
@@ -192,11 +197,17 @@ data "aws_iam_policy_document" "scanner_permissions" {
       "kms:GetKeyRotationStatus",
       "kms:ListResourceTags",
       "lambda:GetFunctionUrlConfig",
+      "organizations:DescribePolicy",
+      "organizations:ListTargetsForPolicy",
       "rds:DescribeDBInstances",
+      "route53:ListResourceRecordSets",
       "sns:GetTopicAttributes",
       "sqs:GetQueueAttributes",
+      "wafv2:GetWebACL",
+      "wafv2:ListResourcesForWebACL",
     ]
     resources = [
+      "arn:aws:apigateway:*::/restapis*",
       "arn:aws:kms:*:*:key/*",
       "arn:aws:cloudtrail:*:*:trail/*",
       "arn:aws:dynamodb:*:*:table/*",
@@ -207,9 +218,12 @@ data "aws_iam_policy_document" "scanner_permissions" {
       "arn:aws:elasticloadbalancing:*:*:listener/*",
       "arn:aws:guardduty:*:*:detector/*",
       "arn:aws:lambda:*:*:function:*",
+      "arn:aws:organizations::*:policy/*",
       "arn:aws:rds:*:*:db:*",
+      "arn:aws:route53:::hostedzone/*",
       "arn:aws:sns:*:*:*",
       "arn:aws:sqs:*:*:*",
+      "arn:aws:wafv2:*:*:regional/webacl/*/*",
     ]
   }
 

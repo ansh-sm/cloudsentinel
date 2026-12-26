@@ -73,6 +73,11 @@ _TEMPLATE_BY_CHECK: dict[str, str] = {
     "CS-AWS-ECS-002": "ecs_task_hardening.tf.j2",
     "CS-AWS-EKS-001": "eks_cluster_hardening.tf.j2",
     "CS-AWS-EKS-002": "eks_cluster_hardening.tf.j2",
+    "CS-AWS-APIGW-001": "apigateway_hardening.tf.j2",
+    "CS-AWS-WAF-001": "wafv2_hardening.tf.j2",
+    "CS-AWS-ROUTE53-001": "route53_hardening.tf.j2",
+    "CS-AWS-SSM-001": "ssm_parameter_hardening.tf.j2",
+    "CS-AWS-ORG-001": "organizations_scp_guardrail.tf.j2",
     "CS-AZ-STORAGE-001": "az_storage_hardening.tf.j2",
     "CS-AZ-STORAGE-002": "az_storage_hardening.tf.j2",
     "CS-AZ-NSG-001": "az_nsg_open_ports.tf.j2",
@@ -1079,6 +1084,69 @@ class TerraformRemediationGenerator:
                     f"Run `gcloud sql instances patch {inst_name} --assign-ip` if emergency "
                     "authorized-network access is required."
                 ),
+            )
+
+        if finding.check_id == "CS-AWS-APIGW-001":
+            api_id = str(attrs.get("api_id") or resource.native_id.split("/")[0])
+            api_name = str(attrs.get("api_name") or api_id)
+            stage_name = str(attrs.get("stage_name") or "prod")
+            return (
+                {**common, "api_id": api_id, "api_name": api_name, "stage_name": stage_name},
+                (
+                    f"Associating a WAFv2 WebACL and enabling access logs + X-Ray on API Gateway "
+                    f"stage '{api_name}/{stage_name}' may block malformed requests and adds minor "
+                    "CloudWatch Logs ingestion and API cache costs."
+                ),
+                (
+                    f"Run `aws wafv2 disassociate-web-acl --resource-arn "
+                    f"arn:aws:apigateway:{resource.region}::/restapis/{api_id}"
+                    f"/stages/{stage_name}` if WAF rules block legitimate traffic."
+                ),
+            )
+
+        if finding.check_id == "CS-AWS-WAF-001":
+            acl_name = str(attrs.get("web_acl_name") or resource.name or resource.native_id)
+            return (
+                {**common, "web_acl_name": acl_name},
+                (
+                    f"Deploying AWSManagedRulesKnownBadInputsRuleSet on WAFv2 '{acl_name}' blocks "
+                    "known exploit headers/paths; verify in Count mode first for legacy clients."
+                ),
+                f"Switch rule override_action to `count {{}}` on '{acl_name}' if needed.",
+            )
+
+        if finding.check_id == "CS-AWS-ROUTE53-001":
+            zone_id = str(attrs.get("zone_id") or resource.native_id.split("/")[0])
+            rec_name = str(attrs.get("record_name") or resource.name or resource.native_id)
+            return (
+                {**common, "zone_id": zone_id, "record_name": rec_name},
+                (
+                    f"Updating Route 53 CNAME '{rec_name}' replaces an external/dangling target "
+                    "after DNS TTL propagation (300s); verify ownership before deleting records."
+                ),
+                f"Restore prior CNAME target in hosted zone '{zone_id}' via Route 53 change batch.",
+            )
+
+        if finding.check_id == "CS-AWS-SSM-001":
+            pname = str(attrs.get("parameter_name") or resource.name or resource.native_id)
+            return (
+                {**common, "parameter_name": pname},
+                (
+                    f"Converting SSM parameter '{pname}' to SecureString encrypts future reads "
+                    "with KMS; consumers must have `kms:Decrypt` permission on the chosen CMK."
+                ),
+                f"Re-put parameter '{pname}' as String only if legacy unencrypted "
+                "reads are needed.",
+            )
+
+        if finding.check_id == "CS-AWS-ORG-001":
+            return (
+                common,
+                (
+                    "Attaching an Organizations SCP denying CloudTrail tampering applies to all "
+                    "member accounts under the target Root/OU (management account exempted)."
+                ),
+                "Detach the SCP via `aws organizations detach-policy` during break-glass work.",
             )
 
         raise RemediationRenderError(

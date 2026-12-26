@@ -1,0 +1,53 @@
+id: CS-AWS-APIGW-001
+title: Public API Gateway Stage Lacks WAFv2 Protection or Access Logging
+provider: aws
+service: apigateway
+resource_type: aws_api_gateway_stage
+category: network_exposure
+severity: HIGH
+confidence: HIGH
+rationale: >
+  Public API Gateway REST stages without an attached AWS WAFv2 WebACL or access logging leave
+  endpoints exposed to automated scraping, injection payloads, and blind incident investigations.
+finding_title: Public API Gateway stage lacks WAFv2 WebACL or access logging
+source_api: apigateway:GetStages
+evidence_summary: Public stage has webAclArn empty or accessLogSettings disabled.
+references:
+  - https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-control-access-to-api.html
+compliance:
+  AWS_FSBP:
+    - "APIGateway.1"
+    - "APIGateway.2"
+  NIST_800_53:
+    - "AU-12"
+    - "SC-7"
+  SOC2:
+    - "CC6.6"
+    - "CC7.2"
+  PCI_DSS_v4:
+    - "6.4.2 (partial)"
+  ISO_27001:
+    - "A.8.20"
+mitre_attack:
+  - T1190
+required_permissions:
+  - apigateway:GET
+false_positive_scenarios:
+  - APIs fronted by a CloudFront distribution with edge WAFv2 and CloudFront access logs.
+when:
+  all:
+    - field: is_public
+      equals: true
+    - any:
+        - field: has_waf
+          equals: false
+        - field: access_logging_enabled
+          equals: false
+false_positive_if:
+  - when:
+      field: tags.Environment
+      in:
+        - dev
+        - sandbox
+    confidence: MEDIUM
+    note: Stage is tagged dev/sandbox; attach WAFv2 and CloudWatch access logs before production traffic.

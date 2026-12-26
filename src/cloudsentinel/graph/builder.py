@@ -208,6 +208,8 @@ class AttackGraphBuilder:
         lambdas: list[Resource] = []
         secrets: list[Resource] = []
         dbs: list[Resource] = []
+        apigw_stages: list[Resource] = []
+        r53_records: list[Resource] = []
 
         for r in resources:
             redacted_uid = redact_sensitive_text(r.uid)
@@ -326,6 +328,32 @@ class AttackGraphBuilder:
                         resource_uid=redacted_uid,
                         severity=top_sev,
                         metadata={"engine": str(r.attributes.get("engine", ""))},
+                    )
+                )
+            elif r.resource_type == "aws_api_gateway_stage":
+                apigw_stages.append(r)
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="api_gateway",
+                        label=f"APIGW:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                        metadata={"has_waf": str(bool(r.attributes.get("has_waf")))},
+                    )
+                )
+            elif r.resource_type == "aws_route53_record":
+                r53_records.append(r)
+                _add_node(
+                    AttackNode(
+                        node_id=redacted_uid,
+                        node_type="dns_record",
+                        label=f"Route53:{redacted_name}",
+                        resource_uid=redacted_uid,
+                        severity=top_sev,
+                        metadata={
+                            "dangling": str(bool(r.attributes.get("potential_dangling_target"))),
+                        },
                     )
                 )
 
@@ -491,6 +519,65 @@ class AttackGraphBuilder:
                                 evidence="Lambda executes with IAM execution role",
                             )
                         )
+
+        # 3b-perim. Route53 -> Public API Gateway Stage (without WAFv2) / ALB edges
+        for stage in apigw_stages:
+            st_uid = redact_sensitive_text(stage.uid)
+            if bool(stage.attributes.get("is_public", True)) and not bool(
+                stage.attributes.get("has_waf", False)
+            ):
+                _add_edge(
+                    AttackEdge(
+                        source_id=_INTERNET_NODE_ID,
+                        target_id=st_uid,
+                        relation="EXPOSES_API_GATEWAY",
+                        evidence="Public API Gateway stage lacks WAFv2 WebACL protection",
+                    )
+                )
+
+        for rec in r53_records:
+            if bool(rec.attributes.get("is_private_zone", False)):
+                continue
+            rec_uid = redact_sensitive_text(rec.uid)
+            targets_lower = [str(t).lower() for t in _as_list(rec.attributes.get("targets"))]
+            for stage in apigw_stages:
+                api_id = str(stage.attributes.get("api_id") or "").lower()
+                if api_id and any(api_id in t for t in targets_lower):
+                    _add_edge(
+                        AttackEdge(
+                            source_id=_INTERNET_NODE_ID,
+                            target_id=rec_uid,
+                            relation="EXPOSES_DNS_RECORD",
+                            evidence="Public Route 53 DNS record resolves external client traffic",
+                        )
+                    )
+                    _add_edge(
+                        AttackEdge(
+                            source_id=rec_uid,
+                            target_id=redact_sensitive_text(stage.uid),
+                            relation="ROUTES_TO_API_GATEWAY",
+                            evidence="Route 53 record targets API Gateway endpoint",
+                        )
+                    )
+            for lb in lbs:
+                lb_dns = str(lb.attributes.get("dns_name") or "").lower()
+                if lb_dns and any(lb_dns == t or lb_dns in t for t in targets_lower):
+                    _add_edge(
+                        AttackEdge(
+                            source_id=_INTERNET_NODE_ID,
+                            target_id=rec_uid,
+                            relation="EXPOSES_DNS_RECORD",
+                            evidence="Public Route 53 DNS record resolves external client traffic",
+                        )
+                    )
+                    _add_edge(
+                        AttackEdge(
+                            source_id=rec_uid,
+                            target_id=redact_sensitive_text(lb.uid),
+                            relation="ROUTES_TO_LOAD_BALANCER",
+                            evidence="Route 53 record targets internet-facing ALB/NLB",
+                        )
+                    )
 
         for sec in secrets:
             sec_uid = redact_sensitive_text(sec.uid)

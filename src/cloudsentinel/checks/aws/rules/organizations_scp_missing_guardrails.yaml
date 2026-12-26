@@ -1,0 +1,40 @@
+id: CS-AWS-ORG-001
+title: AWS Organizations Lacks Custom Preventive SCP Deny Guardrails
+provider: aws
+service: organizations
+resource_type: aws_organizations_scp_posture
+category: governance
+severity: MEDIUM
+confidence: HIGH
+rationale: >
+  Relying solely on the AWS-managed FullAWSAccess Service Control Policy provides no organization-wide
+  preventive guardrails against disabling CloudTrail, root API usage, or public S3 exposure.
+finding_title: AWS Organizations has no custom unconditional SCP Deny guardrails
+source_api: organizations:ListPolicies
+evidence_summary: organizations:ListPolicies/DescribePolicy found zero custom unconditional Deny SCPs.
+references:
+  - https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html
+compliance:
+  CIS_AWS_v3:
+    - "1.20 (partial)"
+  NIST_800_53:
+    - "AC-3"
+    - "CM-7"
+  SOC2:
+    - "CC6.1 (partial)"
+  ISO_27001:
+    - "A.5.15"
+mitre_attack:
+  - T1078.004
+required_permissions:
+  - organizations:ListPolicies
+  - organizations:DescribePolicy
+  - organizations:ListTargetsForPolicy
+false_positive_scenarios:
+  - Accounts whose preventive controls are enforced exclusively via conditional SCPs or IAM permission boundaries.
+skip_if:
+  field: scp_evaluated
+  not_equals: true
+when:
+  field: has_unconditional_deny_guardrails
+  equals: false

@@ -33,6 +33,11 @@ ALL_AWS_SERVICES: tuple[str, ...] = (
     "dynamodb",
     "cloudfront",
     "logs",
+    "apigateway",
+    "wafv2",
+    "route53",
+    "ssm",
+    "organizations",
 )
 
 

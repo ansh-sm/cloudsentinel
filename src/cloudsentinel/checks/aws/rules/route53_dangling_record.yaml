@@ -1,0 +1,34 @@
+id: CS-AWS-ROUTE53-001
+title: Route 53 Public CNAME Points to External Service Target (Subdomain Takeover Risk)
+provider: aws
+service: route53
+resource_type: aws_route53_record
+category: network_exposure
+severity: MEDIUM
+confidence: MEDIUM
+rationale: >
+  Public Route 53 CNAME records targeting third-party hosting or S3 website endpoints can lead to
+  subdomain takeover if the downstream resource is deleted or unclaimed.
+finding_title: Route 53 public CNAME targets external/takeover-prone endpoint
+source_api: route53:ListResourceRecordSets
+evidence_summary: Public CNAME points to cloud/SaaS hostname; verify target ownership (offline scan does not probe HTTP/DNS).
+references:
+  - https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-to-s3-bucket.html
+compliance:
+  NIST_800_53:
+    - "CM-8"
+    - "SC-20"
+  SOC2:
+    - "CC6.6 (partial)"
+  ISO_27001:
+    - "A.8.20"
+mitre_attack:
+  - T1584.001
+required_permissions:
+  - route53:ListHostedZones
+  - route53:ListResourceRecordSets
+false_positive_scenarios:
+  - Actively claimed CloudFront, ELB, or SaaS custom domain targets (flagged at MEDIUM confidence because offline scanning performs zero external DNS/HTTP probing).
+when:
+  field: potential_dangling_target
+  equals: true
