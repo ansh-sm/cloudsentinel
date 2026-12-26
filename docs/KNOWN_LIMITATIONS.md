@@ -2,6 +2,11 @@
 
 This document tracks verified emulator gaps, model assumptions, and scope boundaries across releases.
 
+## Validation Status
+
+- **Verified environments**: `moto`, LocalStack Community `3.8.1` (`/lab`), AWS API replay fixtures (pagination, `ThrottlingException`, single-call `AccessDeniedException`, legacy policy shapes, missing optional fields, `1,000+` resource lists), and clean-room Goat benchmark labs (`docs/ACCURACY.md`).
+- **Not yet validated on live AWS**: CloudSentinel has **not** yet been run against a real AWS account. Any community member with a test/sandbox AWS account can run our strictly read-only [Real-AWS Test Kit](REAL_AWS_TEST_KIT.md) and share sanitized findings.
+
 ## LocalStack Community (`3.8.1`) vs. Real AWS
 
 1. **`s3:GetBucketPolicyStatus`**: Raises `ClientError(InternalFailure)` (*"not yet implemented or pro feature"*). CloudSentinel never calls `GetBucketPolicyStatus`—our standalone `policy_analyzer.py` evaluates bucket policies locally on both LocalStack and real AWS.

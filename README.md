@@ -106,6 +106,14 @@ We benchmarked CloudSentinel `v1.1.0`, Checkov `3.4.15`, and Prowler `5.55.0` di
 
 ---
 
+## Validation Status
+
+> **Honest Scope Disclosure**: CloudSentinel has been thoroughly verified against **Moto**, **LocalStack Community (`3.8.1`)**, **adversarial/hostile AWS API replay fixtures**, and **CloudGoat / Kubernetes Goat / TerraGoat** benchmark labs—**it has NOT yet been validated against a live production AWS account**.
+
+- To run a strictly read-only evaluation on an AWS account you own and report any API surprises, see **[docs/REAL_AWS_TEST_KIT.md](docs/REAL_AWS_TEST_KIT.md)** and `deploy/terraform/aws-readonly-role/`.
+
+---
+
 ## Known Limitations
 
 - **Azure & GCP snapshot mode + live K8s auth**: AWS supports live API scanning across `20` services (`S3` through `ECS`/`EKS`), while Azure and GCP operate on offline JSON exports (`--snapshot`) to avoid heavy SDK trees, and `--provider k8s-cluster` intentionally blocks kubeconfig `user.exec` plugins / TLS bypasses (`ADR-0018`, `ADR-0019`).
