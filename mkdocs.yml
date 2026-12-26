@@ -14,7 +14,8 @@ nav:
   - Comparison Benchmarks: COMPARISON.md
   - Scoring Model: SCORING.md
   - Threat Model (STRIDE): THREAT_MODEL.md
-  - Check Catalog: CHECKS.md
+  - Check Catalog: CHECKS.md 
+  - Kubernetes Cluster Scanning: K8S_CLUSTER.md
   - Plugin SDK Guide: PLUGIN_GUIDE.md
   - Sample /lab Run: samples/lab-before-after.md
   - Progress: PROGRESS.md
