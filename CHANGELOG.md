@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-26
+
 ### Added
 - **v1.10 AWS Depth — Perimeter (`API Gateway`, `WAFv2`, `Route 53`), Metadata-Only `SSM`, & Honest `Organizations` SCPs (`25` AWS Services / `50` AWS / `65` Total Built-In Checks, `ADR-0020`)**:
   - Added strictly metadata-only `APIGatewayCollector`, `WAFv2Collector`, `Route53Collector`, `SSMCollector` (never calls `ssm:GetParameter` / `WithDecryption`), and fail-loud `OrganizationsSCPCollector` (surfaces `EvaluationIssue` on standalone accounts, `AccessDenied`, or conditional SCPs without guessing).
