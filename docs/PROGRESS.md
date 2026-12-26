@@ -79,10 +79,10 @@
   - Zero-dependency GCP Asset Inventory snapshot pack (`CS-GCP-*`, `CIS_GCP_v2`, `lab/gcp/`) + Azure/GCP Terraform `>= 1.5` remediations (`ADR-0019`, `60` total built-in checks).
 
 ## In Progress
-- None — `v1.9.0` shipped across PRs `#122`–`#126`.
+- None — `v1.10.0` shipped (`25` AWS services / `50` AWS checks / `65` total built-in checks, AWS API replay-fixture suite, Real-AWS Test Kit, TestPyPI-first OIDC preflight).
 
 ## Next
-1. Await maintainer approval before enabling opt-in external publishing (`publish.yml` to PyPI/`ghcr.io`) or approving external fork workflow runs on `#101`.
+1. Await maintainer approval before enabling opt-in external publishing (`publish.yml` to TestPyPI/PyPI/`ghcr.io`) or approving external fork workflow runs on `#101`.
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop (`29.10.1`) is available when running local LocalStack or container benchmarks.
