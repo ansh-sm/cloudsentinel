@@ -108,7 +108,7 @@ We benchmarked CloudSentinel `v1.1.0`, Checkov `3.4.15`, and Prowler `5.55.0` di
 
 ## Validation Status
 
-> **Honest Scope Disclosure**: CloudSentinel has been verified against **Moto**, **LocalStack Community (`3.8.1`)**, **synthetic fixtures, schema-validated** via `botocore.stub.Stubber`, and **CloudGoat / Kubernetes Goat / TerraGoat** benchmark labs—**it has NOT yet been validated against a live production AWS account**.
+> **Honest Scope Disclosure**: CloudSentinel has been verified against **Moto**, **LocalStack Community (`3.8.1`)**, **synthetic fixtures, schema-validated** via `botocore.stub.Stubber`, and **our own lab reproductions of Goat-style scenarios** (`docs/ACCURACY.md`, where `1.00` scores on self-authored labs are expected)—**it has NOT yet been validated against a live production AWS account**.
 
 - To run a strictly read-only evaluation on an AWS account you own and report any API surprises, see **[docs/REAL_AWS_TEST_KIT.md](docs/REAL_AWS_TEST_KIT.md)** and `deploy/terraform/aws-readonly-role/`.
 

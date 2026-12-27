@@ -1,8 +1,8 @@
 # Measured Accuracy, Mutation Testing & 10k+ Scale Benchmarks
 
-This document publishes measured CloudSentinel detection accuracy across external vulnerable benchmark suites, labeled ground-truth precision/recall metrics, AST mutation-testing coverage, and 10,000-resource scale benchmarks.
+This document publishes CloudSentinel detection results on Goat-style scenarios, self-authored ground-truth precision/recall checks, AST mutation-testing coverage, and 10,000-resource scale benchmarks.
 
-> **Licensing & Clean-Room Note:** External Goat repositories were scanned cleanly via read-only temporary clones (`deleted after measurement`) solely to observe parser, collector, and check behavior. **No third-party Goat code, manifests, or Terraform files are vendored in this repository.**
+> **Scope & Honesty Note:** External Goat repositories were scanned cleanly via read-only temporary clones (`deleted after measurement`) solely to observe parser, collector, and check behavior (**no third-party Goat code is vendored**). Ground-truth precision/recall benchmarks (`scripts/evaluate_accuracy.py`) use **our own lab reproductions of Goat-style scenarios**—**`1.00` scores are expected for self-authored labs** and do not represent independent third-party recall measurement.
 
 ---
 
@@ -25,9 +25,9 @@ This document publishes measured CloudSentinel detection accuracy across externa
 
 ---
 
-## 2. Ground-Truth Precision, Recall & F1
+## 2. Ground-Truth Precision, Recall & F1 (Self-Authored Lab Reproductions)
 
-`scripts/evaluate_accuracy.py` pairs vulnerable fixtures with hardened compliant and intentional false-positive-avoidance controls (e.g., port `443` ingress excluded by default, OAC-restricted S3 policies, non-root `securityContext`, and disabled `automountServiceAccountToken`):
+`scripts/evaluate_accuracy.py` evaluates **our own lab reproductions of Goat-style scenarios** pairing vulnerable fixtures with hardened compliant and false-positive-avoidance controls (e.g., port `443` ingress excluded by default, OAC-restricted S3 policies, non-root `securityContext`, and disabled `automountServiceAccountToken`). Because these fixtures are self-authored against our check definitions, **`1.00` Precision/Recall/F1 is expected**:
 
 | Check ID | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -56,8 +56,8 @@ This document publishes measured CloudSentinel detection accuracy across externa
 
 Because `mutmut` relies on POSIX `fork`/`fcntl`, CloudSentinel includes a deterministic, cross-platform Python AST single-site mutator (`Eq <-> NotEq` and boolean literal inversion) covering core evaluation and scoring logic:
 
-- **Modules Mutated:** `policy_analyzer.py`, `scoring/engine.py`, `ebs_encryption.py`, `s3_public_access.py`, `ec2_sg_open_ports.py`
-- **Measured Result:** `41` mutants generated, **`41` killed (`100.0%` mutation score)**, `0` survived.
+- **Modules Mutated (`41` AST mutants total):** `src/cloudsentinel/providers/aws/policy_analyzer.py`, `src/cloudsentinel/scoring/engine.py`, `src/cloudsentinel/checks/aws/ebs_encryption.py`, `src/cloudsentinel/checks/aws/s3_public_access.py`, and `src/cloudsentinel/checks/aws/ec2_sg_open_ports.py`
+- **Measured Result:** `41` mutants generated across those `5` core modules, **`41` killed (`100.0%` mutation score)**, `0` survived. (Other collectors and YAML checks are not covered by this `41`-mutant run.)
 - **Linux `mutmut` Usage:** On Linux hosts, full `mutmut` runs can target `src/cloudsentinel/scoring/engine.py` and `src/cloudsentinel/providers/aws/policy_analyzer.py` via `pytest -m "not integration"`.
 
 ---
