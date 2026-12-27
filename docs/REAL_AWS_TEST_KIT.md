@@ -6,7 +6,9 @@ Use this kit to validate CloudSentinel against a **real AWS account you own**. C
 
 ## 1. Provision the Least-Privilege Read-Only Role
 
-The standalone Terraform (`>= 1.5`) module in `deploy/terraform/aws-readonly-role/` creates **only** a read-only IAM role (`CloudSentinelReadOnly`) backed directly by `docs/iam-policy.json`:
+The standalone Terraform (`>= 1.5`) module in `deploy/terraform/aws-readonly-role/` creates **only** a read-only IAM role (`CloudSentinelReadOnly`) backed directly by `docs/iam-policy.json`.
+
+> **IAM Honesty Note**: `ssm:DescribeParameters`, `wafv2:GetWebACL`, and `route53:ListResourceRecordSets` enforce metadata-only boundaries **via IAM** (`GetParameter*`, `GetSampledRequests`, and `ListQueryLoggingConfigs` are omitted). By contrast, `apigateway:GET` on `/restapis*` can technically read stage `variables` and exports at the IAM level, so metadata-only isolation for API Gateway is **enforced by scanner behavior** (`APIGatewayCollector` calls only `GetRestApis` and `GetStages` and discards `variables`; see `docs/adr/0020-v110-aws-perimeter-ssm-scp.md`).
 
 ```bash
 cd deploy/terraform/aws-readonly-role

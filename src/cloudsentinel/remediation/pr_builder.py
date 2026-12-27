@@ -143,6 +143,14 @@ def build_remediation_pr_draft(
             f"{_md_escape(plan.blast_radius)} | {_md_escape(plan.rollback_hint)} |"
         )
 
+    cost_lines = [
+        f"- `{_md_escape(p.check_id)}` (`{_md_escape(p.finding_id)}`): {_md_escape(p.cost_note)}"
+        for p in plans
+        if p.cost_note
+    ]
+    if cost_lines:
+        lines.extend(["", "### Cost Notes", "", *cost_lines])
+
     if combined_diff:
         # Neutralize triple backticks inside diff block to prevent markdown fence breakout
         safe_diff = combined_diff.replace("```", "~~~")

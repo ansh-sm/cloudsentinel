@@ -4,8 +4,8 @@ This document tracks verified emulator gaps, model assumptions, and scope bounda
 
 ## Validation Status
 
-- **Verified environments**: `moto`, LocalStack Community `3.8.1` (`/lab`), AWS API replay fixtures (pagination, `ThrottlingException`, single-call `AccessDeniedException`, legacy policy shapes, missing optional fields, `1,000+` resource lists), and clean-room Goat benchmark labs (`docs/ACCURACY.md`).
-- **Not yet validated on live AWS**: CloudSentinel has **not** yet been run against a real AWS account. Any community member with a test/sandbox AWS account can run our strictly read-only [Real-AWS Test Kit](REAL_AWS_TEST_KIT.md) and share sanitized findings.
+- **Verified environments**: `moto`, LocalStack Community `3.8.1` (`/lab`), synthetic fixtures, schema-validated via `botocore.stub.Stubber` against real botocore service models (pagination, `ThrottlingException`, single-call `AccessDeniedException`, legacy policy shapes, missing optional fields, `1,000+` resource lists), and clean-room Goat benchmark labs (`docs/ACCURACY.md`).
+- **Not yet validated on live AWS**: CloudSentinel has **not** yet been run against a real AWS account (synthetic fixtures are **not** live validation). Any community member with a test/sandbox AWS account can run our strictly read-only [Real-AWS Test Kit](REAL_AWS_TEST_KIT.md) and share sanitized findings.
 
 ## LocalStack Community (`3.8.1`) vs. Real AWS
 

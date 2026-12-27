@@ -301,6 +301,7 @@ class RemediationPlan(BaseModel):
     source_location: SourceLocation | None = None
     blast_radius: str
     rollback_hint: str
+    cost_note: str | None = None
     preflight_checks: tuple[PreflightCheck, ...] = ()
 
     @field_validator("blast_radius", "rollback_hint")
