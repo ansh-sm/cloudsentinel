@@ -340,3 +340,96 @@ def test_v110_remediations_parse_hcl_cfn_and_cli() -> None:
 
         cli_plan = gen.generate(finding, res, fmt=RemediationFormat.AWSCLI)
         assert "DRY-RUN PREVIEW ONLY" in cli_plan.code
+
+
+def test_apigw_collector_spy_never_reads_stage_vars_exports_keys_or_authorizers(
+    monkeypatch: Any,
+) -> None:
+    import botocore.client
+    from botocore.stub import Stubber
+
+    real_session = boto3.Session(
+        region_name="us-east-1",
+        aws_access_key_id="testing",
+        aws_secret_access_key="testing",
+    )
+    sts_client = real_session.client("sts")
+    apigw_client = real_session.client("apigateway")
+
+    sts_stub = Stubber(sts_client)
+    sts_stub.add_response("get_caller_identity", {"Account": "123456789012"})
+    sts_stub.activate()
+
+    apigw_stub = Stubber(apigw_client)
+    apigw_stub.add_response(
+        "get_rest_apis",
+        {
+            "items": [
+                {
+                    "id": "api-spy-1",
+                    "name": "spy-orders-api",
+                    "endpointConfiguration": {"types": ["EDGE"]},
+                }
+            ]
+        },
+        {},
+    )
+    apigw_stub.add_response(
+        "get_stages",
+        {
+            "item": [
+                {
+                    "stageName": "prod",
+                    "tracingEnabled": False,
+                    "variables": {
+                        "DB_PASSWORD": "RAW_STAGE_VAR_SECRET",
+                        "INTERNAL_API_KEY": "RAW_STAGE_KEY_SECRET",
+                    },
+                }
+            ]
+        },
+        {"restApiId": "api-spy-1"},
+    )
+    apigw_stub.activate()
+
+    called_ops: list[str] = []
+    orig = botocore.client.BaseClient._make_api_call
+
+    def spy(self: Any, operation_name: str, api_params: dict[str, Any]) -> Any:
+        called_ops.append(operation_name)
+        return orig(self, operation_name, api_params)
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", spy)
+
+    mock_session = MagicMock()
+    mock_session.client.side_effect = lambda svc, **kw: sts_client if svc == "sts" else apigw_client
+
+    col = APIGatewayCollector(
+        AWSSessionManager(scope=_scope(("apigateway",)), session=mock_session)
+    ).collect(_scope(("apigateway",)))
+
+    assert not col.evaluation_issues
+    assert len(col.resources) == 1
+
+    # Scanner-enforced metadata-only boundary: only GetRestApis + GetStages allowed
+    apigw_ops = [op for op in called_ops if op != "GetCallerIdentity"]
+    assert apigw_ops == ["GetRestApis", "GetStages"]
+    forbidden = {
+        "GetExport",
+        "GetApiKeys",
+        "GetApiKey",
+        "GetAuthorizers",
+        "GetAuthorizer",
+        "GetSdk",
+        "TestInvokeMethod",
+    }
+    assert forbidden.isdisjoint(set(called_ops))
+
+    # Stage variables in the API response must be discarded and never stored
+    dumped = json.dumps([r.model_dump() for r in col.resources])
+    assert "RAW_STAGE_VAR_SECRET" not in dumped
+    assert "RAW_STAGE_KEY_SECRET" not in dumped
+    assert "variables" not in col.resources[0].attributes
+
+    sts_stub.assert_no_pending_responses()
+    apigw_stub.assert_no_pending_responses()
