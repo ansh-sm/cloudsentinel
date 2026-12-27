@@ -12,6 +12,7 @@ This document describes how CloudSentinel builds, verifies, and publishes packag
 - Verified availability on **2026-12-25**:
   - `https://pypi.org/pypi/cloudsentinel/json` -> `HTTP 404` (available)
   - `https://test.pypi.org/pypi/cloudsentinel/json` -> `HTTP 404` (available)
+- Look-alike / typosquat variants to document and avoid confusion with: `cloud-sentinel`, `cloudsentinel-aws`, `pycloudsentinel` (re-verify `pypi.org/pypi/<name>/json` immediately prior to enabling `.github/workflows/publish.yml`).
 - Entry point / CLI binary: `sentinel` (defined in `pyproject.toml` `[project.scripts]`).
 
 ---

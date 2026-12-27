@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added & Hardened
+- **IAM Honesty & API Gateway Spy Verification (`ADR-0020`, `docs/REAL_AWS_TEST_KIT.md`)**: Explicitly separated IAM-enforced metadata-only permissions (`ssm:DescribeParameters`, `wafv2`, `route53`) from scanner-enforced metadata-only boundaries (`apigateway:GET` on `/restapis*`); added `botocore.stub.Stubber` + `BaseClient._make_api_call` spy test proving `APIGatewayCollector` only calls `GetRestApis`/`GetStages` and discards stage `variables`.
+- **Schema-Validated Synthetic Fixtures (`botocore.stub.Stubber`)**: Rebuilt `tests/unit/test_aws_replay_fixtures.py` against real botocore service models (`service-2.json`) and updated `README.md` and `docs/KNOWN_LIMITATIONS.md` to label them **synthetic fixtures, schema-validated** (never live AWS validation).
+- **Billable-Resource Cost Notes (`RemediationPlan.cost_note`)**: Added `# Cost Note:` headers across all billable Terraform remediation templates, populated `RemediationPlan.cost_note` + PR `### Cost Notes`, and added `tests/unit/test_remediation_cost_notes.py` failing if any billable Terraform resource type lacks a cost note.
+- **Launch & Demo Prep**: Added `docs/LAUNCH_POST.md`, `docs/DEMO_SCRIPT.md`, look-alike PyPI package notes in `docs/RELEASING.md`, and verified clean-venv wheel install + `sentinel` smoke test (`v1.10.0`).
+
 ## [1.10.0] - 2026-12-26
 
 ### Added

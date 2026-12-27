@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from importlib import resources as pkg_resources
 from typing import Any, cast
 
@@ -104,6 +105,84 @@ def _rds_log_exports_hcl(engine: str) -> str:
     if "sqlserver" in eng:
         return '["error", "agent"]'
     return '["postgresql", "upgrade"]'
+
+
+_RESOURCE_TYPE_RE = re.compile(r'^\s*resource\s+"([^"]+)"\s+"[^"]+"', re.MULTILINE)
+
+BILLABLE_RESOURCE_COST_NOTES: dict[str, str] = {
+    "aws_wafv2_web_acl": (
+        "AWS WAFv2 charges per WebACL, per rule, and per million inspected requests."
+    ),
+    "aws_wafv2_web_acl_logging_configuration": (
+        "WAFv2 logging incurs CloudWatch Logs/Kinesis/S3 ingestion and storage charges."
+    ),
+    "aws_cloudwatch_log_group": (
+        "CloudWatch Logs charges for log ingestion, archival storage, and Logs Insights queries."
+    ),
+    "aws_kms_key": (
+        "Customer-managed AWS KMS keys incur a monthly per-key fee plus API request charges."
+    ),
+    "aws_flow_log": (
+        "VPC Flow Logs incur delivery and destination storage charges (CloudWatch Logs or S3)."
+    ),
+    "aws_cloudtrail": (
+        "Multi-region CloudTrail data events and CloudWatch Logs delivery incur storage charges."
+    ),
+    "aws_config_configuration_recorder": (
+        "AWS Config charges per configuration item recorded and per Config rule evaluation."
+    ),
+    "aws_config_delivery_channel": (
+        "AWS Config S3/SNS delivery incurs S3 storage and SNS notification charges."
+    ),
+    "aws_guardduty_detector": (
+        "Amazon GuardDuty charges per GB of CloudTrail, VPC, DNS, and EKS telemetry analyzed."
+    ),
+    "aws_ebs_volume": (
+        "Temporary encrypted EBS volume copy incurs duplicate per-GB-month storage until cleanup."
+    ),
+    "aws_ebs_snapshot": (
+        "Migration EBS snapshot incurs per-GB-month snapshot storage until deleted post-cutover."
+    ),
+    "aws_ebs_snapshot_copy": ("Encrypted EBS snapshot copy incurs per-GB-month snapshot storage."),
+    "aws_db_snapshot": (
+        "DB snapshot incurs RDS snapshot storage charges beyond included backup retention."
+    ),
+    "aws_db_snapshot_copy": ("Encrypted DB snapshot copy incurs RDS snapshot storage charges."),
+    "aws_db_instance": (
+        "RDS encrypted replacement or extended backup retention incurs instance/storage charges."
+    ),
+    "aws_route53_health_check": ("Route 53 health checks incur a monthly per-health-check fee."),
+    "aws_s3_bucket_logging": (
+        "S3 server access logging writes log objects to the target bucket (S3 storage/PUT costs)."
+    ),
+    "aws_s3_bucket_versioning": (
+        "S3 versioning retains noncurrent object versions, increasing S3 storage until expiration."
+    ),
+    "aws_secretsmanager_secret_rotation": (
+        "Secrets Manager rotation invokes a rotation Lambda function on each rotation schedule."
+    ),
+    "aws_sns_topic": "SNS publishes incur per-million request and delivery charges.",
+    "aws_eks_cluster": (
+        "EKS control plane and CloudWatch logging incur hourly cluster and log ingestion fees."
+    ),
+    "azurerm_private_endpoint": (
+        "Azure Private Endpoint incurs hourly endpoint charges plus per-GB data processing fees."
+    ),
+    "google_storage_bucket": ("GCS bucket storage/versioning incurs per-GB-month storage charges."),
+    "google_sql_database_instance": (
+        "Cloud SQL instance and automated backups incur compute and storage charges."
+    ),
+}
+
+
+def infer_cost_note(hcl_code: str) -> str | None:
+    """Return a deduplicated cost note when rendered Terraform creates billable resources."""
+    seen: list[str] = []
+    for rtype in _RESOURCE_TYPE_RE.findall(hcl_code):
+        note = BILLABLE_RESOURCE_COST_NOTES.get(rtype)
+        if note and note not in seen:
+            seen.append(note)
+    return " ".join(seen) if seen else None
 
 
 class _PackageTemplateLoader(BaseLoader):
@@ -291,6 +370,7 @@ class TerraformRemediationGenerator:
                 f'  id = "{sanitize_hcl_string(ctx["repository_name"])}"\n}}'
             )
 
+        cost_note = infer_cost_note(rendered)
         return RemediationPlan(
             finding_id=finding.finding_id,
             check_id=finding.check_id,
@@ -301,6 +381,7 @@ class TerraformRemediationGenerator:
             source_location=source_loc,
             blast_radius=blast_radius,
             rollback_hint=rollback_hint,
+            cost_note=cost_note,
             preflight_checks=preflights,
         )
 
