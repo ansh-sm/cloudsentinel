@@ -551,6 +551,76 @@ class K8sServiceAccountTokenCheck:
         )
 
 
+class K8sDropAllCapabilitiesCheck:
+    """CS-K8S-009: Container does not drop ALL Linux capabilities."""
+
+    metadata = CheckMetadata(
+        id="CS-K8S-009",
+        title="Kubernetes Container Does Not Drop ALL Linux Capabilities",
+        provider=ProviderType.KUBERNETES,
+        service="k8s-workload",
+        category="compute",
+        default_severity=Severity.MEDIUM,
+        rationale=(
+            "Linux containers inherit a default set of kernel capabilities (such as NET_RAW, "
+            "CHOWN, and SYS_CHROOT) unless explicitly dropped. Dropping ALL capabilities and "
+            "adding back only what is strictly required shrinks the kernel attack surface and "
+            "limits post-exploitation privilege escalation."
+        ),
+        references=("https://kubernetes.io/docs/concepts/security/pod-security-standards/",),
+        compliance={
+            "CIS_K8S": ("5.2.9",),
+            "NIST_800_53": ("AC-6", "CM-7"),
+            "SOC2": ("CC6.1 (partial)",),
+            "ISO_27001": ("A.8.9 (partial)",),
+        },
+        mitre_attack=("T1611", "T1068"),
+        required_permissions=("filesystem:read",),
+        false_positive_scenarios=(
+            "System DaemonSets or network/storage agents in kube-system that require default "
+            "kernel capabilities (flagged at MEDIUM confidence).",
+            "Cluster-level admission policies (Kyverno/OPA/PSA Restricted) mutating containers "
+            "to drop ALL capabilities at deploy time (not visible in a single manifest).",
+        ),
+    )
+
+    def evaluate(self, resource: Resource, context: EvaluationContext) -> Finding | None:
+        del context
+        if not _is_workload(resource):
+            return None
+
+        missing: list[str] = []
+        for c in resource.attributes.get("containers", []):
+            cname = str(c.get("name", "unnamed"))
+            drop_caps = {
+                str(cap).upper().removeprefix("CAP_") for cap in c.get("capabilities_drop", [])
+            }
+            if "ALL" not in drop_caps:
+                missing.append(cname)
+
+        if not missing:
+            return None
+
+        ns = str(resource.attributes.get("namespace", "default"))
+        is_sys = ns in _SYSTEM_NAMESPACES
+        return _build_finding(
+            metadata=self.metadata,
+            resource=resource,
+            severity=self.metadata.default_severity,
+            confidence=Confidence.MEDIUM if is_sys else Confidence.HIGH,
+            summary=f"Containers do not drop ALL capabilities: {', '.join(missing)}",
+            raw_facts={"namespace": ns, "containers_missing_drop_all": missing},
+            false_positive_note=(
+                f"System namespace '{ns}' workloads may require specific Linux capabilities."
+                if is_sys
+                else (
+                    "Set securityContext.capabilities.drop: ['ALL'] and add back only "
+                    "required capabilities."
+                )
+            ),
+        )
+
+
 K8S_CHECKS = (
     K8sPrivilegedContainerCheck(),
     K8sRunAsRootCheck(),
@@ -559,6 +629,7 @@ K8S_CHECKS = (
     K8sNetworkExposureCheck(),
     K8sResourceLimitsAndImageCheck(),
     K8sServiceAccountTokenCheck(),
+    K8sDropAllCapabilitiesCheck(),
 )
 
 

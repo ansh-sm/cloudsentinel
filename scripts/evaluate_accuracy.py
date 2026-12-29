@@ -333,6 +333,8 @@ spec:
             runAsNonRoot: true
             runAsUser: 10001
             readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             limits:
               cpu: "200m"
@@ -376,6 +378,7 @@ spec:
                     "CS-K8S-005",
                     "CS-K8S-006",
                     "CS-K8S-007",
+                    "CS-K8S-009",
                 }
             ),
         ),
