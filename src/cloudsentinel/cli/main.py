@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 import uvicorn
@@ -1468,3 +1468,69 @@ def mcp_serve(
 
     server = CloudSentinelMcpServer(loaded)
     server.serve_stdio()
+
+
+@app.command()
+def explain(
+    check_id: Annotated[
+        str,
+        typer.Argument(help="Check ID to inspect (e.g. CS-AWS-S3-001, CS-K8S-001)."),
+    ],
+    output_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: text or json."),
+    ] = "text",
+) -> None:
+    """Explain a check's rationale, required IAM permissions, compliance, and false positives."""
+    from cloudsentinel.checks.aws import load_all_aws_checks
+    from cloudsentinel.checks.azure.checks import load_all_azure_checks
+    from cloudsentinel.checks.gcp.checks import load_all_gcp_checks
+    from cloudsentinel.checks.kubernetes.checks import load_all_kubernetes_checks
+
+    all_checks: list[Any] = [
+        *load_all_aws_checks(include_plugins=True),
+        *load_all_kubernetes_checks(),
+        *load_all_azure_checks(),
+        *load_all_gcp_checks(),
+    ]
+    target = check_id.strip().upper()
+    matched = next(
+        (c for c in all_checks if c.metadata.id.upper() == target),
+        None,
+    )
+    if matched is None:
+        typer.echo(f"Unknown check ID: {check_id}", err=True)
+        raise typer.Exit(code=2)
+
+    meta = matched.metadata
+    fmt = output_format.strip().lower()
+    if fmt == "json":
+        typer.echo(meta.model_dump_json(indent=2))
+        return
+    if fmt != "text":
+        typer.echo(f"Unsupported format '{output_format}'. Use text or json.", err=True)
+        raise typer.Exit(code=2)
+
+    console = Console()
+    console.print(f"[bold]{meta.id}[/bold] — {meta.title}")
+    console.print(
+        f"Provider: {meta.provider.value} | Service: {meta.service} | "
+        f"Category: {meta.category} | Default Severity: {meta.default_severity.value}"
+    )
+    console.print(f"\n[bold]Rationale:[/bold]\n  {meta.rationale}")
+    perms = ", ".join(meta.required_permissions) if meta.required_permissions else "None (offline)"
+    console.print(f"\n[bold]Required Permissions:[/bold]\n  {perms}")
+    if meta.mitre_attack:
+        console.print(f"\n[bold]MITRE ATT&CK:[/bold]\n  {', '.join(meta.mitre_attack)}")
+    if meta.compliance:
+        comp_lines = [
+            f"  - {framework}: {', '.join(controls)}"
+            for framework, controls in sorted(meta.compliance.items())
+        ]
+        console.print("\n[bold]Compliance Mappings:[/bold]\n" + "\n".join(comp_lines))
+    if meta.false_positive_scenarios:
+        fp_lines = [f"  - {fp}" for fp in meta.false_positive_scenarios]
+        console.print("\n[bold]Known False-Positive Scenarios:[/bold]\n" + "\n".join(fp_lines))
+    if meta.references:
+        ref_lines = [f"  - {ref}" for ref in meta.references]
+        console.print("\n[bold]References:[/bold]\n" + "\n".join(ref_lines))

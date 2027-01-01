@@ -79,10 +79,11 @@
   - Zero-dependency GCP Asset Inventory snapshot pack (`CS-GCP-*`, `CIS_GCP_v2`, `lab/gcp/`) + Azure/GCP Terraform `>= 1.5` remediations (`ADR-0019`, `60` total built-in checks).
 
 ## In Progress
-- `feat/v1.10-honesty-stubber-cost-reach`: IAM honesty docs + APIGW spy tests, `botocore.stub.Stubber` schema-validated synthetic fixtures, `cost_note` on all billable remediation templates + enforcement test, and launch/demo assets (`docs/LAUNCH_POST.md`, `docs/DEMO_SCRIPT.md`).
+- `feat/explain-and-parser-fuzzing`: Added `sentinel explain <CHECK_ID>` (`--format text|json`) and Hypothesis property-based fuzzing for `analyze_bucket_policy`, `TerraformRepoParser`, and `sanitizers.py`.
 
 ## Next
-1. Push `feat/v1.10-honesty-stubber-cost-reach`, open PR, merge when CI is green, and await maintainer go/no-go for TestPyPI/PyPI (`publish.yml`), GitHub Pages (`ENABLE_DOCS_PAGES=true`), and PR `#101`.
+1. Approve fork workflow run on external PR `#101` (`@borasarii` rebased onto `main` on `2026-12-29`) in GitHub UI.
+2. Merge `feat/explain-and-parser-fuzzing` PR once CI is green, and complete TestPyPI/GitHub Pages setup when ready.
 
 ## Blockers
 - None locally blocking CI (`LocalStack Integration (/lab)` runs automatically in GitHub Actions on every PR). Host Docker Desktop (`29.10.1`) is available when running local LocalStack or container benchmarks.

@@ -91,7 +91,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SCORING.md](docs/SCORING
 ### CLI Surfaces (`sentinel`)
 
 ```text
-sentinel scan | score | fix | verify | pr-gate | drift | diff | baseline | report | compliance | attack-paths | notify | serve | mcp serve | plugins | version
+sentinel scan | score | fix | verify | pr-gate | drift | diff | baseline | report | compliance | attack-paths | explain | notify | serve | mcp serve | plugins | version
 ```
 
 ---
